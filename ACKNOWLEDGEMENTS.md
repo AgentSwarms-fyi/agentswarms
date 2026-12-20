@@ -165,15 +165,16 @@ lights, ISS aurora, SDO sun).
 
 ## Backend & connectivity
 
-| Project                                                                                                     | License          | Used for                                                                                            |
-| ----------------------------------------------------------------------------------------------------------- | ---------------- | --------------------------------------------------------------------------------------------------- |
-| [Supabase](https://github.com/supabase/supabase) (+ [supabase-js](https://github.com/supabase/supabase-js)) | Apache-2.0 / MIT | Postgres, Auth, Storage, pgvector — the application backend                                         |
-| [node-postgres (pg)](https://github.com/brianc/node-postgres)                                               | MIT              | PostgreSQL-family connections: PostgreSQL, CockroachDB, TimescaleDB, AlloyDB, Greenplum, YugabyteDB |
-| [mysql2](https://github.com/sidorares/node-mysql2)                                                          | MIT              | MySQL-family connections: MySQL, MariaDB, SingleStore, StarRocks, Apache Doris, PlanetScale         |
-| [tedious](https://github.com/tediousjs/tedious)                                                             | MIT              | Microsoft SQL Server (including Azure SQL) and Azure Synapse connections over TDS                   |
-| [ws](https://github.com/websockets/ws)                                                                      | MIT              | The notebook gateway's WebSocket bridge to kernels                                                  |
-| [Nodemailer](https://github.com/nodemailer/nodemailer)                                                      | MIT-0            | Alert and report e-mails                                                                            |
-| [React Email](https://github.com/resend/react-email)                                                        | MIT              | E-mail templates                                                                                    |
+| Project                                                                                                     | License              | Used for                                                                                            |
+| ----------------------------------------------------------------------------------------------------------- | -------------------- | --------------------------------------------------------------------------------------------------- |
+| [Supabase](https://github.com/supabase/supabase) (+ [supabase-js](https://github.com/supabase/supabase-js)) | Apache-2.0 / MIT     | Postgres, Auth, Storage, pgvector — the application backend                                         |
+| [node-postgres (pg)](https://github.com/brianc/node-postgres)                                               | MIT                  | PostgreSQL-family connections: PostgreSQL, CockroachDB, TimescaleDB, AlloyDB, Greenplum, YugabyteDB |
+| [mysql2](https://github.com/sidorares/node-mysql2)                                                          | MIT                  | MySQL-family connections: MySQL, MariaDB, SingleStore, StarRocks, Apache Doris, PlanetScale         |
+| [tedious](https://github.com/tediousjs/tedious)                                                             | MIT                  | Microsoft SQL Server (including Azure SQL) and Azure Synapse connections over TDS                   |
+| [node-oracledb (oracledb)](https://github.com/oracle/node-oracledb)                                         | Apache-2.0 / UPL-1.0 | Oracle Database direct connections, in thin mode (no client install)                                |
+| [ws](https://github.com/websockets/ws)                                                                      | MIT                  | The notebook gateway's WebSocket bridge to kernels                                                  |
+| [Nodemailer](https://github.com/nodemailer/nodemailer)                                                      | MIT-0                | Alert and report e-mails                                                                            |
+| [React Email](https://github.com/resend/react-email)                                                        | MIT                  | E-mail templates                                                                                    |
 
 ## Notebook runtime & machine learning (Python)
 

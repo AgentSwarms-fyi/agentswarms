@@ -30,6 +30,16 @@ development branch and may be ahead of the latest tag.
   and a Kafka pipeline node can read a built-in registry with no address,
   secrets or allow-list entry.
 
+- **Oracle: a direct connection, and pipelines read and load it.** An Oracle
+  connection may give a host, port and service name instead of (or beside)
+  an ORDS URL; the app reaches it with node-oracledb in thin mode (no Instant
+  Client, a new dependency, Apache-2.0 or UPL-1.0), and the SQL editor never
+  commits on it. Pipelines read it and load into it through python-oracledb:
+  run parameters bound as `:p0`, the incremental cursor as a typed literal,
+  array inserts, and every merge strategy in Oracle's own statements in one
+  transaction, with names in capitals as Oracle folds them. A connection with
+  only an ORDS URL is refused at run start, saying what to add.
+
 - **Pipelines load into ClickHouse, Redshift, Trino and Athena.** A database
   target on any of them creates its schema and table when missing, adds the
   columns a run brings, and takes replace, append and every merge strategy,

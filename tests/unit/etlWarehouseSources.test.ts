@@ -133,7 +133,7 @@ describe("a warehouse source, compiled", () => {
   });
 
   it("refuses what is not a pipeline source or target yet", () => {
-    expect(() => compileGraph(graph(source("oracle")))).toThrow(
+    expect(() => compileGraph(graph(source("lakehouse")))).toThrow(
       /not supported as a pipeline source/,
     );
     expect(() =>
@@ -146,7 +146,7 @@ describe("a warehouse source, compiled", () => {
             label: "out",
             config: {
               type: "database",
-              provider: "oracle",
+              provider: "lakehouse",
               connection_id: "c2",
               dataset: "d",
               table: "t",

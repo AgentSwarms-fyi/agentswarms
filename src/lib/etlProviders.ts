@@ -30,7 +30,8 @@ export type MergeDialect =
   | "databricks"
   | "redshift"
   | "trino"
-  | "clickhouse";
+  | "clickhouse"
+  | "oracle";
 
 /** How change data capture reads a source's log. */
 export type CdcMethod = "wal2json";
@@ -138,7 +139,16 @@ export const PIPELINE_CAPABILITIES: Record<WarehouseProvider, PipelineCapability
     targetNote:
       "Writes Iceberg tables, by INSERT statements: suited to runs of up to about a hundred thousand rows.",
   },
-  oracle: NONE,
+  // A direct connection (host, port, service name), through python-oracledb;
+  // one reached only through ORDS is refused at run start, saying so.
+  oracle: {
+    ...NONE,
+    source: true,
+    target: "sql",
+    dialect: "oracle",
+    targetNote:
+      "Needs the connection's host and service name (a direct connection, not ORDS). Rows go in by array inserts; each load and merge is one transaction. Names are written in capitals, as Oracle folds them.",
+  },
   // The built-in lakehouse is its own source and target type, not a connection.
   lakehouse: NONE,
 };

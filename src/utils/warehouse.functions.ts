@@ -128,7 +128,10 @@ const EngineConfigSchema = z.discriminatedUnion("provider", [
   }),
   z.object({
     provider: z.literal("oracle"),
-    ords_url: z.string().url(),
+    ords_url: z.string().url("ORDS base URL must be a URL").optional().or(z.literal("")),
+    host: z.string().optional(),
+    port: z.string().regex(/^\d*$/, "Port must be a number").optional(),
+    service_name: z.string().optional(),
     username: z.string().min(1),
     password: z.string().min(1),
     schema: z.string().optional(),
@@ -170,7 +173,27 @@ const EngineConfigSchema = z.discriminatedUnion("provider", [
 
 // Every engine's config, plus the require-private rule they all share (R424).
 // An intersection, so the rule survives each engine's own (stripping) schema.
-const ConfigSchema = EngineConfigSchema.and(z.object({ require_private: z.boolean().optional() }));
+const ConfigSchema = EngineConfigSchema.and(
+  z.object({ require_private: z.boolean().optional() }),
+).superRefine((c, ctx) => {
+  // Oracle: ORDS, or a direct host and service name; one of the two.
+  if (c.provider !== "oracle") return;
+  const host = c.host?.trim();
+  const service = c.service_name?.trim();
+  if (host && !service) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["service_name"],
+      message: "Service name is needed with a host",
+    });
+  } else if (!host && !c.ords_url?.trim()) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["ords_url"],
+      message: "Give an ORDS base URL, or a host and service name",
+    });
+  }
+});
 
 export const listWarehouseConnections = createServerFn({ method: "POST" })
   .validator((input: unknown) => z.object({ access_token: z.string().min(1) }).parse(input))

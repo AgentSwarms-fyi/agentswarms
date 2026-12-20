@@ -357,29 +357,45 @@ const PROVIDER_META: Record<
   },
   oracle: {
     description:
-      "Connect Oracle Database or Autonomous Database over ORDS REST SQL — HTTPS only, no wallet or client driver needed.",
+      "Connect Oracle Database or Autonomous Database directly (host, port and service name; no client install), or over ORDS REST SQL.",
     fields: [
+      {
+        key: "host",
+        label: "Host",
+        optional: true,
+        placeholder: "db.example.com",
+        hint: "A direct connection to the listener. Pipelines read and load through it.",
+      },
+      { key: "port", label: "Port", optional: true, placeholder: "1521" },
+      {
+        key: "service_name",
+        label: "Service name",
+        optional: true,
+        placeholder: "FREEPDB1",
+        hint: "Needed with a host: the pluggable database's service.",
+      },
       {
         key: "ords_url",
         label: "ORDS base URL",
+        optional: true,
         placeholder: "https://<id>-<db>.adb.<region>.oraclecloudapps.com/ords",
-        hint: "Autonomous DB: Database Actions → copy the base URL up to /ords.",
+        hint: "Instead of a host. Autonomous DB: Database Actions → copy the base URL up to /ords.",
       },
       {
         key: "username",
         label: "Database user",
         placeholder: "ANALYST",
-        hint: "The REST-enabled schema's DB user (HTTP Basic auth).",
+        hint: "With ORDS, the REST-enabled schema's user (HTTP Basic auth).",
       },
       { key: "password", label: "Password", type: "password" },
       {
         key: "schema",
         label: "Schema alias",
         optional: true,
-        hint: "URL path segment from ORDS.ENABLE_SCHEMA. Defaults to the lower-cased user.",
+        hint: "ORDS only: the URL path segment from ORDS.ENABLE_SCHEMA. Defaults to the lower-cased user.",
       },
     ],
-    note: "Needs ORDS with the schema REST-enabled (Autonomous DB has ORDS on by default). Use a read-only user — only SELECT statements are ever sent.",
+    note: "Give a host and service name, or an ORDS URL (with the schema REST-enabled; Autonomous DB has ORDS on by default). The SQL editor only reads, and a direct connection never commits. A pipeline target needs a user that can create and write tables.",
   },
   redshift: {
     description: "Query via the Redshift Data API — serverless workgroups or provisioned clusters.",

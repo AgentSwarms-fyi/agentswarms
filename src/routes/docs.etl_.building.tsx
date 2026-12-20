@@ -146,10 +146,10 @@ function EtlBuildingPage() {
                 you choose, or a MERGE statement of your own:{" "}
                 <DocLink to="/docs/etl/building#merging">Merging</DocLink>). SQL-family databases
                 load over SQLAlchemy; Snowflake, BigQuery and Databricks load through their native
-                bulk paths, and ClickHouse, Redshift, Trino and Athena through the pipeline&apos;s
-                own writer, all using the connection you already added. Bucket targets can also
-                write Delta Lake or Iceberg tables instead of plain files, and a Lakehouse target
-                writes ACID, snapshotted tables into the built-in warehouse.
+                bulk paths, and ClickHouse, Redshift, Trino, Athena and Oracle through the
+                pipeline&apos;s own writer, all using the connection you already added. Bucket
+                targets can also write Delta Lake or Iceberg tables instead of plain files, and a
+                Lakehouse target writes ACID, snapshotted tables into the built-in warehouse.
               </>
             ),
           },
@@ -422,21 +422,27 @@ WHEN NOT MATCHED THEN INSERT BY NAME`}</Code>
             "✓ (through its own client)",
             "✓ (the pipeline's own writer)",
           ],
-          ["Oracle", "Oracle", "stage via object storage", "stage via object storage"],
+          [
+            "Oracle",
+            "Oracle",
+            "✓ (a direct connection)",
+            "✓ (the pipeline's own writer, a direct connection)",
+          ],
         ]}
       />
-      <Callout kind="info" title="Why Oracle says “stage via object storage”">
-        An Oracle connection reaches the database through its REST service, which a pipeline cannot
-        load through yet: write Parquet to a bucket Oracle reads instead. The pipeline refuses at
-        save time with this advice rather than failing inside a container.
+      <Callout kind="info" title="Oracle needs a direct connection">
+        Pipelines reach Oracle through its listener: the connection&apos;s host, port and service
+        name (<DocLink to="/docs/data/connections">Connections</DocLink>). One that has only an ORDS
+        URL serves the SQL editor, and a run on it stops before it starts, saying what to add.
       </Callout>
 
       <H3 id="reading-warehouses">Reading a warehouse or query engine</H3>
       <P>
-        A source on Snowflake, BigQuery, Databricks, Redshift, ClickHouse, Trino or Athena reads
-        with that system&apos;s own client, signed in with the connection you already added. It
-        offers the same choices as a database source: a whole table, or a <strong>SQL query</strong>{" "}
-        in that system&apos;s dialect, and an optional <strong>incremental cursor column</strong>.
+        A source on Snowflake, BigQuery, Databricks, Redshift, ClickHouse, Trino, Athena or Oracle
+        reads with that system&apos;s own client, signed in with the connection you already added.
+        It offers the same choices as a database source: a whole table, or a{" "}
+        <strong>SQL query</strong> in that system&apos;s dialect, and an optional{" "}
+        <strong>incremental cursor column</strong>.
       </P>
       <FieldList
         items={[
@@ -489,6 +495,11 @@ WHEN NOT MATCHED THEN INSERT BY NAME`}</Code>
             "The access keys",
             "Query results go to the connection's results location or workgroup",
           ],
+          [
+            "Oracle",
+            "The user and password, straight to the listener",
+            "Columns come back in capitals, as Oracle names them; parameters bind as :p0",
+          ],
         ]}
       />
       <P>
@@ -496,12 +507,13 @@ WHEN NOT MATCHED THEN INSERT BY NAME`}</Code>
         one.
       </P>
 
-      <H3 id="writing-warehouses">Loading into ClickHouse, Redshift, Trino or Athena</H3>
+      <H3 id="writing-warehouses">Loading into ClickHouse, Redshift, Trino, Athena or Oracle</H3>
       <P>
-        A target on one of these four loads through the same client a source uses, with the
+        A target on one of these five loads through the same client a source uses, with the
         connection you added. It creates the schema and the table when they are missing, adds the
         columns a run brings, and takes all three write modes and every merge strategy. Column names
-        are written in lowercase snake_case, as the key and column pickers show them.
+        are written in lowercase snake_case, as the key and column pickers show them; on Oracle in
+        capitals, as Oracle folds names, so SQL written without quotes finds them.
       </P>
       <Table
         headers={["System", "How a load runs", "Keep in mind"]}
@@ -525,6 +537,11 @@ WHEN NOT MATCHED THEN INSERT BY NAME`}</Code>
             "Athena",
             "As Trino, on Iceberg tables. A new table is made at the target's Table location, or under agentswarms-tables/ in the bucket the connection writes query results to.",
             "Each statement is a query Athena runs and bills; suited to runs of up to about a hundred thousand rows.",
+          ],
+          [
+            "Oracle",
+            "The rows go to a staging table by array inserts, then UPDATE, DELETE, INSERT and MERGE statements apply them in one transaction.",
+            "The schema is a user and must exist. A boolean is NUMBER(1), so it also works on 19c; text is VARCHAR2(4000).",
           ],
         ]}
       />

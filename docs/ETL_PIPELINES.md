@@ -38,12 +38,14 @@ and targets cover the three wire families (PostgreSQL, MySQL, SQL Server —
 server-side in `sqlalchemyUrlFor`. **Snowflake, BigQuery and Databricks are
 also native targets** through dlt's own destinations — see
 [Native warehouse targets](#native-warehouse-targets). **Snowflake, BigQuery,
-Databricks, Redshift, ClickHouse, Trino and Athena are sources** through their
-own Python clients — see [Warehouse readers](#warehouse-readers) — and
-**Redshift, ClickHouse, Trino and Athena are targets** through the pipeline's
-own writer — see [Warehouse writers](#warehouse-writers). Oracle, reached
-through its REST service, refuses at save time with guidance to stage through
-object storage. `src/lib/etlProviders.ts` is the one table that says what each
+Databricks, Redshift, ClickHouse, Trino, Athena and Oracle are sources**
+through their own Python clients — see [Warehouse readers](#warehouse-readers)
+— and **Redshift, ClickHouse, Trino, Athena and Oracle are targets** through
+the pipeline's own writer — see [Warehouse writers](#warehouse-writers). Every
+one of the 22 connection providers but the built-in lakehouse (a node of its
+own) is now a pipeline source and target. Oracle needs a direct connection
+(host, port, service name); one with only an ORDS URL is refused at run start,
+saying what to add. `src/lib/etlProviders.ts` is the one table that says what each
 provider can do; the editor, the compiler and the docs read it.
 
 ## Picking sources and targets
@@ -1029,6 +1031,7 @@ it):
 | ClickHouse | `clickhouse-connect` | user and password over HTTP(S) |
 | Trino | `trino` | user and password, or an access token |
 | Athena | `pyathena` (pandas cursor) | the access keys; results to the connection's output location |
+| Oracle | `oracledb` (python-oracledb, thin mode) | user and password straight to the listener (host, port, service name); LOBs fetched as text |
 
 - **Credentials** travel as one `ETL_<NODE>_CREDS` JSON env var built by
   `readerCreds` in `service.server.ts`; every secret in it is registered with
@@ -1040,12 +1043,13 @@ it):
   never pasted: `:p0` for the SQL families (SQLAlchemy `text()`), Databricks
   and Redshift (the Data API's named `Parameters`); `%(p0)s` for Snowflake,
   ClickHouse and Athena (a literal `%` is doubled once anything is bound);
-  `@p0` for BigQuery (STRING parameters); `?` for Trino. A value arrives as
-  text. A query with no reference compiles exactly as before.
+  `@p0` for BigQuery (STRING parameters); `?` for Trino; `:p0` for Oracle. A
+  value arrives as text. A query with no reference compiles exactly as before.
 - **Incremental** reads push the cursor down as a literal of the cursor's type
   (`_lit`): numbers bare, `TIMESTAMP '…'` on Trino and Athena,
   `parseDateTime64BestEffort('…')` on ClickHouse.
-- **Preview** wraps the query in a 500-row `LIMIT`.
+- **Preview** wraps the query in a 500-row `LIMIT` (Oracle: `FETCH FIRST 500
+  ROWS ONLY`, and subquery aliases that do not start with an underscore).
 - **Spark engine:** these sources read on the driver.
 - **Requirements** add the client package per reader (`READER_REQUIREMENTS`).
 
@@ -1056,12 +1060,14 @@ Data API client. Databricks and Athena need a real account.
 
 ## Warehouse writers
 
-dlt has no destination here for Trino or the Redshift Data API, and its
+dlt has no destination here for Trino, Oracle's thin driver or the Redshift
+Data API, and its
 ClickHouse destination speaks the native TCP protocol, which the connection
 (an HTTP URL) does not hold. So a database target on Redshift, ClickHouse,
-Trino or Athena compiles to `_w_write(kind, creds, frame, options)`
+Trino, Athena or Oracle compiles to `_w_write(kind, creds, frame, options)`
 (`SQL_WRITERS_PY` in `src/utils/etl/sqlWriters.ts`), which uses the readers'
-connections (`_ch_client`, `_rs_client`, `_trino_conn`, `_athena_kw`). The
+connections (`_ch_client`, `_rs_client`, `_trino_conn`, `_athena_kw`,
+`_ora_conn`). The
 credentials arrive as `ETL_<NODE>_DEST_CREDS`, built by `readerCreds`, and the
 egress pre-flight checks `readerHosts` ("writes to"). No dlt is installed for
 these targets; `requirementsFor` adds the reader's client.
@@ -1085,6 +1091,7 @@ Per system:
 | Redshift | multi-row `INSERT … VALUES` through the Data API, 90 KB a statement, 40 a batch | `UPDATE … FROM`, `DELETE … USING`, `INSERT … SELECT`; matches fixed first in `_as_matched` | the plan is one `batch_execute_statement`: one transaction |
 | Trino | `INSERT … VALUES`, 900 KB a statement | one `MERGE` with `WHEN MATCHED AND _as_deleted`, the update or delete, and `WHEN NOT MATCHED … INSERT`; replace-by and deletes by `MERGE … THEN DELETE` | one MERGE commits atomically on Iceberg |
 | Athena | as Trino, 240 KB a statement; new tables are Iceberg at the target's `location`, else `s3://<results bucket>/agentswarms-tables/<schema>/<table>/` | as Trino | as Trino |
+| Oracle | `executemany` with array binding and `setinputsizes`, 5,000 rows a round trip | `UPDATE … WHERE EXISTS`, `DELETE … WHERE EXISTS`, `INSERT … SELECT` and `MERGE` (no `AS`, one `WHEN MATCHED … UPDATE … WHERE newer`), aliases `tg`/`sr` (no leading underscore); matches fixed first in `_as_matched` | the plan is one transaction (DDL commits on its own) |
 | ClickHouse | `insert_df` | the rows a merge touches are read (`SELECT … WHERE key IN stage`), their new versions worked out in pandas, the old ones removed by lightweight `DELETE` (or closed/flagged by `ALTER TABLE … UPDATE` with constant values), the new ones inserted | none: a failure between delete and insert is repaired by the next run, which re-reads from the same cursor |
 
 Values in `INSERT … VALUES` are rendered by `_w_lit`: doubles carry an

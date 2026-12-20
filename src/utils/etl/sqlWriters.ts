@@ -20,7 +20,7 @@
 import type { WarehouseProvider } from "@/utils/warehouse/types";
 import { READER_REQUIREMENTS } from "./readers";
 
-export type SqlWriter = "clickhouse" | "redshift" | "trino" | "athena";
+export type SqlWriter = "clickhouse" | "redshift" | "trino" | "athena" | "oracle";
 
 /** The writer a provider's loads go through; null: dlt (SQLAlchemy or native). */
 export function sqlWriterFor(provider: string | undefined): SqlWriter | null {
@@ -29,6 +29,7 @@ export function sqlWriterFor(provider: string | undefined): SqlWriter | null {
     case "redshift":
     case "trino":
     case "athena":
+    case "oracle":
       return provider as SqlWriter;
     default:
       return null;
@@ -41,6 +42,7 @@ export const SQL_WRITER_REQUIREMENTS: Record<SqlWriter, string[]> = {
   redshift: READER_REQUIREMENTS.redshift,
   trino: READER_REQUIREMENTS.trino,
   athena: READER_REQUIREMENTS.athena,
+  oracle: READER_REQUIREMENTS.oracle,
 };
 
 const PY = String.raw`
@@ -49,6 +51,9 @@ _W_TYPES = {
     'trino': {'int': 'BIGINT', 'float': 'DOUBLE', 'bool': 'BOOLEAN', 'ts': 'TIMESTAMP(6)', 'tstz': 'TIMESTAMP(6) WITH TIME ZONE', 'date': 'DATE', 'dec': 'DECIMAL(38,9)', 'str': 'VARCHAR'},
     'athena': {'int': 'bigint', 'float': 'double', 'bool': 'boolean', 'ts': 'timestamp', 'tstz': 'timestamp', 'date': 'date', 'dec': 'decimal(38,9)', 'str': 'string'},
     'clickhouse': {'int': 'Int64', 'float': 'Float64', 'bool': 'Bool', 'ts': 'DateTime64(6)', 'tstz': "DateTime64(6, 'UTC')", 'date': 'Date32', 'dec': 'Decimal(38, 9)', 'str': 'String'},
+    # NUMBER(1) for a boolean: BOOLEAN is new in 23ai, and 19c is common.
+    # A time zone is converted to UTC; a TIMESTAMP holds it.
+    'oracle': {'int': 'NUMBER(19)', 'float': 'BINARY_DOUBLE', 'bool': 'NUMBER(1)', 'ts': 'TIMESTAMP(6)', 'tstz': 'TIMESTAMP(6)', 'date': 'DATE', 'dec': 'NUMBER(38,9)', 'str': 'VARCHAR2(4000)'},
 }
 
 
@@ -180,6 +185,9 @@ def _w_open(kind, c, o):
     elif kind == 'redshift':
         w['qual'] = lambda sch, t: q(sch) + '.' + q(t)
         w['rd'] = _rs_client(c)
+    elif kind == 'oracle':
+        w['qual'] = lambda sch, t: q(sch) + '.' + q(t)
+        w['con'] = _ora_conn(c)
     else:
         w['qual'] = lambda sch, t: q(sch) + '.' + q(t)
         w['cl'] = _ch_client(c)
@@ -190,6 +198,17 @@ def _w_run(w, stmts):
     # In order. On Redshift each batch of up to 40 is one transaction.
     d = w['d']
     if not stmts:
+        return
+    if d == 'oracle':
+        # One transaction for the lot (DDL commits on its own, as Oracle does).
+        cur = w['con'].cursor()
+        try:
+            for x in stmts:
+                cur.execute(x)
+            w['con'].commit()
+        except Exception:
+            w['con'].rollback()
+            raise
         return
     if d == 'redshift':
         rd, c = w['rd'], w['c']
@@ -214,6 +233,10 @@ def _w_run(w, stmts):
 def _w_columns(w, sch, t):
     # The table's columns, lowercased; None when there is no such table.
     d, c = w['d'], w['c']
+    if d == 'oracle':
+        cur = w['con'].cursor()
+        cur.execute('SELECT column_name FROM all_tab_columns WHERE owner = :s AND table_name = :t ORDER BY column_id', {'s': sch, 't': t})
+        return [str(x[0]).lower() for x in cur.fetchall()] or None
     if d == 'clickhouse':
         r = w['cl'].query('SELECT name FROM system.columns WHERE database = {d:String} AND table = {t:String} ORDER BY position', parameters={'d': sch, 't': t})
         names = [str(x[0]) for x in r.result_rows]
@@ -236,6 +259,9 @@ def _w_create(w, sch, t, cols, keys, loc):
         return ['CREATE DATABASE IF NOT EXISTS ${"`"}' + sch + '${"`"}',
                 'CREATE TABLE IF NOT EXISTS ${"`"}' + sch + '${"`"}.${"`"}' + t + '${"`"} (' + defs + ") LOCATION '" + loc + "' TBLPROPERTIES ('table_type'='ICEBERG')"]
     qt = w['qual'](sch, t)
+    if d == 'oracle':
+        # A schema is a user: it must exist already.
+        return ['CREATE TABLE ' + qt + ' (' + ', '.join(q(n) + ' ' + ty[k] for n, k in cols) + ')']
     if d == 'clickhouse':
         keep = set(keys)
         defs = ', '.join(q(n) + ' ' + (ty[k] if n in keep else 'Nullable(' + ty[k] + ')') for n, k in cols)
@@ -247,6 +273,9 @@ def _w_create(w, sch, t, cols, keys, loc):
 
 
 def _w_drop(w, sch, t):
+    if w['d'] == 'oracle':
+        # No IF EXISTS before 23ai: ORA-00942 (no such table) is fine.
+        return "BEGIN EXECUTE IMMEDIATE 'DROP TABLE " + w['qual'](sch, t) + " PURGE'; EXCEPTION WHEN OTHERS THEN IF SQLCODE != -942 THEN RAISE; END IF; END;"
     if w['d'] == 'athena':
         return 'DROP TABLE IF EXISTS ${"`"}' + sch + '${"`"}.${"`"}' + t + '${"`"}'
     return 'DROP TABLE IF EXISTS ' + w['qual'](sch, t)
@@ -257,6 +286,8 @@ def _w_add(w, sch, t, n, k):
     ty = _W_TYPES[d][k]
     if d == 'athena':
         return 'ALTER TABLE ${"`"}' + sch + '${"`"}.${"`"}' + t + '${"`"} ADD COLUMNS (${"`"}' + n + '${"`"} ' + ty + ')'
+    if d == 'oracle':
+        return 'ALTER TABLE ' + w['qual'](sch, t) + ' ADD (' + q(n) + ' ' + ty + ')'
     if d == 'clickhouse':
         return 'ALTER TABLE ' + w['qual'](sch, t) + ' ADD COLUMN IF NOT EXISTS ' + q(n) + ' Nullable(' + ty + ')'
     return 'ALTER TABLE ' + w['qual'](sch, t) + ' ADD COLUMN ' + q(n) + ' ' + ty
@@ -283,6 +314,9 @@ def _w_insert(w, sch, t, f, kinds):
         return
     if d == 'clickhouse':
         w['cl'].insert_df(table=t, df=f, database=sch)
+        return
+    if d == 'oracle':
+        _w_ora_insert(w, sch, t, f, kinds)
         return
     q = w['q']
     head = 'INSERT INTO ' + w['qual'](sch, t) + ' (' + ', '.join(q(n) for n in f.columns) + ') VALUES '
@@ -405,6 +439,123 @@ def _w_plan(w, o, mode, strategy, t, tn, s, data, ts):
     if not_matched == 'insert':
         clauses.append('WHEN NOT MATCHED' + (' AND NOT ' + dm if marked else '') + ' THEN INSERT (' + cols + ') VALUES (' + scols + ')')
     return ['MERGE INTO ' + t + ' AS _t USING ' + s + ' AS _s ON (' + on + ') ' + ' '.join(clauses)] if clauses else []
+
+
+def _w_py(v, kind):
+    # A value as python-oracledb binds it.
+    import json
+    import math
+    import pandas as pd
+    if v is None:
+        return None
+    try:
+        if pd.isna(v):
+            return None
+    except (TypeError, ValueError):
+        pass
+    if kind == 'bool':
+        return 1 if bool(v) else 0
+    if kind == 'int':
+        return int(v)
+    if kind == 'float':
+        x = float(v)
+        return None if math.isnan(x) else x
+    if kind in ('ts', 'tstz'):
+        ts = pd.Timestamp(v)
+        if ts.tzinfo is not None:
+            ts = ts.tz_convert('UTC').tz_localize(None)
+        return ts.to_pydatetime()
+    if kind == 'date':
+        return pd.Timestamp(v).to_pydatetime()
+    if kind == 'dec':
+        return v
+    return json.dumps(v, default=str, ensure_ascii=False) if isinstance(v, (dict, list)) else str(v)
+
+
+def _w_ora_insert(w, sch, t, f, kinds):
+    # Array binding: one round trip per 5,000 rows, values never in the SQL.
+    import oracledb
+    q = w['q']
+    cols = list(f.columns)
+    sql = 'INSERT INTO ' + w['qual'](sch, t) + ' (' + ', '.join(q(n) for n in cols) + ') VALUES (' + ', '.join(':' + str(i + 1) for i in range(len(cols))) + ')'
+    types = {'int': oracledb.DB_TYPE_NUMBER, 'bool': oracledb.DB_TYPE_NUMBER, 'dec': oracledb.DB_TYPE_NUMBER,
+             'float': oracledb.DB_TYPE_BINARY_DOUBLE, 'ts': oracledb.DB_TYPE_TIMESTAMP, 'tstz': oracledb.DB_TYPE_TIMESTAMP,
+             'date': oracledb.DB_TYPE_DATE, 'str': 4000}
+    ks = [kinds[c] for c in cols]
+    rows = [tuple(_w_py(x, k) for x, k in zip(r, ks)) for r in f.itertuples(index=False, name=None)]
+    cur = w['con'].cursor()
+    try:
+        for i in range(0, len(rows), 5000):
+            cur.setinputsizes(*[types[k] for k in ks])
+            cur.executemany(sql, rows[i:i + 5000])
+        w['con'].commit()
+    except Exception:
+        w['con'].rollback()
+        raise
+
+
+def _w_plan_ora(w, o, mode, strategy, t, s, data, ts):
+    # Oracle's statements: aliases may not start with an underscore, MERGE
+    # takes no AS and one WHEN MATCHED, a boolean is 1 or 0.
+    q = w['q']
+    cols = ', '.join(q(x) for x in data)
+    scols = ', '.join('sr.' + q(x) for x in data)
+    TS = "TIMESTAMP '" + ts.strftime('%Y-%m-%d %H:%M:%S.%f') + "'"
+    if mode == 'append':
+        return ['INSERT INTO ' + t + ' (' + cols + ') SELECT ' + cols + ' FROM ' + s]
+    if mode == 'replace':
+        return ['DELETE FROM ' + t, 'INSERT INTO ' + t + ' (' + cols + ') SELECT ' + cols + ' FROM ' + s]
+    if strategy == 'custom':
+        import re
+        out = []
+        for x in _split_sql(o['custom']):
+            x = re.sub(r'\{\{\s*target\s*\}\}', lambda _m: t, x, flags=re.I)
+            x = re.sub(r'\{\{\s*source\s*\}\}', lambda _m: s, x, flags=re.I)
+            out.append(x)
+        return out
+    keys = o['nk']
+    on = ' AND '.join('tg.' + q(k) + ' = sr.' + q(k) for k in keys)
+    if strategy == 'replace_by':
+        rb = o['replace_by']
+        return ['DELETE FROM ' + t + ' tg WHERE EXISTS (SELECT 1 FROM ' + s + ' sr WHERE ' + ' AND '.join('tg.' + q(x) + ' = sr.' + q(x) for x in rb) + ')',
+                'INSERT INTO ' + t + ' (' + cols + ') SELECT ' + cols + ' FROM ' + s]
+    marked = o['marked']
+    dm = 'sr.' + q('_as_deleted')
+    if strategy == 'scd2':
+        vf, vt, h = q(o['valid_from']), q(o['valid_to']), q('_row_hash')
+        changed = '(tg.' + h + ' IS NULL OR tg.' + h + ' <> sr.' + h + (' OR ' + dm + ' = 1' if marked else '') + ')'
+        st = ['UPDATE ' + t + ' tg SET ' + vt + ' = ' + TS + ' WHERE tg.' + vt + ' IS NULL AND EXISTS (SELECT 1 FROM ' + s + ' sr WHERE ' + on + ' AND ' + changed + ')']
+        if o.get('close_missing'):
+            st.append('UPDATE ' + t + ' tg SET ' + vt + ' = ' + TS + ' WHERE tg.' + vt + ' IS NULL AND NOT EXISTS (SELECT 1 FROM ' + s + ' sr WHERE ' + on + ')')
+        st.append('INSERT INTO ' + t + ' (' + cols + ', ' + vf + ', ' + vt + ') SELECT ' + scols + ', ' + TS + ', CAST(NULL AS TIMESTAMP(6)) FROM ' + s
+                  + ' sr WHERE NOT EXISTS (SELECT 1 FROM ' + t + ' tg WHERE ' + on + ' AND tg.' + vt + ' IS NULL)' + (' AND ' + dm + ' = 0' if marked else ''))
+        return st
+    matched, not_matched = (o['matched'], o['not_matched']) if strategy == 'actions' else ('update', 'insert')
+    sets = [x for x in data if x not in keys]
+    newer = None
+    if strategy == 'newer':
+        n = q(o['newer'])
+        newer = '(sr.' + n + ' > tg.' + n + ' OR tg.' + n + ' IS NULL)'
+    mk = q('_as_matched')
+    live = [dm + ' = 0'] if marked else []
+    # Which run rows match is fixed first, so a row this merge deletes or
+    # inserts never counts twice.
+    st = ['UPDATE ' + s + ' sr SET ' + mk + ' = 1 WHERE EXISTS (SELECT 1 FROM ' + t + ' tg WHERE ' + on + ')']
+    if marked:
+        if strategy == 'soft_delete':
+            flag_set = q(o['flag']) + ' = 1' + ((', ' + q(o['deleted_at']) + ' = ' + TS) if o.get('deleted_at') else '')
+            st.append('UPDATE ' + t + ' tg SET ' + flag_set + ' WHERE EXISTS (SELECT 1 FROM ' + s + ' sr WHERE ' + on + ' AND ' + dm + ' = 1)')
+        else:
+            st.append('DELETE FROM ' + t + ' tg WHERE EXISTS (SELECT 1 FROM ' + s + ' sr WHERE ' + on + ' AND ' + dm + ' = 1)')
+    if matched == 'update' and sets:
+        src = '(SELECT * FROM ' + s + ' WHERE ' + mk + ' = 1' + (' AND ' + q('_as_deleted') + ' = 0' if marked else '') + ')'
+        st.append('MERGE INTO ' + t + ' tg USING ' + src + ' sr ON (' + on + ') WHEN MATCHED THEN UPDATE SET '
+                  + ', '.join('tg.' + q(x) + ' = sr.' + q(x) for x in sets) + (' WHERE ' + newer if newer else ''))
+    elif matched == 'delete':
+        st.append('DELETE FROM ' + t + ' tg WHERE EXISTS (SELECT 1 FROM ' + s + ' sr WHERE ' + ' AND '.join([on, 'sr.' + mk + ' = 1'] + live) + ')')
+    if not_matched == 'insert':
+        st.append('INSERT INTO ' + t + ' (' + cols + ') SELECT ' + scols + ' FROM ' + s + ' sr WHERE ' + ' AND '.join(['sr.' + mk + ' = 0'] + live))
+    return st
 
 
 def _w_ch_keys(w, sch, name, f, keys, kinds):
@@ -547,10 +698,20 @@ def _w_write(kind, c, frame, o):
     dup = f.columns[f.columns.duplicated()]
     if len(dup):
         raise RuntimeError('Target "' + label + '": more than one column is written as ' + ', '.join(map(str, dup)) + '; rename one of them first.')
-    nm = lambda x: _w_name(x) if x else x
-    o = dict(o, marked=marked, nk=[_w_name(k) for k in o['keys']], flag=nm(o.get('flag')),
+    if kind == 'oracle':
+        # Oracle folds names it is not given in quotes to capitals: so are these,
+        # and SQL written without quotes finds them.
+        f = f.rename(columns={x: (x if x.startswith('_') else x.upper()) for x in f.columns})
+        sch, t = sch.upper(), t.upper()
+        stage = t + '__STAGE_' + o['node'].upper()
+        _w_name0 = _w_name
+        _nm = lambda x: _w_name0(x).upper()
+    else:
+        _nm = _w_name
+    nm = lambda x: _nm(x) if x else x
+    o = dict(o, marked=marked, nk=[_nm(k) for k in o['keys']], flag=nm(o.get('flag')),
              deleted_at=nm(o.get('deleted_at')), newer=nm(o.get('newer')),
-             replace_by=[_w_name(x) for x in o.get('replace_by') or []],
+             replace_by=[_nm(x) for x in o.get('replace_by') or []],
              valid_from=nm(o.get('valid_from')), valid_to=nm(o.get('valid_to')))
     if not len(f.index) and mode != 'replace':
         print('[etl] ' + sch + '.' + t + ': no rows to ' + ('merge' if mode == 'merge' else 'append'))
@@ -558,7 +719,7 @@ def _w_write(kind, c, frame, o):
     ts = pd.Timestamp.now(tz='UTC').tz_localize(None).floor('us')
     if mode == 'merge' and strategy == 'scd2':
         f = f.assign(_row_hash=_w_hash(f, [x for x in f.columns if not x.startswith('_as_')]))
-    if kind == 'redshift' and mode == 'merge' and strategy in ('upsert', 'actions', 'newer', 'soft_delete'):
+    if kind in ('redshift', 'oracle') and mode == 'merge' and strategy in ('upsert', 'actions', 'newer', 'soft_delete'):
         f = f.assign(_as_matched=False)
     kinds = {x: _w_kind(f[x]) for x in f.columns}
     data = [x for x in f.columns if not x.startswith('_as_')]
@@ -577,7 +738,7 @@ def _w_write(kind, c, frame, o):
         raise RuntimeError('Target "' + label + '": its SQL needs ' + sch + '.' + t + ' to exist. Run once with write mode Append, or create the table in the database.')
     tcols = _w_ensure(w, sch, t, spec, order, loc, have)
     if mode == 'merge' and strategy not in ('custom', 'replace_by'):
-        lacking = [k for k in o['nk'] if k not in tcols]
+        lacking = [k for k in o['nk'] if k.lower() not in [x.lower() for x in tcols]]
         if lacking:
             raise RuntimeError('Target "' + label + '": ' + sch + '.' + t + ' has no column ' + ', '.join(lacking) + ' to match rows on.')
     if kind == 'clickhouse':
@@ -585,7 +746,10 @@ def _w_write(kind, c, frame, o):
     else:
         _w_stage(w, sch, stage, f, kinds, loc.rstrip('/') + '__stage/' if loc else None)
         try:
-            _w_run(w, _w_plan(w, o, mode, strategy, w['qual'](sch, t), t, w['qual'](sch, stage), data, ts))
+            if kind == 'oracle':
+                _w_run(w, _w_plan_ora(w, o, mode, strategy, w['qual'](sch, t), w['qual'](sch, stage), data, ts))
+            else:
+                _w_run(w, _w_plan(w, o, mode, strategy, w['qual'](sch, t), t, w['qual'](sch, stage), data, ts))
         finally:
             _w_run(w, [_w_drop(w, sch, stage)])
     what = mode if mode != 'merge' else 'merge: ' + strategy

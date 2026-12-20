@@ -1056,12 +1056,77 @@ function oracleSchemaAlias(cfg: OracleConfig): string {
   return (cfg.schema?.trim() || cfg.username.trim().toLowerCase()).replace(/[^A-Za-z0-9_.-]/g, "");
 }
 
+/**
+ * A direct connection: the database's listener, through node-oracledb in thin
+ * mode (pure JavaScript, no Instant Client). Nothing is ever committed, so a
+ * statement that is not a read is rolled back when the connection closes.
+ */
+async function oracleDirectQuery(
+  cfg: OracleConfig,
+  sql: string,
+  maxRows: number,
+): Promise<{ columns: WarehouseColumn[]; data: unknown[][]; truncated: boolean }> {
+  const host = (cfg.host ?? "")
+    .trim()
+    .replace(/^[a-z]+:\/\//i, "")
+    .replace(/[/:].*$/, "");
+  if (!host) throw new Error("Oracle: host is required");
+  if (isBlockedAlways(host)) throw new Error("Oracle: refusing to connect to a blocked host");
+  const port = (cfg.port ?? "").trim() || "1521";
+  const service = (cfg.service_name ?? "").trim();
+  if (!service) throw new Error("Oracle: service name is required with a host");
+  const mod = (await import("oracledb")) as { default?: unknown };
+  type Ora = {
+    getConnection(o: Record<string, unknown>): Promise<{
+      execute(
+        sql: string,
+        binds: unknown[],
+        opts: Record<string, unknown>,
+      ): Promise<{ metaData?: { name: string; dbTypeName?: string }[]; rows?: unknown[][] }>;
+      close(): Promise<void>;
+      callTimeout?: number;
+    }>;
+    OUT_FORMAT_ARRAY: number;
+    DB_TYPE_CLOB: unknown;
+    DB_TYPE_NCLOB: unknown;
+    STRING: number;
+  };
+  const ora = (mod.default ?? mod) as Ora;
+  const conn = await ora.getConnection({
+    user: cfg.username,
+    password: cfg.password,
+    connectString: `${host}:${port}/${service}`,
+    connectTimeout: 15,
+  });
+  try {
+    conn.callTimeout = warehouseTimeoutMs();
+    const res = await conn.execute(sql.trim().replace(/;\s*$/, ""), [], {
+      outFormat: ora.OUT_FORMAT_ARRAY,
+      maxRows: maxRows + 1,
+      // Large text as text, not a stream.
+      fetchTypeHandler: (m: { dbType?: unknown }) =>
+        m.dbType === ora.DB_TYPE_CLOB || m.dbType === ora.DB_TYPE_NCLOB
+          ? { type: ora.STRING }
+          : undefined,
+    });
+    const columns: WarehouseColumn[] = (res.metaData ?? []).map((m) => ({
+      name: m.name,
+      type: m.dbTypeName ?? "",
+    }));
+    const rows = res.rows ?? [];
+    return { columns, data: rows.slice(0, maxRows), truncated: rows.length > maxRows };
+  } finally {
+    await conn.close();
+  }
+}
+
 async function oracleQuery(
   cfg: OracleConfig,
   sql: string,
   maxRows: number,
 ): Promise<{ columns: WarehouseColumn[]; data: unknown[][]; truncated: boolean }> {
-  const base = cfg.ords_url.trim().replace(/\/+$/, "");
+  if (cfg.host?.trim()) return oracleDirectQuery(cfg, sql, maxRows);
+  const base = (cfg.ords_url ?? "").trim().replace(/\/+$/, "");
   const host = base
     .replace(/^https?:\/\//, "")
     .replace(/\/.*$/, "")

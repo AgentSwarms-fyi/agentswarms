@@ -56,7 +56,7 @@ const graph = (tgt: Record<string, unknown>, src?: Record<string, unknown>): Etl
 
 describe("which targets the writer loads", () => {
   it("takes ClickHouse, Redshift, Trino and Athena, with every strategy", () => {
-    for (const p of ["clickhouse", "redshift", "trino", "athena"]) {
+    for (const p of ["clickhouse", "redshift", "trino", "athena", "oracle"]) {
       expect(sqlWriterFor(p)).toBe(p);
       expect(pipelineCapability(p)?.target).toBe("sql");
       expect(pipelineCapability(p)?.targetNote).toBeTruthy();
@@ -80,7 +80,17 @@ describe("which targets the writer loads", () => {
       /^UPDATE \{\{target\}\} AS t SET v = s\.v/,
     );
     expect(mergeTemplate(["id"], "database", ["id", "v"], "trino")).toMatch(/^MERGE INTO/);
-    for (const d of ["clickhouse", "redshift", "trino"] as const)
+    expect(mergeTemplate(["id"], "database", ["id", "v"], "oracle")).toBe(
+      [
+        "MERGE INTO {{target}} t",
+        "USING {{source}} s",
+        "ON (t.id = s.id)",
+        "WHEN MATCHED THEN UPDATE SET t.v = s.v",
+        "WHEN NOT MATCHED THEN INSERT (id, v)",
+        "  VALUES (s.id, s.v)",
+      ].join("\n"),
+    );
+    for (const d of ["clickhouse", "redshift", "trino", "oracle"] as const)
       expect(mergeTemplate(["id"], "database", ["id", "v"], d)).not.toContain("_dlt_");
     expect(mergeTemplate(["id"], "database", ["id", "v"], "postgres")).toContain("_dlt_id");
   });
@@ -154,6 +164,26 @@ describe("a writer target, compiled", () => {
     expect(() => compileGraph(graph(target("redshift", { primary_key: [] })))).toThrow(
       /needs primary key columns/,
     );
+  });
+
+  it("reads and loads Oracle through python-oracledb, in Oracle's SQL", () => {
+    const src = {
+      type: "database",
+      connection_id: "c1",
+      provider: "oracle",
+      mode: "query",
+      query: "SELECT ID, KIND, AT FROM EVENTS WHERE KIND = {{params.kind|click}}",
+      incremental: { cursor_column: "AT" },
+    };
+    const code = compileGraph(graph(target("oracle", { merge: { strategy: "scd2" } }), src));
+    expect(code).toContain("    _sql = 'SELECT ID, KIND, AT FROM EVENTS WHERE KIND = :p0'");
+    // Oracle takes no alias that starts with an underscore, and no LIMIT.
+    expect(code).toContain("') inc_q WHERE AT > ' + _v");
+    expect(code).toContain("') pv_q FETCH FIRST 500 ROWS ONLY'");
+    expect(code).toContain("    return _read_oracle(_c, _sql, _args)");
+    expect(code).toContain("_w_write('oracle'");
+    expect(code).toContain("def _w_plan_ora(w, o, mode, strategy, t, s, data, ts):");
+    expect(requirementsFor(graph(target("oracle"), src))).toContain("oracledb>=2.5");
   });
 
   it("loads from the driver on the Spark engine", () => {
@@ -300,6 +330,10 @@ describe("the writer, run on DuckDB", () => {
         "print(_w_lit('trino', 1.0, 'float'), _w_lit('trino', pd.Timestamp('2026-01-02 03:04:05', tz='Europe/Berlin'), 'tstz'))",
         "print(_w_lit('redshift', pd.Timestamp('2026-01-02'), 'date'), _w_lit('athena', None, 'int'))",
         "print(_w_q('clickhouse', 'a`b'))",
+        "w = {'d': 'oracle', 'q': lambda n: _w_q('oracle', n)}",
+        "for x in _w_plan_ora(w, dict(o, nk=['ID'], flag='IS_DELETED', deleted_at='GONE_AT'), 'merge', 'soft_delete', 'T', 'S', ['ID', 'V', 'IS_DELETED'], ts):",
+        "    print('oracle', x)",
+        "print(_w_drop({'d': 'oracle', 'qual': lambda s, t: '\"' + s + '\".\"' + t + '\"'}, 'ETL', 'T'))",
       ].join("\n"),
     );
     expect(out.trim().split(/\r?\n/)).toEqual([
@@ -313,6 +347,11 @@ describe("the writer, run on DuckDB", () => {
       `1.0E0 TIMESTAMP '2026-01-02 02:04:05.000000 UTC'`,
       `CAST('2026-01-02' AS DATE) NULL`,
       "`a\\`b`",
+      `oracle UPDATE S sr SET "_as_matched" = 1 WHERE EXISTS (SELECT 1 FROM T tg WHERE tg."ID" = sr."ID")`,
+      `oracle UPDATE T tg SET "IS_DELETED" = 1, "GONE_AT" = TIMESTAMP '2026-12-20 05:00:00.123456' WHERE EXISTS (SELECT 1 FROM S sr WHERE tg."ID" = sr."ID" AND sr."_as_deleted" = 1)`,
+      `oracle MERGE INTO T tg USING (SELECT * FROM S WHERE "_as_matched" = 1 AND "_as_deleted" = 0) sr ON (tg."ID" = sr."ID") WHEN MATCHED THEN UPDATE SET tg."V" = sr."V", tg."IS_DELETED" = sr."IS_DELETED"`,
+      `oracle INSERT INTO T ("ID", "V", "IS_DELETED") SELECT sr."ID", sr."V", sr."IS_DELETED" FROM S sr WHERE sr."_as_matched" = 0 AND sr."_as_deleted" = 0`,
+      `BEGIN EXECUTE IMMEDIATE 'DROP TABLE "ETL"."T" PURGE'; EXCEPTION WHEN OTHERS THEN IF SQLCODE != -942 THEN RAISE; END IF; END;`,
     ]);
   });
 

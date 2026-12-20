@@ -121,6 +121,7 @@
     "mysql2": "^3.24.5",
     "node-sql-parser": "^5.4.0",
     "nodemailer": "^10.2.1",
+    "oracledb": "^26.1.0",
     "papaparse": "^5.7.0",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "4.10.38",

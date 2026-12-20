@@ -81,8 +81,10 @@ describe("the licence the project actually ships under", () => {
 
 describe("the dependency licence claim is true", () => {
   const direct = { ...(pkg.dependencies ?? {}), ...(pkg.devDependencies ?? {}) };
+  // UPL-1.0, the Universal Permissive License (OSI-approved): node-oracledb's
+  // alternative to Apache-2.0.
   const PERMISSIVE =
-    /^(MIT|MIT-0|ISC|Apache-2\.0|BSD-2-Clause|BSD-3-Clause|0BSD|CC0-1\.0|Unlicense|BlueOak-1\.0\.0|Python-2\.0)$/;
+    /^(MIT|MIT-0|ISC|Apache-2\.0|BSD-2-Clause|BSD-3-Clause|0BSD|CC0-1\.0|Unlicense|BlueOak-1\.0\.0|Python-2\.0|UPL-1\.0)$/;
 
   const licences = new Map<string, string>();
   for (const name of Object.keys(direct)) {

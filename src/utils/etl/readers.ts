@@ -8,7 +8,14 @@
 import type { WarehouseProvider } from "@/utils/warehouse/types";
 
 export type Reader =
-  "snowflake" | "bigquery" | "databricks" | "redshift" | "clickhouse" | "trino" | "athena";
+  | "snowflake"
+  | "bigquery"
+  | "databricks"
+  | "redshift"
+  | "clickhouse"
+  | "trino"
+  | "athena"
+  | "oracle";
 
 /** The reader a provider's batch reads go through; null: SQLAlchemy (the wire families). */
 export function readerFor(provider: string | undefined): Reader | null {
@@ -20,6 +27,7 @@ export function readerFor(provider: string | undefined): Reader | null {
     case "clickhouse":
     case "trino":
     case "athena":
+    case "oracle":
       return provider as Reader;
     default:
       return null;
@@ -37,6 +45,7 @@ const BIND: Record<Reader | "sqlalchemy", BindStyle> = {
   clickhouse: "pyformat",
   trino: "qmark",
   athena: "pyformat",
+  oracle: "colon",
 };
 
 const PARAM_RE = /\{\{\s*params\.([A-Za-z_][A-Za-z0-9_]*)\s*(?:\|([^}]*))?\}\}/g;
@@ -85,6 +94,7 @@ export const READER_REQUIREMENTS: Record<Reader, string[]> = {
   clickhouse: ["clickhouse-connect>=0.7"],
   trino: ["trino>=0.329"],
   athena: ["pyathena[pandas]>=3.8"],
+  oracle: ["oracledb>=2.5"],
 };
 
 const PY = String.raw`
@@ -101,7 +111,7 @@ def _lit(dialect, v):
         q = "'" + s.replace("'", "''") + "'"
     is_date = re.fullmatch(r'\d{4}-\d{2}-\d{2}', s)
     is_time = re.fullmatch(r'\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?([+-]\d{2}:?\d{2}|Z)?', s)
-    if dialect in ('trino', 'athena'):
+    if dialect in ('trino', 'athena', 'oracle'):
         if is_date:
             return 'DATE ' + q
         if is_time:
@@ -268,6 +278,26 @@ def _athena_kw(c):
               work_group=c.get('workgroup') or None, schema_name=c.get('database') or 'default',
               catalog_name=c.get('catalog') or 'AwsDataCatalog', endpoint_url=c.get('endpoint') or None)
     return {k: v for k, v in kw.items() if v is not None}
+
+
+def _ora_conn(c):
+    # python-oracledb in thin mode: no Instant Client; LOBs come back as text.
+    import oracledb
+    oracledb.defaults.fetch_lobs = False
+    if not c.get('host') or not c.get('service_name'):
+        raise RuntimeError('This Oracle connection has no host and service name: pipelines connect directly, not through ORDS. Add them to the connection.')
+    return oracledb.connect(user=c['username'], password=c['password'], host=c['host'],
+                            port=int(c.get('port') or 1521), service_name=c['service_name'])
+
+
+def _read_oracle(c, sql, args):
+    con = _ora_conn(c)
+    try:
+        cur = con.cursor()
+        cur.execute(sql, args or {})
+        return _frame(cur.fetchall(), [d[0] for d in cur.description])
+    finally:
+        con.close()
 
 
 def _read_athena(c, sql, args):

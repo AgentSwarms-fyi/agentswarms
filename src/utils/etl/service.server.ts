@@ -231,6 +231,22 @@ export function readerCreds(cfg: WarehouseConfig): {
         }),
         secrets: secrets(c.secret_access_key, c.session_token),
       };
+    case "oracle":
+      if (!c.host?.trim() || !c.service_name?.trim()) {
+        throw new Error(
+          "This Oracle connection reaches the database through ORDS, and pipelines connect directly: add its host and service name to the connection.",
+        );
+      }
+      return {
+        credentials: keep({
+          host: c.host.trim(),
+          port: c.port,
+          service_name: c.service_name.trim(),
+          username: c.username,
+          password: c.password,
+        }),
+        secrets: secrets(c.password),
+      };
   }
   throw new Error(`Connections to ${c.provider} are not read by pipelines in this release.`);
 }

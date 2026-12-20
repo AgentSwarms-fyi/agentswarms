@@ -42,7 +42,8 @@ export function warehouseHosts(cfg: WarehouseConfig): string[] {
     case "clickhouse":
       return [s(c.url)];
     case "oracle":
-      return [s(c.ords_url)];
+      // A direct connection reaches the listener; otherwise ORDS.
+      return [s(c.host) ? s(c.host) : s(c.ords_url)];
     case "azure_synapse":
       return [s(c.server)];
     case "trino":

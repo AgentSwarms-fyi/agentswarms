@@ -23,6 +23,14 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "oracle-direct",
+    date: "2026-12-20",
+    title: "Connect Oracle directly, and use it in pipelines",
+    body: "Give an Oracle connection its host, port and service name: no client to install. Pipelines then read from it and load into it, every merge strategy included.",
+    link: { to: "/docs/data/connections" },
+    cta: "Connect Oracle",
+  },
+  {
     id: "etl-warehouse-targets",
     date: "2026-12-20",
     title: "Pipelines load into ClickHouse, Redshift, Trino and Athena",

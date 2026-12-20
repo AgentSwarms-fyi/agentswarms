@@ -254,7 +254,7 @@ export function dltName(name: string): string {
 }
 
 /** Targets the pipeline's own writer loads: their tables carry no dlt columns. */
-const WRITER_DIALECTS: MergeDialect[] = ["redshift", "trino", "clickhouse"];
+const WRITER_DIALECTS: MergeDialect[] = ["redshift", "trino", "clickhouse", "oracle"];
 
 /**
  * A starting statement for the custom strategy, in the target's SQL. A
@@ -295,6 +295,17 @@ export function mergeTemplate(
       `DELETE FROM {{target}} WHERE (${k}) IN (SELECT ${k} FROM {{source}});`,
       `INSERT INTO {{target}} (${insertCols})`,
       `SELECT ${all.join(", ")} FROM {{source}};`,
+    ].join("\n");
+  }
+  if (dialect === "oracle") {
+    // Oracle's MERGE: no AS before an alias, one WHEN MATCHED.
+    return [
+      "MERGE INTO {{target}} t",
+      "USING {{source}} s",
+      `ON (${on})`,
+      `WHEN MATCHED THEN UPDATE SET ${setList("t.")}`,
+      `WHEN NOT MATCHED THEN INSERT (${insertCols})`,
+      `  VALUES (${insertVals})`,
     ].join("\n");
   }
   if (dialect === "postgres" || dialect === "redshift") {

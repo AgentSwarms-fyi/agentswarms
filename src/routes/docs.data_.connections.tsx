@@ -407,14 +407,26 @@ function DataConnectionsPage() {
         title="Oracle Database / Autonomous DB"
         where={
           <>
-            Connects over <strong>ORDS</strong> — plain HTTPS, so no wallet and no Instant Client.
-            Autonomous Database ships ORDS enabled.
+            Connects <strong>directly</strong> to the database&apos;s listener (host, port and
+            service name, in thin mode: no wallet and no Instant Client), or over{" "}
+            <strong>ORDS</strong>, plain HTTPS; Autonomous Database ships ORDS enabled. Pipelines
+            read and load through a direct connection only; the SQL editor uses either, and a direct
+            connection there never commits.
           </>
         }
         rows={[
+          [<C key="h">host</C>, "One of the two", "The listener's host, for a direct connection"],
+          [<C key="p">port</C>, "No", "Defaults to 1521"],
+          [
+            <C key="s">service_name</C>,
+            "With a host",
+            <>
+              The service to connect to, e.g. <C key="r">FREEPDB1</C> for a pluggable database
+            </>,
+          ],
           [
             <C key="a">ords_url</C>,
-            "Yes",
+            "One of the two",
             <>
               Base URL from Database Actions, e.g.{" "}
               <C key="r">
@@ -422,14 +434,18 @@ function DataConnectionsPage() {
               </C>
             </>,
           ],
-          [<C key="b">username</C>, "Yes", "DB user, HTTP Basic against the REST-enabled schema"],
+          [
+            <C key="b">username</C>,
+            "Yes",
+            "The database user; with ORDS, HTTP Basic against the REST-enabled schema",
+          ],
           [<C key="c">password</C>, "Yes", "—"],
           [
             <C key="d">schema</C>,
             "No",
             <>
-              URL schema-alias segment from <C key="r">ORDS.ENABLE_SCHEMA</C>. Defaults to the
-              lower-cased username, which is ORDS's own default.
+              ORDS only: the URL schema-alias segment from <C key="r">ORDS.ENABLE_SCHEMA</C>.
+              Defaults to the lower-cased username, which is ORDS's own default.
             </>,
           ],
         ]}

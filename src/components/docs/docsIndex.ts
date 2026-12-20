@@ -2106,6 +2106,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "ANALYZE",
       "AwsDataCatalog",
       "BLOCK_PRIVATE_NETWORK_FETCH",
+      "FREEPDB1",
       "HTTPS_PROXY",
       "LAKEHOUSE_CATALOG_URL",
       "LIST",
@@ -2167,6 +2168,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "secret_access_key",
       "server",
       "service_account_json",
+      "service_name",
       "session_token",
       "ssl",
       "subscriptions",
@@ -2862,7 +2864,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       },
       {
         "id": "writing-warehouses",
-        "text": "Loading into ClickHouse, Redshift, Trino or Athena",
+        "text": "Loading into ClickHouse, Redshift, Trino, Athena or Oracle",
         "level": 3
       },
       {

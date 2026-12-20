@@ -343,9 +343,18 @@ type WarehouseConfigBody =
        * ORDS base URL. Autonomous Database ships ORDS enabled — copy the base
        * from Database Actions, e.g.
        * "https://<id>-<db>.adb.<region>.oraclecloudapps.com/ords". Works over
-       * plain HTTPS (no wallet / Instant Client needed).
+       * plain HTTPS (no wallet / Instant Client needed). Either this or a
+       * direct host and service name.
        */
-      ords_url: string;
+      ords_url?: string;
+      /**
+       * A direct connection (the database's listener, thin mode: no client
+       * install): the host, its port (1521 when empty) and the service name.
+       * Pipelines read and load through it; the SQL editor prefers it to ORDS.
+       */
+      host?: string;
+      port?: string;
+      service_name?: string;
       /** DB user for HTTP Basic auth against the REST-enabled schema. */
       username: string;
       password: string;

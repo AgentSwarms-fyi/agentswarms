@@ -252,8 +252,14 @@ describe("compileGraph — validation", () => {
   it("refuses unsupported database providers with a message that names the way out", () => {
     const g: EtlGraph = {
       nodes: [
-        // Oracle reads through ORDS until its direct connection; BigQuery is a source now.
-        node("n1", "source", { type: "database", mode: "table", table: "t", provider: "oracle" }),
+        // Every database provider is a source now; the built-in lakehouse has
+        // a node of its own and is no database connection here.
+        node("n1", "source", {
+          type: "database",
+          mode: "table",
+          table: "t",
+          provider: "lakehouse",
+        }),
         STORE_TGT,
       ],
       edges: [{ id: "e1", from: "n1", to: "n9" }],
@@ -1049,7 +1055,7 @@ describe("native warehouse targets", () => {
       nodes: [
         node("s", "source", {
           type: "database",
-          provider: "oracle",
+          provider: "lakehouse",
           connection_id: "c1",
           mode: "table",
           table: "x",

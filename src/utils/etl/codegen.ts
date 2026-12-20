@@ -1012,11 +1012,14 @@ export function sourceFn(node: EtlNode): string {
               `    _cur = os.environ.get('${key}_CURSOR')`,
               `    if _cur:`,
               `        _v = _lit('${reader}', _cur)${pyformat ? ".replace('%', '%%')" : ""}`,
-              `        _sql = 'SELECT * FROM (' + _sql + ') _inc WHERE ${col} > ' + _v`,
+              // Oracle takes no alias that starts with an underscore.
+              `        _sql = 'SELECT * FROM (' + _sql + ') ${reader === "oracle" ? "inc_q" : "_inc"} WHERE ${col} > ' + _v`,
             ]
           : []),
         `    if os.environ.get('AGENTSWARMS_ETL_PREVIEW') == '1':`,
-        `        _sql = 'SELECT * FROM (' + _sql + ') _pv LIMIT ${PREVIEW_SAMPLE_ROWS}'`,
+        reader === "oracle"
+          ? `        _sql = 'SELECT * FROM (' + _sql + ') pv_q FETCH FIRST ${PREVIEW_SAMPLE_ROWS} ROWS ONLY'`
+          : `        _sql = 'SELECT * FROM (' + _sql + ') _pv LIMIT ${PREVIEW_SAMPLE_ROWS}'`,
         `    return _read_${reader}(_c, _sql, _args)`,
       ].join("\n");
     }
