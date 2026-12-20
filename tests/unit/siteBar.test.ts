@@ -42,4 +42,16 @@ describe("the bar on the public pages", () => {
       expect(read(`src/routes/${f}`), f).not.toMatch(/<LayoutDashboard[^>]*\/> Lab\b/);
     expect(read("src/components/SiteChrome.tsx")).not.toMatch(/\bLab\b/);
   });
+
+  it("opens More on the bar's own ground, in a light theme too", () => {
+    // FOUND ON 8080: the band set its text white and left the panel's colour to
+    // the theme, so in a light one the menu was white on white.
+    const css = readFileSync("src/styles.css", "utf8");
+    const band = css.slice(css.indexOf(".landing-band-ink {"));
+    const rule = band.slice(0, band.indexOf("}"));
+    const lightness = (token: string) =>
+      Number(new RegExp(`${token}: oklch\\(([\\d.]+)`).exec(rule)?.[1]);
+    expect(lightness("--popover")).toBeLessThan(0.35);
+    expect(lightness("--popover-foreground")).toBeGreaterThan(0.9);
+  });
 });

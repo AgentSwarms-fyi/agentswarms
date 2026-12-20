@@ -726,6 +726,8 @@ html {
   --foreground: oklch(0.975 0.004 250);
   --card: oklch(0.25 0.032 255);
   --card-foreground: oklch(0.975 0.004 250);
+  --popover: oklch(0.25 0.032 255);
+  --popover-foreground: oklch(0.975 0.004 250);
   --muted-foreground: oklch(0.78 0.018 250);
   --border: oklch(1 0 0 / 13%);
   --primary: oklch(0.8 0.11 192);
