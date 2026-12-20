@@ -4,7 +4,7 @@
 // answers for what, how to keep reviewing it, what the software does in full,
 // and what it does not claim. The words are in src/lib/securityPage.ts, with
 // the rule they are written under: a claim here is one the code makes.
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowDown, ArrowRight, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import { SiteFooter, SiteHeader } from "@/components/SiteChrome";
 import { ResponsibilityBoard } from "@/components/marketing/ResponsibilityBoard";
 import { ReviewLoop } from "@/components/marketing/ReviewLoop";
 import { SecurityPlan } from "@/components/marketing/SecurityPlan";
+import { useCurrentStep } from "@/components/marketing/useCurrentStep";
 import {
   ARCHITECTURE,
   BOUNDARIES,
@@ -74,24 +75,7 @@ function BandTitle({ title, children }: { title: string; children: ReactNode }) 
 
 /** The six doors, one at a time, with the plan beside them following along. */
 function Journey() {
-  const [active, setActive] = useState(0);
-  const steps = useRef<(HTMLLIElement | null)[]>([]);
-
-  useEffect(() => {
-    if (typeof IntersectionObserver === "undefined") return;
-    // A step is the current one while it crosses the middle of the window.
-    const seen = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) {
-          if (e.isIntersecting) setActive(Number((e.target as HTMLElement).dataset.step));
-        }
-      },
-      { rootMargin: "-48% 0px -48% 0px" },
-    );
-    for (const el of steps.current) if (el) seen.observe(el);
-    return () => seen.disconnect();
-  }, []);
-
+  const { current: active, stepRef } = useCurrentStep();
   return (
     <div className="mt-12 grid gap-12 lg:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)] lg:gap-20">
       <div className="hidden lg:block">
@@ -104,9 +88,7 @@ function Journey() {
           <li
             key={s.title}
             data-step={i}
-            ref={(el) => {
-              steps.current[i] = el;
-            }}
+            ref={stepRef(i)}
             className={cn(
               "flex flex-col justify-center border-t border-border py-10 first:border-t-0 lg:min-h-[52vh] lg:border-t-0 lg:py-0",
             )}

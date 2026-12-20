@@ -1,17 +1,10 @@
+import { useEffect, useState, type ReactNode } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import {
-  ArrowRight,
-  Brain,
-  CheckCircle2,
-  Compass,
-  Layers,
-  Network,
-  PieChart,
-  ShieldCheck,
-  Target,
-} from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SiteFooter, SiteHeader } from "@/components/SiteChrome";
+import { OneBuilding } from "@/components/marketing/OneBuilding";
+import { Segmented } from "@/components/marketing/Segmented";
 
 const GITHUB_URL = "https://github.com/AgentSwarms-fyi/agentswarms";
 
@@ -76,19 +69,16 @@ export const Route = createFileRoute("/about")({
 
 const principles = [
   {
-    icon: ShieldCheck,
     title: "You own the platform",
-    body: "Everything runs on infrastructure you control — your database, your model keys, your budgets. No usage caps, no metering, no black boxes: free for one user, and a licence key for more. Row-level security protects every record, and provider keys are encrypted at rest.",
+    body: "Everything runs on infrastructure you control: your database, your model keys, your budgets. No usage caps and no metering. It is free for one user, with a licence key for more.",
   },
   {
-    icon: Network,
     title: "A real builder, not a toy",
-    body: "A visual Agent Builder and drag-and-drop swarm canvas with tools, memory, RAG, guardrails, evals and human-approval gates — the full prototyping loop. Connect MCP servers, delegate to remote A2A agents, and export any swarm to LangGraph, CrewAI or the OpenAI Agents SDK.",
+    body: "Agents and swarms get tools, memory, documents, guardrails, evals and a person's approval where it matters. Connect MCP servers, call remote A2A agents, and take any swarm out to LangGraph, CrewAI or the OpenAI Agents SDK.",
   },
   {
-    icon: PieChart,
-    title: "Agents and BI, unified",
-    body: "The same instance that runs your agents also runs a full AI-native BI suite — dashboards, an analyst that writes and runs the SQL, scheduled refreshes with data alerts, and warehouse connectors. One data estate, one login, one stack to operate.",
+    title: "Agents and BI, on the same data",
+    body: "The install that runs your agents also runs your dashboards, an analyst that writes and runs the SQL, scheduled refreshes and alerts. One data estate, one sign-in, one thing to operate.",
   },
 ];
 
@@ -120,160 +110,197 @@ const features = [
   "One Docker command on any Node host, Supabase as the backend, any model provider",
 ];
 
+/** Apart first, then together: the reader sees it happen, and can replay it. */
+function Opening() {
+  const [view, setView] = useState<"apart" | "together">("apart");
+  useEffect(() => {
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const t = setTimeout(() => setView("together"), still ? 0 : 2200);
+    return () => clearTimeout(t);
+  }, []);
+  return (
+    <div>
+      <div className="sec-paper">
+        <OneBuilding together={view === "together"} className="w-full" />
+      </div>
+      <div className="relative z-[1] mt-2 flex justify-center">
+        <Segmented
+          label="The same five tools"
+          columns={2}
+          className="max-w-xs"
+          options={[
+            { id: "apart", name: "Stitched together" },
+            { id: "together", name: "One platform" },
+          ]}
+          value={view}
+          onChange={setView}
+        />
+      </div>
+    </div>
+  );
+}
+
+function Title({ children, lede }: { children: ReactNode; lede?: ReactNode }) {
+  return (
+    <div className="max-w-3xl">
+      <h2 className="text-balance font-display text-3xl font-semibold tracking-[-0.025em] sm:text-[2.75rem] sm:leading-[1.08]">
+        {children}
+      </h2>
+      {lede ? <p className="mt-4 text-lg leading-relaxed text-muted-foreground">{lede}</p> : null}
+    </div>
+  );
+}
+
+const WRAP = "relative mx-auto max-w-7xl px-6 sm:px-10";
+
 export default function AboutPage() {
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <SiteHeader />
+    <div className="landing-silk min-h-screen overflow-x-clip text-foreground">
+      <div className="landing-band-ink sec-bar contents">
+        <SiteHeader />
+      </div>
 
       <main id="main-content">
-        {/* Hero */}
-        <section className="border-b border-border/40 bg-card/20">
-          <div className="mx-auto max-w-4xl px-6 py-20 text-center sm:py-28">
-            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/5 px-3 py-1 text-xs font-medium text-primary">
-              <Compass className="h-3.5 w-3.5" /> About
-            </div>
-            <h1 className="text-4xl font-bold tracking-tight sm:text-6xl">
-              One open platform for agents, swarms &amp; <span className="text-primary">BI.</span>
-            </h1>
-            <p className="mx-auto mt-6 max-w-2xl text-lg text-muted-foreground">
-              AgentSwarms unifies AI agents, multi-agent swarms and an AI-native BI suite in a
-              single platform you run yourself — on your own infrastructure, with your database and
-              your model keys.
-            </p>
-            <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-emerald-600/40 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:border-emerald-500/30 dark:text-emerald-400">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              Source-available — Elastic License 2.0
-            </div>
-          </div>
-        </section>
-
-        {/* Mission */}
-        <section className="py-20">
-          <div className="mx-auto max-w-3xl px-6 text-center">
-            <Target className="mx-auto h-8 w-8 text-primary" />
-            <h2 className="mt-4 text-3xl font-bold tracking-tight">Why we built it</h2>
-            <p className="mt-4 text-lg leading-relaxed text-muted-foreground">
-              Most teams stitch together an agent framework, a separate BI tool, a vector store, a
-              model gateway and an observability stack — then rent each piece from a different
-              vendor, each with its own meter and limits. We think the whole stack should be one
-              thing you own: deploy it with a single command, point it at your Supabase and your
-              model keys, and run agents and dashboards side by side, with full traces and nothing
-              hidden.
-            </p>
-          </div>
-        </section>
-
-        {/* Principles */}
-        <section className="border-t border-border/40 bg-card/20 py-20">
-          <div className="mx-auto max-w-6xl px-6">
-            <div className="text-center">
-              <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/5 px-3 py-1 text-xs font-medium text-primary">
-                <Layers className="h-3.5 w-3.5" /> Principles
+        <div className="landing-band-ink relative -mt-[4.1rem] overflow-x-clip pt-[4.1rem]">
+          <div
+            className={`${WRAP} grid items-center gap-10 pb-20 pt-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:gap-12 lg:pb-24 lg:pt-12`}
+          >
+            <div>
+              <p className="font-semibold text-primary">About AgentSwarms</p>
+              <h1 className="mt-4 text-balance font-display text-[2.6rem] font-semibold leading-[1.02] tracking-[-0.035em] sm:text-6xl">
+                One building, instead of five.
+              </h1>
+              <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground">
+                AI agents, multi-agent swarms and an AI-native BI suite, in a single platform you
+                run yourself: on your infrastructure, with your database and your model keys.
+              </p>
+              <div className="mt-8 flex flex-wrap gap-3">
+                <Button asChild size="lg">
+                  <a href={GITHUB_URL} target="_blank" rel="noreferrer">
+                    <Github className="h-4 w-4" /> View on GitHub
+                  </a>
+                </Button>
+                <Button asChild size="lg" variant="outline" className="bg-transparent">
+                  <Link to="/architecture">How it fits together</Link>
+                </Button>
               </div>
-              <h2 className="text-3xl font-bold tracking-tight">
-                What makes AgentSwarms different
-              </h2>
-            </div>
-            <div className="mt-12 grid gap-5 sm:grid-cols-3">
-              {principles.map((p) => (
-                <div
-                  key={p.title}
-                  className="rounded-xl border border-border/50 bg-card/60 p-6 backdrop-blur-sm"
-                >
-                  <div className="inline-flex rounded-lg bg-primary/10 p-2">
-                    <p.icon className="h-5 w-5 text-primary" />
-                  </div>
-                  <h3 className="mt-3 text-lg font-semibold">{p.title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{p.body}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* Comparison */}
-        <section className="py-20">
-          <div className="mx-auto max-w-5xl px-6">
-            <div className="text-center">
-              <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/5 px-3 py-1 text-xs font-medium text-primary">
-                <Brain className="h-3.5 w-3.5" /> Where we fit
-              </div>
-              <h2 className="text-3xl font-bold tracking-tight">
-                How we fit alongside other tools
-              </h2>
-              <p className="mx-auto mt-3 max-w-2xl text-muted-foreground">
-                These are all good projects, and several of them are more mature than we are in
-                their own area. They solve different shapes of the problem — here is what each is
-                strong at, and where we put our effort, so you can judge which fits your situation.
+              <p className="mt-6 text-sm text-muted-foreground">
+                Source-available under the Elastic License 2.0
               </p>
             </div>
-            <div className="mt-10 space-y-4">
-              {comparisons.map((c) => (
-                <div key={c.them} className="rounded-xl border border-border/60 bg-card/40 p-6">
-                  <h3 className="text-base font-semibold text-primary">{c.them}</h3>
-                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                    <div>
-                      <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                        What they're strong at
-                      </p>
-                      <p className="mt-1 text-sm text-muted-foreground">{c.they}</p>
-                    </div>
-                    <div>
-                      <p className="text-[11px] font-semibold uppercase tracking-wider text-primary">
-                        Where we put our effort
-                      </p>
-                      <p className="mt-1 text-sm text-foreground">{c.we}</p>
-                    </div>
-                  </div>
+            <Opening />
+          </div>
+        </div>
+
+        <section className="landing-band-plain py-20 sm:py-28">
+          <div
+            className={`${WRAP} grid gap-12 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)] lg:gap-20`}
+          >
+            <Title>Why we built it</Title>
+            <div className="space-y-6 text-lg leading-relaxed text-muted-foreground">
+              <p className="text-2xl leading-snug tracking-tight text-foreground">
+                Most teams stitch together an agent framework, a BI tool, a vector store, a model
+                gateway and something to watch it all.
+              </p>
+              <p>
+                Then they rent each piece from a different vendor, each with its own login, its own
+                meter and its own copy of the data. The wiring between them becomes a job of its
+                own, and the question a person actually asked waits for it.
+              </p>
+              <p>
+                We think the whole stack should be one thing you own. Deploy it with a single
+                command, point it at your database and your model keys, and run agents and
+                dashboards side by side, with a full trace of every step.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section className="py-20 sm:py-28">
+          <div className={WRAP}>
+            <Title>What we hold to</Title>
+            <dl className="landing-panel mt-12 grid gap-x-12 gap-y-10 p-7 sm:p-10 lg:grid-cols-3">
+              {principles.map((p) => (
+                <div key={p.title}>
+                  <dt className="font-display text-2xl font-semibold tracking-tight">{p.title}</dt>
+                  <dd className="mt-3 leading-relaxed text-muted-foreground">{p.body}</dd>
                 </div>
+              ))}
+            </dl>
+          </div>
+        </section>
+
+        <section className="landing-band-tint py-20 sm:py-28">
+          <div className={WRAP}>
+            <Title lede="These are good projects, and several are more mature than we are in their own area. They solve different shapes of the problem. Here is what each is strong at, and where we put our effort, so you can judge which fits.">
+              Where we fit beside other tools
+            </Title>
+            <div className="mt-12">
+              {comparisons.map((c) => (
+                <section
+                  key={c.them}
+                  className="grid gap-x-12 gap-y-5 border-t border-primary/25 py-10 lg:grid-cols-[15rem_minmax(0,1fr)_minmax(0,1fr)]"
+                >
+                  <h3 className="text-balance font-display text-2xl font-semibold tracking-tight">
+                    {c.them}
+                  </h3>
+                  <div>
+                    <p className="text-sm font-semibold text-muted-foreground">
+                      What they are strong at
+                    </p>
+                    <p className="mt-2 leading-relaxed text-muted-foreground">{c.they}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-primary">Where we put our effort</p>
+                    <p className="mt-2 leading-relaxed">{c.we}</p>
+                  </div>
+                </section>
               ))}
             </div>
           </div>
         </section>
 
-        {/* Features */}
-        <section className="border-t border-border/40 bg-card/20 py-20">
-          <div className="mx-auto max-w-4xl px-6">
-            <div className="text-center">
-              <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/5 px-3 py-1 text-xs font-medium text-primary">
-                <Network className="h-3.5 w-3.5" /> What's inside
-              </div>
-              <h2 className="text-3xl font-bold tracking-tight">Everything ships in one place</h2>
+        <section className="landing-band-plain py-20 sm:py-28">
+          <div
+            className={`${WRAP} grid gap-12 lg:grid-cols-[minmax(0,0.7fr)_minmax(0,1fr)] lg:gap-20`}
+          >
+            <div className="self-start lg:sticky lg:top-28">
+              <Title>What is in the building</Title>
             </div>
-            <ul className="mx-auto mt-10 grid max-w-3xl gap-3 sm:grid-cols-2">
+            <ul>
               {features.map((f) => (
                 <li
                   key={f}
-                  className="flex items-start gap-3 rounded-lg border border-border/40 bg-card/40 p-4 text-sm"
+                  className="border-t border-border py-5 text-lg leading-relaxed first:border-t-0 first:pt-0"
                 >
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 flex-shrink-0 text-primary" />
-                  <span>{f}</span>
+                  {f}
                 </li>
               ))}
             </ul>
           </div>
         </section>
 
-        {/* CTA */}
-        <section className="py-20">
-          <div className="mx-auto max-w-2xl px-6 text-center">
-            <h2 className="text-3xl font-bold tracking-tight">Built in the open.</h2>
-            <p className="mt-3 text-muted-foreground">
-              AgentSwarms is source-available under the Elastic License 2.0 — read the source, run
-              it yourself, modify it for your own use. Star it, open an issue, or tell us what would
-              make it the platform you'd deploy for your team.
-            </p>
-            <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-              <a href={GITHUB_URL} target="_blank" rel="noreferrer">
-                <Button size="lg" className="gap-2">
+        <section className="landing-cta py-20 sm:py-28">
+          <div className={`${WRAP} grid items-end gap-10 lg:grid-cols-[minmax(0,1fr)_auto]`}>
+            <Title lede="Read the source, run it yourself, change it for your own use. Star it, open an issue, or tell us what would make it the platform you would put in front of your team.">
+              Built in the open
+            </Title>
+            <div className="flex flex-wrap gap-3">
+              <Button asChild size="lg" className="bg-white text-slate-900 hover:bg-white/90">
+                <a href={GITHUB_URL} target="_blank" rel="noreferrer">
                   <Github className="h-4 w-4" /> View on GitHub
-                </Button>
-              </a>
-              <Link to="/contact">
-                <Button variant="outline" size="lg" className="gap-2">
+                </a>
+              </Button>
+              <Button
+                asChild
+                size="lg"
+                variant="outline"
+                className="border-white/50 bg-transparent text-white hover:bg-white/10 hover:text-white"
+              >
+                <Link to="/contact">
                   Talk to us <ArrowRight className="h-4 w-4" />
-                </Button>
-              </Link>
+                </Link>
+              </Button>
             </div>
           </div>
         </section>

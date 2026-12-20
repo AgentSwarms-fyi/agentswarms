@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
+import { AWS_BASE } from "@/lib/awsPrices";
+
 // What the AWS deployments cost, by size, target and region (2026-12-20).
 // deploy/aws/scripts/estimate.py works it out from AWS's public price list and
 // writes estimates.json; everything that quotes a price is held to that file.
@@ -72,13 +74,20 @@ describe("the prices in the guides are the computed ones", () => {
     }
   });
 
-  it("quotes the smallest highly available size's lowest figure on the front page", () => {
+  it("quotes the smallest highly available size's lowest figure in the README", () => {
     const from = usd(Math.min(...Object.values(sizes.xsmall.monthly_usd)));
-    for (const p of ["README.md", "src/routes/index.tsx"]) {
-      expect(rd(p).toLowerCase(), p).toContain(`highly available from about ${from}`);
-    }
+    expect(rd("README.md").toLowerCase()).toContain(`highly available from about ${from}`);
     for (const p of ["README.md", ...GUIDES]) {
       expect(rd(p), p).toContain(usd(sizes.tiny.monthly_usd.tiny));
+    }
+  });
+
+  it("gives the front page each region's own figures", () => {
+    expect(AWS_BASE.map((b) => b.id)).toEqual(regions);
+    for (const b of AWS_BASE) {
+      expect(b.one, b.name).toBe(estimates.monthly_usd.tiny.tiny[b.id]);
+      const ha = Object.values(estimates.monthly_usd.xsmall).map((t) => t[b.id]);
+      expect(b.ha, b.name).toBe(Math.min(...ha));
     }
   });
 });

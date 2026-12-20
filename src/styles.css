@@ -974,6 +974,222 @@ html {
   }
 }
 
+/* The front page's floor plan (GroundPlan.tsx). It shares the walls' and the
+   walk's look with the security page's plan. */
+.gp-floor {
+  fill: color-mix(in oklch, var(--primary) 4%, transparent);
+  transition: fill 600ms ease;
+}
+.gp-floor[data-lit] {
+  fill: color-mix(in oklch, var(--primary) 11%, transparent);
+}
+.gp-floor[data-here] {
+  fill: color-mix(in oklch, var(--primary) 26%, transparent);
+}
+.gp-floor[data-walked] {
+  animation: gp-pass 18s linear infinite;
+}
+@keyframes gp-pass {
+  0% {
+    fill: color-mix(in oklch, var(--primary) 4%, transparent);
+  }
+  5%,
+  13% {
+    fill: color-mix(in oklch, var(--primary) 26%, transparent);
+  }
+  30%,
+  100% {
+    fill: color-mix(in oklch, var(--primary) 4%, transparent);
+  }
+}
+.gp-wall {
+  fill: none;
+  stroke: color-mix(in oklch, var(--foreground) 46%, transparent);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.gp-outer {
+  stroke: color-mix(in oklch, var(--foreground) 78%, transparent);
+  stroke-width: 4;
+}
+.gp-furniture :is(path, rect, circle) {
+  fill: none;
+  stroke: color-mix(in oklch, var(--foreground) 34%, transparent);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.gp-furniture .gp-bar {
+  fill: color-mix(in oklch, var(--primary) 45%, transparent);
+  stroke: none;
+}
+.gp-furniture text {
+  fill: var(--muted-foreground);
+  font-size: 12.5px;
+}
+.gp-name {
+  fill: var(--foreground);
+  font-size: 15px;
+  font-weight: 600;
+}
+.gp-outside {
+  fill: var(--muted-foreground);
+  font-size: 13.5px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .gp-floor {
+    transition: none;
+  }
+  .gp-floor[data-walked] {
+    animation: none;
+  }
+}
+
+@media (max-width: 639px) {
+  /* Drawn at under half size on a phone: the names are set larger for it. */
+  .gp-name {
+    font-size: 21px;
+  }
+  .gp-furniture text,
+  .gp-outside {
+    font-size: 17px;
+  }
+}
+
+/* The About page's drawing (OneBuilding.tsx): five small buildings, and the
+   one they become. Only transforms and opacity move. */
+.one-plan {
+  position: relative;
+  z-index: 1;
+  display: block;
+  height: auto;
+  overflow: visible;
+}
+.one-unit {
+  transition: transform 1100ms cubic-bezier(0.65, 0, 0.2, 1);
+}
+.one-room {
+  fill: color-mix(in oklch, var(--primary) 9%, var(--background));
+  stroke: color-mix(in oklch, var(--foreground) 42%, transparent);
+  stroke-width: 1.75;
+  transition: fill 900ms ease;
+}
+.one-name {
+  fill: var(--foreground);
+  font-size: 15px;
+  font-weight: 600;
+}
+.one-ink,
+.one-walk,
+.one-wire,
+.one-outline,
+.one-door {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.one-ink {
+  stroke: var(--primary);
+  stroke-width: 1.75;
+}
+.one-fill {
+  fill: var(--primary);
+}
+.one-needle {
+  transform-box: view-box;
+  transform-origin: 9px 9px;
+  animation: one-needle 2.6s ease-in-out infinite alternate;
+}
+.one-door {
+  stroke: color-mix(in oklch, var(--primary) 9%, var(--background));
+  stroke-width: 6;
+  stroke-linecap: butt;
+}
+.one-wire {
+  stroke: oklch(0.78 0.12 65 / 0.75);
+  stroke-width: 1.75;
+  stroke-dasharray: 5 5;
+  animation: one-wire 1.4s linear infinite;
+}
+.one-outline {
+  stroke: var(--primary);
+  stroke-width: 3.5;
+}
+.one-walk {
+  stroke: var(--primary);
+  stroke-width: 2;
+  opacity: 0.6;
+}
+.one-label {
+  fill: var(--foreground);
+  font-size: 14px;
+}
+.one-ground {
+  fill: color-mix(in oklch, var(--primary) 20%, var(--background));
+  stroke: color-mix(in oklch, var(--primary) 45%, transparent);
+}
+.one-ground-name {
+  fill: var(--foreground);
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.one-own,
+.one-apart {
+  transition: opacity 500ms ease;
+}
+.one-shared {
+  opacity: 0;
+  transition: opacity 600ms ease;
+}
+.one-plan[data-together] .one-own,
+.one-plan[data-together] .one-apart {
+  opacity: 0;
+}
+.one-plan[data-together] .one-room {
+  fill: color-mix(in oklch, var(--primary) 15%, var(--background));
+}
+.one-plan[data-together] .one-shared {
+  opacity: 1;
+  transition-delay: 1100ms;
+}
+@media (max-width: 639px) {
+  .one-name {
+    font-size: 16.5px;
+  }
+  .one-ground-name,
+  .one-label {
+    font-size: 20px;
+  }
+}
+@keyframes one-needle {
+  from {
+    transform: rotate(-70deg);
+  }
+  to {
+    transform: rotate(35deg);
+  }
+}
+@keyframes one-wire {
+  to {
+    stroke-dashoffset: -20;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .one-unit,
+  .one-own,
+  .one-apart,
+  .one-shared {
+    transition: none;
+  }
+  .one-plan[data-together] .one-shared {
+    transition: none;
+  }
+  .one-needle,
+  .one-wire {
+    animation: none;
+  }
+}
+
 /* A Word report in Agent Chat's document preview (DocPreviewDialog): the
    converter's plain HTML set as a page, since the app's base styles reset
    headings, lists and tables to bare text. */

@@ -3,7 +3,6 @@ import {
   BadgeCheck,
   CheckCircle2,
   Database,
-  EyeOff,
   FileText,
   Filter,
   Inbox,
@@ -21,8 +20,8 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-// Small pictures for the front page (2026-12-17), one per team and two for
-// security and licensing. Each is an example of what that team sees, drawn in
+// Small pictures for the front page (2026-12-17), one per team and one for
+// licensing. Each is an example of what that team sees, drawn in
 // the theme's own colours so it reads in light and dark, and marked Example:
 // the figures in them are made up, and say so. They are decorative to a
 // screen reader (aria-hidden); the card beside each says the same in words.
@@ -321,52 +320,6 @@ export function LeadershipVisual() {
       <div className="mt-3 flex justify-center">
         <Chip icon={Presentation}>PowerPoint in your brand · or PDF</Chip>
       </div>
-    </Frame>
-  );
-}
-
-/** Security: one table as one viewer sees it, rows filtered and a column masked. */
-export function AccessVisual() {
-  const rows = [
-    { region: "West", customer: "Acme Ltd", revenue: "48,200", shown: true },
-    { region: "East", customer: "Birch & Co", revenue: "31,950", shown: false },
-    { region: "West", customer: "Cedar Foods", revenue: "27,400", shown: true },
-    { region: "East", customer: "Dune Retail", revenue: "19,880", shown: false },
-  ];
-  return (
-    <Frame className="h-auto p-5">
-      <div className="flex flex-wrap items-center gap-2 pr-14">
-        <span className="text-xs font-semibold">Customers</span>
-        <span className="text-[11px] text-muted-foreground">as the West sales team sees it</span>
-      </div>
-      <div className="mt-2 flex flex-wrap gap-1.5">
-        <Chip icon={Filter}>Row filter: region is West</Chip>
-        <Chip icon={EyeOff}>Column mask: email</Chip>
-      </div>
-      <div className="mt-3 overflow-hidden rounded-lg border border-border bg-card">
-        <div className="grid grid-cols-[0.8fr_1.3fr_1.3fr_0.9fr] border-b border-border bg-muted/40 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-          <span>Region</span>
-          <span>Customer</span>
-          <span>Email</span>
-          <span className="text-right">Revenue</span>
-        </div>
-        {rows.map((r) => (
-          <div
-            key={r.customer}
-            data-shown={r.shown}
-            className="grid grid-cols-[0.8fr_1.3fr_1.3fr_0.9fr] items-center border-b border-border px-3 py-1.5 text-[11px] last:border-b-0 data-[shown=false]:text-muted-foreground/50 data-[shown=false]:line-through"
-          >
-            <span>{r.region}</span>
-            <span className="truncate">{r.customer}</span>
-            <span className="font-mono tracking-wider">••••@•••••</span>
-            <span className="text-right tabular-nums">{r.revenue}</span>
-          </div>
-        ))}
-      </div>
-      <p className="mt-2.5 text-[10px] text-muted-foreground">
-        East rows never leave the database for this viewer; struck through here only to show what
-        the filter removes.
-      </p>
     </Frame>
   );
 }

@@ -21,6 +21,10 @@ development branch and may be ahead of the latest tag.
   from AWS's price list by `deploy/aws/scripts/estimate.py`, which anyone can
   run again. The figures typed by hand before it were off, the larger sizes by
   the most: `large` was given at about twice its real base.
+- **A new front page and About page,** in the security page's style. The front
+  page follows one number through a floor plan of the platform, from the system
+  it was booked in to the person it was for, and gives what AWS charges in the
+  reader's own region. About shows five separate tools becoming one building.
 - **A new security page.** `/security` follows one request through each check
   between it and the data, says what you, your infrastructure provider and
   AgentSwarms each answer for under three kinds of hosting, and has a

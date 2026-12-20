@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { LayoutGroup, MotionConfig, motion } from "framer-motion";
 import { Blocks, Server, UserRound, type LucideIcon } from "lucide-react";
+import { Segmented } from "@/components/marketing/Segmented";
 import { cn } from "@/lib/utils";
 import {
   DUTIES,
@@ -30,40 +31,12 @@ export function ResponsibilityBoard() {
   return (
     <MotionConfig reducedMotion="user" transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}>
       <div className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-3">
-        <div
-          role="radiogroup"
-          aria-label="How you host it"
-          className="grid w-full grid-cols-3 gap-1 rounded-2xl border border-border bg-background p-1 sm:inline-flex sm:w-auto sm:rounded-full"
-        >
-          {HOSTINGS.map((h) => (
-            <button
-              key={h}
-              type="button"
-              role="radio"
-              aria-checked={hosting === h}
-              tabIndex={hosting === h ? 0 : -1}
-              onClick={() => setHosting(h)}
-              onKeyDown={(e) => {
-                const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-                if (!step) return;
-                e.preventDefault();
-                const next =
-                  HOSTINGS[(HOSTINGS.indexOf(h) + step + HOSTINGS.length) % HOSTINGS.length];
-                setHosting(next);
-                const group = e.currentTarget.parentElement;
-                (group?.children[HOSTINGS.indexOf(next)] as HTMLElement | undefined)?.focus();
-              }}
-              className={cn(
-                "rounded-xl px-2 py-2 text-sm font-medium transition-colors sm:rounded-full sm:px-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
-                hosting === h
-                  ? "bg-foreground text-background"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {HOSTING[h].name}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label="How you host it"
+          options={HOSTINGS.map((id) => ({ id, name: HOSTING[id].name }))}
+          value={hosting}
+          onChange={setHosting}
+        />
         <p className="max-w-xl text-sm text-muted-foreground" aria-live="polite">
           {HOSTING[hosting].line}
         </p>
