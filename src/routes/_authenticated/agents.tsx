@@ -34,7 +34,6 @@ import { AlertTriangle, Bot, Plus, Upload } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { listState } from "@/lib/listState";
 import { AgentForm, type Agent } from "@/components/agents/AgentForm";
-import { useLangChainExportAnnouncement } from "@/hooks/use-langchain-export-announcement";
 import { ExportAgentDialog } from "@/components/agents/ExportAgentDialog";
 import { ShareAgentDialog } from "@/components/agents/ShareAgentDialog";
 import { ImportAgentDialog } from "@/components/agents/ImportAgentDialog";
@@ -82,7 +81,6 @@ function AgentsPage() {
   useEffect(() => {
     loadAgents();
   }, []);
-  useLangChainExportAnnouncement();
   useRecordOpened("agent", dialogOpen ? (editing?.id ?? null) : null);
   const favourites = useFavouritesFilter(
     "agent",

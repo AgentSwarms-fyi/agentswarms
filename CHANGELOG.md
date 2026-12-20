@@ -16,6 +16,17 @@ development branch and may be ahead of the latest tag.
 
 ### Added
 
+- **What AWS costs, by region.** The guides give every size and target in
+  N. Virginia, London, Ireland, Frankfurt, Mumbai and Singapore, worked out
+  from AWS's price list by `deploy/aws/scripts/estimate.py`, which anyone can
+  run again. The figures typed by hand before it were off, the larger sizes by
+  the most: `large` was given at about twice its real base.
+- **A new security page.** `/security` follows one request through each check
+  between it and the data, says what you, your infrastructure provider and
+  AgentSwarms each answer for under three kinds of hosting, and has a
+  quarterly Well-Architected review as a checklist to copy. The limits are
+  still on it, with one more: an ended session can open stored files until its
+  token expires.
 - **Amazon Bedrock without stored keys.** `enable_bedrock` on the AWS deploys lets
   the app call Bedrock with its own role over a private endpoint
   (`BEDROCK_USE_APP_ROLE` elsewhere); the integration then takes a region alone.
@@ -328,13 +339,15 @@ development branch and may be ahead of the latest tag.
 
 ### Fixed
 
+- **The LangChain export notice** no longer appears on the agents and swarms
+  pages.
 - **What testers met deploying 2.0.0 on a real AWS account.** In the order they
   stop an install:
   - The NAT instances' network interface had an apostrophe in its description,
     which EC2 refuses, so nothing had a way out to the internet.
   - ECS on `t4g` hosts could not place its tasks: burstable types hold two,
     whatever their memory. `dev` and `xsmall` use `m6g.large`, a `t` type is
-    refused at plan time, and the estimates are $165 and $300 a month.
+    refused at plan time.
   - Sign-in's schema stopped on `role "postgres" does not exist`: the database
     bootstrap creates one. storage-api refused the database's certificate: it is
     given Amazon's authority and checks it.
@@ -363,6 +376,15 @@ development branch and may be ahead of the latest tag.
   places. A small collection beside a large one could come back empty; the vector
   search keeps looking. Re-ranking returned 404 without a word: it is asked at the
   address each provider answers, orders passages, and the chat says when it is off.
+- **A setting, clause or part number named in a question is found.** Text search
+  split `NOTEBOOK_EGRESS_MODE` into three ordinary words, and passages repeating them
+  outranked the one with the name. It is now also searched whole
+  (migration `20270107000000_kb_search_names.sql`).
+- **The excerpt under an answer is the part it rests on**, not the first lines of
+  the document's passages, and a document the answer did not cite says so.
+- **Knowledge graph search needs a graph.** An agent whose knowledge bases have
+  none was given the tool, and every search came back empty; the agent builder
+  now says what is missing.
 - **A request could switch off an agent's guardrails** by sending its own. They are
   added to the saved ones and can only make them stricter. Safety terms match
   whole words, so copying a file with `cp` is not refused.

@@ -47,7 +47,6 @@ import { ExportSwarmDropdown } from "@/components/swarms/ExportSwarmDropdown";
 import { StarButton } from "@/components/StarButton";
 import { FavouritesFilter } from "@/components/FavouritesFilter";
 import { useFavouritesFilter } from "@/hooks/use-favourites-filter";
-import { useLangChainExportAnnouncement } from "@/hooks/use-langchain-export-announcement";
 import type { Node, Edge } from "@xyflow/react";
 import type { SwarmNodeData } from "@/lib/swarmRuntime";
 
@@ -77,7 +76,6 @@ export function SwarmGallery() {
   const [creating, setCreating] = useState(false);
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState<GalleryTab>("library");
-  useLangChainExportAnnouncement();
 
   // Live count of in-flight runs, for the Recent runs tab badge.
   const liveRuns = useSyncExternalStore(subscribeRuns, getRunsSnapshot, getRunsSnapshot);

@@ -3919,6 +3919,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       ".env",
       "/embeddings",
       "/models",
+      "NOTEBOOK_EGRESS_MODE",
       "OPENROUTER_API_KEY",
       "QDRANT_FROM",
       "QDRANT_REPLICATION",
@@ -6728,6 +6729,8 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "Subject",
       "admin_email",
       "agentswarms-converge",
+      "ap-south-1",
+      "ap-southeast-1",
       "app.<name>.internal",
       "app_env",
       "aws/secretsmanager",
@@ -6747,6 +6750,9 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "ecs/",
       "eks",
       "eks/",
+      "eu-central-1",
+      "eu-west-1",
+      "eu-west-2",
       "instance_type",
       "jq",
       "large",
@@ -6775,6 +6781,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "t4g",
       "t4g.large",
       "t4g.nano",
+      "tiny",
       "tiny/",
       "us-east-1",
       "us.anthropic.…",
@@ -6822,6 +6829,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "deploy",
         "text": "Deploy",
         "level": 2
+      },
+      {
+        "id": "regions",
+        "text": "What it costs in your region",
+        "level": 3
       },
       {
         "id": "xsmall",

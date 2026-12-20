@@ -360,7 +360,7 @@ Never fill a gap with general knowledge.`}</Code>
           [
             "6",
             "Are knowledge sources listed under the answer?",
-            "They appear when the answer cites them, or when nothing else grounded it. If a web search answered instead, you will see links — that is correct, not a bug.",
+            "They appear when the answer cites them, or when nothing else grounded it. Each quotes the part the citing sentence rests on; one the answer did not cite says so. One number is one document, however many of its passages were read. If a web search answered instead, you will see links — that is correct, not a bug.",
           ],
         ]}
       />

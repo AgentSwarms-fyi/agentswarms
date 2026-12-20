@@ -6,6 +6,8 @@
 // returned 404 on every turn without a word. This runs the retrieval itself
 // over a stand-in database: what is searched, who may see it, in what order it
 // is ranked, and what is cited.
+import { readFileSync } from "node:fs";
+
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const rerank = vi.hoisted(() => ({
@@ -172,6 +174,35 @@ describe("a question about one large document", () => {
         ? { data: [{ id: "p4", similarity: 0.12 }], error: null }
         : inner(name, a))(off.sb.rpc);
     expect((await ask(off.sb)).citations).toEqual([]);
+  });
+});
+
+describe("a question that names a setting, a clause or a part", () => {
+  // FOUND IN A UI TEST (2026-12-20): asked what NOTEBOOK_EGRESS_MODE does, over
+  // 3,441 passages of which one names it, an agent gave a value that is nowhere
+  // in them. Text search had split the name into three ordinary words. Measured
+  // on Postgres 17 over that handbook, 12 names and 5 ways of cutting it: the
+  // passage with the name came first in 30 of 60 searches before, in 60 after.
+  const sql = readFileSync("supabase/migrations/20270107000000_kb_search_names.sql", "utf8");
+
+  it("also looks for the name whole", () => {
+    expect(sql).toContain("phraseto_tsquery('english', m[1])");
+    // The pattern as the database has it, on the names people use.
+    const named = (q: string) =>
+      [...q.matchAll(/([\p{L}\p{N}]+(?:[_./:#-]+[\p{L}\p{N}]+)+)/gu)].map((m) => m[1]);
+    expect(sql).toContain("'([[:alnum:]]+(?:[_./:#-]+[[:alnum:]]+)+)', 'g'");
+    expect(named("What does NOTEBOOK_EGRESS_MODE do?")).toEqual(["NOTEBOOK_EGRESS_MODE"]);
+    expect(named("Does FAR 52.212-3 apply to db.t4g.micro?")).toEqual(["52.212-3", "db.t4g.micro"]);
+    expect(named("How do I restore a backup?")).toEqual([]);
+  });
+
+  it("keeps the search's shape and who may call it, so the app needs no change", () => {
+    const before = readFileSync("supabase/migrations/20270105000000_kb_search_depth.sql", "utf8");
+    const signature = (t: string) =>
+      t.slice(t.indexOf("FUNCTION public.kb_keyword_passages("), t.indexOf("AS $$"));
+    expect(signature(sql)).toBe(signature(before));
+    expect(sql).toMatch(/REVOKE ALL ON FUNCTION public\.kb_keyword_passages\([^)]*\) FROM PUBLIC;/);
+    expect(sql).toMatch(/GRANT EXECUTE ON FUNCTION .* TO authenticated, service_role;/);
   });
 });
 

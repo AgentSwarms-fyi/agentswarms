@@ -173,7 +173,7 @@ function AgentsToolsPage() {
               Knowledge graph search <C key="d">kb_graph_search</C>
             </>,
             "A KB with a built graph",
-            "Multi-hop search over entity relationships. Build the graph in Knowledge → Graph first, or it returns nothing.",
+            "Multi-hop search over entity relationships. Build the graph in Knowledge → Graph first: until one of the agent's knowledge bases has a graph, the agent is not given the tool, and the switch says so.",
           ],
           [
             <>

@@ -457,14 +457,22 @@ question ──▶ embed ──▶ nearest chunks ──▶ pasted into the prom
         finds one clause.
       </P>
       <P>
+        A <strong>name</strong> in the question is also looked for whole: a setting, a part number,
+        a clause or a file, anything joined by an underscore, a dot, a slash, a colon, a hash or a
+        hyphen. Text search stores <C>NOTEBOOK_EGRESS_MODE</C> as three ordinary words, and passages
+        that merely repeat them would otherwise outrank the one that has the name.
+      </P>
+      <P>
         The <strong>weighting</strong> slider shares out the places in an answer, and the score. At
         the default 0.7, four of an answer&rsquo;s twelve passages go to the best keyword hits and
         eight to meaning; by score alone, a passage only keyword search had found ranked behind
-        every passage that merely resembled the question. Each retriever&rsquo;s scores are
-        normalised within its own list first, because cosine similarity (roughly 0.3&ndash;0.9) and
-        text rank (roughly 0.0&ndash;0.3) are not comparable numbers &mdash; added raw, the slider
-        would do almost nothing across most of its range. A chunk found by <em>both</em> retrievers
-        scores above one found by only one, which is usually the result you want.
+        every passage that merely resembled the question. The best hit of each search comes first,
+        so long passages cannot use up the answer&rsquo;s text budget before it is read. Each
+        retriever&rsquo;s scores are normalised within its own list first, because cosine similarity
+        (roughly 0.3&ndash;0.9) and text rank (roughly 0.0&ndash;0.3) are not comparable numbers
+        &mdash; added raw, the slider would do almost nothing across most of its range. A chunk
+        found by <em>both</em> retrievers scores above one found by only one, which is usually the
+        result you want.
       </P>
       <Callout kind="why" title="Each list's best hit always scores 1.0">
         Normalising by the list maximum is what makes the slider meaningful, but it has a

@@ -2123,7 +2123,7 @@ export async function resolveAgentTools(
   // tool is allow-listed. Mirrors the kb_search check so the model isn't
   // tempted to call a tool that returns nothing.
   if (allows("kb_graph_search")) {
-    let agentHasKb = false;
+    const kbIds = new Set(extraKbIds);
     if (ctx.agentId) {
       const { data: agent } = await ctx.sb
         .from("agents")
@@ -2131,14 +2131,22 @@ export async function resolveAgentTools(
         .eq("id", ctx.agentId)
         .maybeSingle();
       const t = (agent?.tools ?? {}) as { knowledgeBaseIds?: unknown };
-      const extra = Array.isArray(t.knowledgeBaseIds)
-        ? (t.knowledgeBaseIds as unknown[]).length
-        : 0;
-      agentHasKb = !!agent?.knowledge_base_id || extra > 0;
+      if (agent?.knowledge_base_id) kbIds.add(agent.knowledge_base_id);
+      for (const id of Array.isArray(t.knowledgeBaseIds) ? t.knowledgeBaseIds : [])
+        if (typeof id === "string") kbIds.add(id);
     }
-    if (agentHasKb || extraKbIds.length > 0) {
-      tools.push(kbGraphSearchTool);
-      handlers.set("kb_graph_search", (c, a) => runKbGraphSearch(c, a, extraKbIds));
+    if (kbIds.size > 0) {
+      // A linked knowledge base is not a built graph: without an entity in one
+      // of them every search comes back empty. A read that fails is not "none".
+      const { data: built, error } = await ctx.sb
+        .from("kb_graph_entities")
+        .select("id")
+        .in("knowledge_base_id", [...kbIds])
+        .limit(1);
+      if (error || (built?.length ?? 0) > 0) {
+        tools.push(kbGraphSearchTool);
+        handlers.set("kb_graph_search", (c, a) => runKbGraphSearch(c, a, extraKbIds));
+      }
     }
   }
 

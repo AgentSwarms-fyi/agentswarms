@@ -28,6 +28,7 @@ vi.mock("@/utils/ssrfGuard.server", () => ({
 
 const { streamChatWithTools } = await import("@/utils/tools/loop.server");
 const { queryProblems } = await import("@/utils/tools/ontology.server");
+const { resolveAgentTools } = await import("@/utils/tools/registry.server");
 
 beforeEach(() => {
   sent.length = 0;
@@ -113,6 +114,34 @@ describe("a tool that is switched on with nothing behind it", () => {
     expect(note).toMatch(/ML predictions: needs a trained model/);
     expect(note).toMatch(/Do not estimate, predict or answer from memory/);
     expect(inactiveToolsNote([])).toBe("");
+  });
+
+  it("counts a knowledge base with no graph as nothing to search a graph in", async () => {
+    // FOUND IN A UI TEST: the switch said "with its graph built", and nothing
+    // looked whether it was. The agent was given a search that finds nothing.
+    const offered = async (entities: unknown, error: unknown = null) => {
+      const answer = (table: string) =>
+        table === "kb_graph_entities" ? { data: entities, error } : { data: [], error: null };
+      const sb = {
+        from: (table: string) => {
+          const q: Record<string, unknown> = {
+            maybeSingle: async () => ({ data: null, error: null }),
+            then: (ok: (v: unknown) => unknown) => Promise.resolve(answer(table)).then(ok),
+          };
+          for (const m of ["select", "eq", "in", "is", "or", "limit", "order"]) q[m] = () => q;
+          return q;
+        },
+      };
+      const r = await resolveAgentTools({ sb, userId: "u" } as unknown as AgentToolContext, {
+        enabledTools: ["kb_graph_search"],
+        extraKbIds: ["6a0f7c0e-0000-4000-8000-000000000001"],
+      });
+      return { given: r.handlers.has("kb_graph_search"), missing: r.inactive.map((i) => i.id) };
+    };
+    expect(await offered([])).toEqual({ given: false, missing: ["kb_graph_search"] });
+    expect(await offered([{ id: "e" }])).toEqual({ given: true, missing: [] });
+    // Not being able to look is not the same as there being none.
+    expect(await offered(null, { message: "down" })).toEqual({ given: true, missing: [] });
   });
 
   it("covers every switch whose tool the registry may withhold", () => {

@@ -85,6 +85,7 @@ import { BiWidgetCard } from "@/components/bi/BiWidgetCard";
 import { BI_FELL_THROUGH_NOTE, generateChatWidget } from "@/lib/chatBi";
 import { guardVisualBiAnswer, guardVisualBiQuestion } from "@/lib/visualBiGuard";
 import { parseGuardrails } from "@/utils/guardrails";
+import { citesSource, sourceExcerpt } from "@/lib/sourceExcerpt";
 import { sqlToolScope, type SqlToolScope } from "@/lib/sqlToolScope";
 import { resolveChatBiWarehouse, type ChatBiWarehouse } from "@/lib/chatBiWarehouse";
 import { listWarehouseConnections } from "@/utils/warehouse.functions";
@@ -3754,7 +3755,7 @@ function MessageBubble({
         {!isUser && memoryUsed && (memoryUsed.items.length > 0 || memoryUsed.summaryUsed) && (
           <MemoryChip items={memoryUsed.items} summaryUsed={memoryUsed.summaryUsed} />
         )}
-        {!isUser && sources.length > 0 && <Sources sources={sources} />}
+        {!isUser && sources.length > 0 && <Sources sources={sources} answer={message.content} />}
         {!isUser && guardrailWarnings.length > 0 && (
           <ul className="mt-2 space-y-0.5" data-guardrail-warnings>
             {guardrailWarnings.map((w) => (
@@ -4164,7 +4165,7 @@ const SOURCE_KIND_META: Record<
 
 const SOURCE_KIND_ORDER: SourceKind[] = ["web", "kb", "table", "mcp", "tool"];
 
-function Sources({ sources }: { sources: Source[] }) {
+function Sources({ sources, answer }: { sources: Source[]; answer: string }) {
   // Grouped by kind so several kinds can appear together without reading as one
   // undifferentiated list — the answer says which parts came from where.
   const groups = SOURCE_KIND_ORDER.map((kind) => ({
@@ -4213,9 +4214,18 @@ function Sources({ sources }: { sources: Source[] }) {
                       {s.detail && (
                         <p className="text-[10px] text-muted-foreground mb-1">{s.detail}</p>
                       )}
-                      {s.snippet && (
-                        <p className="text-muted-foreground line-clamp-3">{s.snippet}</p>
-                      )}
+                      {/* A document the search found and the answer did not use is
+                          not its evidence, so no passage of it is quoted. */}
+                      {s.snippet &&
+                        (s.kind === "kb" && !citesSource(answer, s.index) ? (
+                          <p className="text-muted-foreground">
+                            Found by the search, not cited in this answer.
+                          </p>
+                        ) : (
+                          <p className="text-muted-foreground line-clamp-4">
+                            {sourceExcerpt(s.snippet, answer, s.index)}
+                          </p>
+                        ))}
                     </div>
                   </li>
                 ))}

@@ -185,13 +185,22 @@ word in a thousand or more passages of the collection is not searched: it tells
 them apart from nothing. Asking for every word alone found nothing for most
 questions longer than a few words.
 
+A **name** in the question, anything joined by `_ . / : # -` such as a setting,
+a part number, a clause or a file, is also looked for whole, and counts by its
+own rarity. Text search stores `NOTEBOOK_EGRESS_MODE` as three ordinary words, so
+passages that merely repeat them used to outrank the one that has the name. Over
+a handbook of about 3,400 passages, asked about settings named in one passage
+each, that passage came first in half of the searches before and in all of them
+since.
+
 Scores are normalised within each list before weighting, because cosine
 similarity (~0.3–0.9) and text rank are not comparable numbers. A chunk found by
 both retrievers scores above one found by only one. The weight also **shares out
 the places** in an answer: at the default 0.7, four of the twelve go to the best
 keyword hits and eight to meaning. By score alone a passage only keyword search
 found ranked behind every passage that resembled the question, so the clause a
-question named by its number was never read. When several
+question named by its number was never read. The best hit of each search comes
+first of all, so a turn whose text budget runs out early still has both. When several
 knowledge bases are searched at once the most keyword-leaning setting wins — a
 collection configured for hybrid was configured that way for a reason.
 
@@ -254,6 +263,12 @@ figures, limits, dates, names, definitions and rules come from them and not from
 what it remembers, to name what it could not find, and to say so first when the
 question assumes something the sources contradict. A model can still get this
 wrong; the citation numbers are there so a reader can check.
+
+One number is one **document**, whatever the number of its passages the model
+read. The card under an answer in Agent Chat quotes the part of them that shares
+the most with the sentences citing that number, figures and rare words first. A
+document the search found and the answer did not cite says so, with nothing
+quoted.
 
 Retrieval runs on every turn of an agent with a collection attached, the
 off-topic ones included. Below `KB_MIN_SIMILARITY` on the best chunk, with no

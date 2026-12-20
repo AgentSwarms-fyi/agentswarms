@@ -220,7 +220,8 @@ describe("orderPassages — both searches get their share of the places", () => 
   it("takes a passage only keyword search found, which fusion alone never did", () => {
     const at = (l: { id: string }[]) => l.findIndex((c) => c.id === "clause");
     expect(at(fuseHybrid(vector, keyword, DEFAULT_RETRIEVAL))).toBeGreaterThan(12);
-    expect(at(orderPassages(vector, keyword, DEFAULT_RETRIEVAL))).toBeLessThan(12);
+    // Second, not ninth: the answer's budget of characters may end before that.
+    expect(at(orderPassages(vector, keyword, DEFAULT_RETRIEVAL))).toBe(1);
   });
 
   it("shares twelve places by the weight, and drops nothing", () => {

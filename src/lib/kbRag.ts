@@ -430,7 +430,10 @@ export function fuseHybrid(
  * every passage that merely resembled it: on a tester's regulation, hybrid
  * search answered one question fewer than search by meaning alone. So the
  * weight also shares out the places: of `places`, the keyword search's best
- * hits get its share and the rest go to meaning, in fused order throughout.
+ * hits get its share and the rest go to meaning, in fused order throughout,
+ * after the one best hit of each. Those two lead because the answer also has a
+ * budget of characters: with long passages it runs out before the twelfth, and
+ * in fused order the keyword search's best, scored 0.3, was the first to go.
  * What neither list needed follows, by fused score.
  */
 export function orderPassages(
@@ -451,7 +454,10 @@ export function orderPassages(
     ...best(keyword, forKeyword).map((c) => c.id),
     ...best(vector, n - forKeyword).map((c) => c.id),
   ]);
-  return [...fused.filter((c) => first.has(c.id)), ...fused.filter((c) => !first.has(c.id))];
+  const lead = new Set([...best(vector, 1), ...best(keyword, 1)].map((c) => c.id));
+  const rank = (id: string) => (lead.has(id) ? 0 : first.has(id) ? 1 : 2);
+  // The sort is stable, so each group keeps the fused order.
+  return [...fused].sort((a, b) => rank(a.id) - rank(b.id));
 }
 
 /** Scale to 0..1 by the list maximum, preserving relative magnitude. */
