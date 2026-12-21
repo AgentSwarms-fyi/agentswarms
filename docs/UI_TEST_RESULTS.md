@@ -15,6 +15,26 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-21 — The public pages' new ground, and 2.2.0 on 8080
+
+The user found the front page's navy too dark, the bar lost in it, and the other
+pages' flat bar ugly, and asked for the ground agentswarms.fyi has. Looked at in
+the Browser pane beside that site, in light and dark, at the top and scrolled.
+
+| Step | Expected | Result |
+| --- | --- | --- |
+| Front page, light and dark | Silk behind the page, dark text on light and light on dark, the bar on a shadow or a glow | As expected; the user: "now looks great" |
+| About, Architecture, Security, Licensing in both themes; Privacy and Contact in light | The same ground and bar | As expected, but **the "You" card on Security was pink** in light (teal mixed into white by hue), and **the outline buttons lost their edge** on the pale silk. Fixed |
+| 375 px wide | No sideways scroll | As expected (375 of 375) |
+| 8080: the front page, then the sign-in page | The new ground; email and password only, as that project has no provider | As expected |
+| 8080: a refused single sign-on's address | The sign-in page, with the reason in words | As expected |
+
+Seen and left: the pane logs "An unknown error occurred when fetching the script"
+for the offline helper (`/sw.js`), which is served, parses and has not changed
+since 2.1.0; the app does without it. Terms was not looked at by itself: it has
+Privacy's layout. Admin → IAM → SSO was driven on the rig, not on 8080, which
+nobody was signed in to.
+
 ## 2026-12-21 — An organisation without single sign-on, and whose account SSO may open
 
 The question that found it: does ordinary sign-up and sign-in still work for an

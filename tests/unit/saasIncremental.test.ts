@@ -770,7 +770,9 @@ describe("a form the UI renders is a form the server accepts", () => {
       const parsed = SaasConfigSchema.safeParse(await filledForm(provider));
       expect(parsed.success, `${provider} cannot be connected at all`).toBe(true);
     }
-  });
+    // The first here to load the connector modules: that alone took over 20 s
+    // once, on a busy disk (2026-12-21).
+  }, 60_000);
 
   it("asks for everything its connector needs, and nothing it does not", async () => {
     // The other half of the same failure. A field missing from a card is a
