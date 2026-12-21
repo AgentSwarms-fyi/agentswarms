@@ -20,7 +20,12 @@ import { describe, expect, it } from "vitest";
 import { contextBlock } from "@/lib/docGen/plan";
 import type { DocContext } from "@/utils/docGen.functions";
 
-const GATHER = readFileSync("src/utils/docGen.functions.ts", "utf8");
+// The handler and the research it calls, which is a server module of its own
+// (docGenWebResearch.server.ts: exported from docGen.functions.ts it reached
+// the browser's bundle).
+const GATHER =
+  readFileSync("src/utils/docGen.functions.ts", "utf8") +
+  readFileSync("src/utils/docGenWebResearch.server.ts", "utf8");
 const PLAYGROUND = readFileSync("src/routes/_authenticated/playground.tsx", "utf8");
 
 const base: DocContext = { kb: [], tables: [] };
@@ -91,7 +96,11 @@ describe("the reason the search failed reaches the reader", () => {
     expect(GATHER).toMatch(/note\?:\s*string \| null;/);
     expect(GATHER).toMatch(/error\?:\s*string \| null;/);
     // Whitespace-tolerant: prettier wraps this expression.
-    expect(GATHER).toMatch(/parsed\.error\s*\|\|\s*parsed\.note/);
+    // The search's own error is said in words, by the service's status
+    // (webToolFailureText; what it says is driven in docGenResearchNote.test.ts).
+    expect(GATHER).toMatch(
+      /\(parsed\.error\s*\?\s*webToolFailureText\(parsed\.error, parsed\.provider, "The search failed\."\)\s*:\s*null\)\s*\|\|\s*parsed\.note/,
+    );
     expect(GATHER).toContain("webNote");
   });
 

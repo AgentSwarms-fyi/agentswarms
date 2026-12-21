@@ -42,6 +42,7 @@ import { Network, Plus, Trash2, Loader2, Play, LayoutTemplate, MoreHorizontal } 
 import { toast } from "sonner";
 import { moveToTrash } from "@/hooks/use-trash";
 import { RESTORE_HINT } from "@/lib/trash";
+import { forgetLastSwarm } from "@/lib/swarmLanding";
 import { SWARM_TEMPLATES } from "@/lib/swarmTemplates";
 import { ExportSwarmDropdown } from "@/components/swarms/ExportSwarmDropdown";
 import { StarButton } from "@/components/StarButton";
@@ -141,6 +142,8 @@ export function SwarmGallery() {
   async function handleDelete(id: string, name: string) {
     const r = await moveToTrash({ kind: "swarm", id, name, onRestored: () => void load() });
     if (!r.ok) return;
+    // In the trash: "Last opened" must not open it again.
+    forgetLastSwarm(id);
     setMySwarms((prev) => prev.filter((s) => s.id !== id));
   }
 

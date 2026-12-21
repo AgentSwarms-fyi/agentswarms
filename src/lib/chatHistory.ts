@@ -15,6 +15,7 @@ import {
   type MessageView,
 } from "@/utils/chatHistory.functions";
 import type { Json } from "@/integrations/supabase/types";
+import { userErrorMessage } from "@/lib/userError";
 
 type Result<T> = { data: T | null; error: { message: string } | null };
 
@@ -29,7 +30,10 @@ export async function withToken<T>(
     if (!r.ok) return { data: null, error: { message: r.error } };
     return { data: r as T, error: null };
   } catch (e) {
-    return { data: null, error: { message: (e as Error).message } };
+    // The call itself threw (the connection dropped, the server crashed): its
+    // own text was the page's message. Logged here; the page gets words.
+    console.warn("A chat history call failed", e);
+    return { data: null, error: { message: userErrorMessage(e, "Try again in a moment.") } };
   }
 }
 
