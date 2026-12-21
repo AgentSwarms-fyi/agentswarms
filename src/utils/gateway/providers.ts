@@ -20,4 +20,5 @@ export const GATEWAY_PROVIDERS = [
   "vllm",
   "nvidia",
   "claude_aws",
+  "chatgpt_plan",
 ] as const satisfies readonly ProviderId[];

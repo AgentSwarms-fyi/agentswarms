@@ -66,6 +66,8 @@ export const ENCRYPTED_TABLES = [
   // An ECS sandbox's environment, until the sandbox fetches it (R477): held
   // minutes at most, then deleted, but a sweep in those minutes covers it.
   "notebook_runtime_sessions",
+  "chatgpt_oauth_attempts",
+  "chatgpt_connections",
 ] as const;
 
 export type TableStatus = {

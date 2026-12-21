@@ -9,7 +9,12 @@ import { useCallback, useEffect, useState } from "react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { connectedLlmProviders } from "@/lib/connectedProviders";
-import { listProviderModels, type ProviderModelInfo } from "@/utils/providerModels.functions";
+import {
+  listChatGPTPlanModels,
+  listProviderModels,
+  type ProviderModelInfo,
+} from "@/utils/providerModels.functions";
+import { getChatGPTPlanConnections } from "@/utils/chatgptPlan.functions";
 
 const CACHE_PREFIX = "as:provider-models:";
 
@@ -61,8 +66,13 @@ export async function loadProviderModels(
     try {
       const { data } = await supabase.auth.getSession();
       const token = data.session?.access_token;
-      if (!token) return [];
-      const res = await listProviderModels({ data: { access_token: token, provider } });
+      if (!token && provider !== "chatgpt_plan") return [];
+      const res =
+        provider === "chatgpt_plan"
+          ? await listChatGPTPlanModels()
+          : token
+            ? await listProviderModels({ data: { access_token: token, provider } })
+            : { ok: false as const, error: "Not signed in" };
       const models = res.ok ? res.models : [];
       memory.set(provider, models);
       writeSession(provider, models);
@@ -111,12 +121,13 @@ export function usePrefetchProviderModels(): void {
     let cancelled = false;
     void (async () => {
       // The providers the agent form lists as connected (src/lib/connectedProviders.ts).
-      const [{ data: creds }, { data: integ }] = await Promise.all([
+      const [{ data: creds }, { data: integ }, chatgpt] = await Promise.all([
         supabase.from("provider_credentials").select("provider, is_active"),
         supabase.from("integrations").select("provider, type, is_active"),
+        getChatGPTPlanConnections().catch(() => ({ connections: [] })),
       ]);
       if (cancelled) return;
-      const providers = [...connectedLlmProviders(creds, integ)];
+      const providers = [...connectedLlmProviders(creds, integ, chatgpt.connections)];
       // Sequential, not parallel: this runs in the background behind whatever
       // the user is actually doing, and a burst of provider calls on every app
       // open is rude to both the browser and the providers.

@@ -83,7 +83,10 @@ describe("both use the one rule", () => {
     );
     expect(warm).toContain('supabase.from("provider_credentials").select("provider, is_active")');
     expect(warm).toContain('supabase.from("integrations").select("provider, type, is_active")');
-    expect(warm).toContain("const providers = [...connectedLlmProviders(creds, integ)];");
+    expect(warm).toContain("getChatGPTPlanConnections()");
+    expect(warm).toContain(
+      "const providers = [...connectedLlmProviders(creds, integ, chatgpt.connections)];",
+    );
     expect(warm).not.toMatch(/r\.type === "llm"\b|r\.type === null/);
     // Still one at a time, and still skipping what is already cached.
     expect(warm).toMatch(
@@ -93,7 +96,9 @@ describe("both use the one rule", () => {
 
   it("the agent form lists the same providers", () => {
     const form = code("src/components/agents/AgentForm.tsx");
-    expect(form).toContain("const connected = connectedLlmProviders(creds, integ);");
+    expect(form).toContain(
+      "const connected = connectedLlmProviders(creds, integ, chatgpt.connections);",
+    );
     expect(form).not.toContain('new Set<string>(["openrouter"]); // always available');
   });
 });

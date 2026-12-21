@@ -17,6 +17,7 @@ import { notifyN8nWebhook } from "@/utils/integrations.functions";
 import { resolveAgentTools, TOOLABLE_IDS, type ToolableId } from "@/utils/tools/registry.server";
 import { enabledToolsFromToggles } from "@/utils/tools/agentToggles";
 import { streamChatWithTools, type ToolEvent } from "@/utils/tools/loop.server";
+import { streamChatGPTPlanWithTools } from "@/utils/chatgptPlan.server";
 import { buildSources, type RawSource, type Source } from "@/utils/tools/sources";
 import { mergeExtraTools } from "@/lib/adhocTools";
 import { NO_SECOND_ASK_RULE } from "@/lib/askUser";
@@ -115,6 +116,7 @@ const VALID_PROVIDERS: ProviderId[] = [
   "vllm",
   "nvidia",
   "claude_aws",
+  "chatgpt_plan",
 ];
 
 function getServerSupabase(authToken?: string) {
@@ -2038,6 +2040,15 @@ async function chatPost(request: Request): Promise<Response> {
     }
 
     try {
+      if (provider === "chatgpt_plan" && isImageModelId(model)) {
+        return new Response(
+          JSON.stringify({
+            error:
+              "Image generation is not supported for ChatGPT plan usage in the Responses API Preview.",
+          }),
+          { status: 400, headers: { "Content-Type": "application/json", ...corsHeaders } },
+        );
+      }
       // ATTACHED IMAGES reach the model only when its provider's adapter can
       // send one (IMAGE_PROVIDERS) and the model reads them (visionSupport):
       // a model that cannot fails the whole turn at most providers. Otherwise
@@ -2424,7 +2435,11 @@ async function chatPost(request: Request): Promise<Response> {
       // serve it.
       const wantsToolLoop =
         (allowList && allowList.length > 0) || deferredSkills.length > 0 || offerAsk;
-      if (transport && transport.apiKey && sbForTools && wantsToolLoop) {
+      if (
+        ((transport && transport.apiKey) || provider === "chatgpt_plan") &&
+        sbForTools &&
+        wantsToolLoop
+      ) {
         const mergedConfigs = resolveToolConfigs();
         const resolved = await resolveAgentTools(
           {
@@ -2457,40 +2472,64 @@ async function chatPost(request: Request): Promise<Response> {
           const systemWithRouting = [effectiveSystemPrompt, resolved.guidance]
             .filter((s): s is string => Boolean(s && s.trim()))
             .join("\n\n");
-          const callModel = (m: string, tr: NonNullable<typeof transport>) =>
-            streamChatWithTools({
-              apiKey: tr.apiKey,
-              model: m,
-              systemPrompt: systemWithRouting || undefined,
-              userMessages: providerMessages,
-              tools: resolved.tools,
-              handlers: resolved.handlers,
-              toolCtx: {
-                userId,
-                agentId: body.agentId,
-                authToken,
-                sb: sbForTools,
-                conversationId: body.conversationId ?? null,
-                reranker: bodyReranker,
-                scopeUserId: toolScopeUserId,
-                decisionId: trace.decisionId,
-              },
-              temperature: sampling.temperature,
-              maxTokens: sampling.maxTokens,
-              endpointUrl: tr.endpointUrl,
-              extraHeaders: tr.extraHeaders,
-              organizationId: tr.organizationId,
-              onToolEvent: (e) => {
-                toolEvents.push(e);
-                if (trace.requestPayload) trace.requestPayload.toolEvents = toolEvents;
-              },
-              userId: userId ?? null,
-              parentTraceId: trace?.traceId ?? null,
-              // Client abort must stop the loop server-side too — without
-              // this, Stop closed the browser connection while tool rounds
-              // kept running (and billing) to the last iteration.
-              signal: request.signal,
-            });
+          const callModel = (m: string, tr: NonNullable<typeof transport> | null) =>
+            provider === "chatgpt_plan"
+              ? streamChatGPTPlanWithTools({
+                  userId,
+                  modelId: m,
+                  systemPrompt: systemWithRouting || undefined,
+                  messages: providerMessages,
+                  tools: resolved.tools,
+                  handlers: resolved.handlers,
+                  toolCtx: {
+                    userId,
+                    agentId: body.agentId,
+                    authToken,
+                    sb: sbForTools,
+                    conversationId: body.conversationId ?? null,
+                    reranker: bodyReranker,
+                    scopeUserId: toolScopeUserId,
+                    decisionId: trace.decisionId,
+                  },
+                  onToolEvent: (e) => {
+                    toolEvents.push(e);
+                    if (trace.requestPayload) trace.requestPayload.toolEvents = toolEvents;
+                  },
+                  signal: request.signal,
+                })
+              : streamChatWithTools({
+                  apiKey: tr!.apiKey,
+                  model: m,
+                  systemPrompt: systemWithRouting || undefined,
+                  userMessages: providerMessages,
+                  tools: resolved.tools,
+                  handlers: resolved.handlers,
+                  toolCtx: {
+                    userId,
+                    agentId: body.agentId,
+                    authToken,
+                    sb: sbForTools,
+                    conversationId: body.conversationId ?? null,
+                    reranker: bodyReranker,
+                    scopeUserId: toolScopeUserId,
+                    decisionId: trace.decisionId,
+                  },
+                  temperature: sampling.temperature,
+                  maxTokens: sampling.maxTokens,
+                  endpointUrl: tr!.endpointUrl,
+                  extraHeaders: tr!.extraHeaders,
+                  organizationId: tr!.organizationId,
+                  onToolEvent: (e) => {
+                    toolEvents.push(e);
+                    if (trace.requestPayload) trace.requestPayload.toolEvents = toolEvents;
+                  },
+                  userId: userId ?? null,
+                  parentTraceId: trace?.traceId ?? null,
+                  // Client abort must stop the loop server-side too — without
+                  // this, Stop closed the browser connection while tool rounds
+                  // kept running (and billing) to the last iteration.
+                  signal: request.signal,
+                });
           let upstreamWithTools = await callModel(model, transport);
           if (!upstreamWithTools.ok) {
             let t = await upstreamWithTools.text().catch(() => "");
@@ -2598,6 +2637,7 @@ async function chatPost(request: Request): Promise<Response> {
         temperature: sampling.temperature,
         maxTokens: sampling.maxTokens,
         gateway: gatewayOverride,
+        signal: request.signal,
       });
       const tapped = withTraceTap(upstream.body, trace, { signal: request.signal });
       const withCits = withCitationsPreamble(tapped, citations);

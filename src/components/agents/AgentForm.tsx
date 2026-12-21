@@ -84,6 +84,7 @@ import {
 } from "@/utils/guardrails";
 import { snapshotAgentVersion, toSnapshot } from "@/lib/agentVersions";
 import { connectedLlmProviders } from "@/lib/connectedProviders";
+import { getChatGPTPlanConnections } from "@/utils/chatgptPlan.functions";
 import { BuiltInWebToolHint, MissingWebToolKeyHint } from "@/components/agents/WebToolHints";
 
 /**
@@ -439,6 +440,7 @@ const PROVIDERS = [
   { value: "claude_aws", label: "Claude Platform on AWS (your account)" },
   { value: "qwen", label: "Qwen (Alibaba DashScope)" },
   { value: "vllm", label: "vLLM (self-hosted)" },
+  { value: "chatgpt_plan", label: "ChatGPT plan (Sign in with ChatGPT)" },
 ];
 
 const EXTERNAL_PROVIDERS = new Set([
@@ -448,6 +450,7 @@ const EXTERNAL_PROVIDERS = new Set([
   "oci_genai",
   "qwen",
   "claude_aws",
+  "chatgpt_plan",
 ]);
 
 const MODEL_SUGGESTIONS: Record<string, string[]> = {
@@ -978,12 +981,13 @@ export function AgentForm({
     // Discover which providers the user has actually connected, plus
     // whether an LLM Gateway is configured + active.
     (async () => {
-      const [{ data: creds }, { data: integ }] = await Promise.all([
+      const [{ data: creds }, { data: integ }, chatgpt] = await Promise.all([
         supabase.from("provider_credentials").select("provider, is_active"),
         supabase.from("integrations").select("provider, type, is_active, config"),
+        getChatGPTPlanConnections().catch(() => ({ connections: [] })),
       ]);
       // The same list the app warms model lists for (src/lib/connectedProviders.ts).
-      const connected = connectedLlmProviders(creds, integ);
+      const connected = connectedLlmProviders(creds, integ, chatgpt.connections);
       const gw = integ?.find((r) => r.type === "llm_gateway" && r.is_active);
       if (gw?.config) {
         const config = gw.config as { provider?: string; base_url?: string };
@@ -1721,11 +1725,15 @@ export function AgentForm({
           {EXTERNAL_PROVIDERS.has(provider) && currentProviderConnected && (
             <div className="rounded-md border border-primary/30 bg-primary/5 p-3 text-xs space-y-1">
               <p className="font-medium text-primary flex items-center gap-1">
-                <Shield className="h-3 w-3" /> Using your own credentials
+                <Shield className="h-3 w-3" />
+                {provider === "chatgpt_plan"
+                  ? " Using your ChatGPT plan"
+                  : " Using your own credentials"}
               </p>
               <p className="text-muted-foreground">
-                Calls go to your account. Credentials are encrypted at rest and never exposed in
-                exports.
+                {provider === "chatgpt_plan"
+                  ? "Requests use the official Sign in with ChatGPT permission and Responses API."
+                  : "Calls go to your account. Credentials are encrypted at rest and never exposed in exports."}
               </p>
             </div>
           )}

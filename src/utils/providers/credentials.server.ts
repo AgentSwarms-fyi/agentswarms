@@ -13,6 +13,7 @@ import { geminiChatStream } from "./adapters/gemini.server";
 import { openAICompatChatStream } from "./adapters/openai-compat.server";
 import { vllmChatStream } from "./adapters/vllm.server";
 import { claudeAwsChatStream } from "./adapters/claudeAws.server";
+import { streamChatGPTPlan } from "@/utils/chatgptPlan.server";
 import type {
   AnthropicCreds,
   AzureConfig,
@@ -495,10 +496,12 @@ async function streamLegacyProvider(args: {
   temperature?: number;
   maxTokens?: number;
   gateway?: GatewayOverride;
+  signal?: AbortSignal;
   policy?: PrivatePathPolicy;
 }): Promise<Response> {
   const { userId, provider, modelId, systemPrompt, messages, temperature, maxTokens, gateway } =
     args;
+
   let row = await loadLegacyConfig(userId, provider);
   // Own key first; an IAM-granted credential second; env fallback last.
   if (!row || !row.is_active) {
@@ -844,10 +847,26 @@ async function streamWithProviderScoped(
     temperature?: number;
     maxTokens?: number;
     gateway?: GatewayOverride;
+    signal?: AbortSignal;
   },
 ): Promise<Response> {
-  const { userId, provider, modelId, systemPrompt, messages, temperature, maxTokens, gateway } =
-    args;
+  const {
+    userId,
+    provider,
+    modelId,
+    systemPrompt,
+    messages,
+    temperature,
+    maxTokens,
+    gateway,
+    signal,
+  } = args;
+
+  // Sign in with ChatGPT is a separate Responses API provider. It deliberately
+  // does not use provider_credentials or an OpenAI API key.
+  if (provider === "chatgpt_plan") {
+    return streamChatGPTPlan({ userId, modelId, systemPrompt, messages, signal });
+  }
 
   // Legacy providers (grok, openai, gemini, ollama) store creds in the
   // older `integrations` table as plaintext config. Route them through

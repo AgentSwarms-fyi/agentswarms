@@ -178,9 +178,13 @@ describe("countOps: what each card actually counts", () => {
     ]);
   });
 
-  it("counts provider keys from BOTH tables they live in", () => {
+  it("counts provider keys from every table they live in", () => {
     const providers = API_KEY_CATEGORIES.find((c) => c.id === "providers")!;
-    expect(providers.sources.map((s) => s.table)).toEqual(["provider_credentials", "integrations"]);
+    expect(providers.sources.map((s) => s.table)).toEqual([
+      "provider_credentials",
+      "integrations",
+      "chatgpt_connections",
+    ]);
     expect(opsFor("providers", 1)).toEqual([
       { method: "eq", args: ["type", "llm_provider"] },
       { method: "eq", args: ["is_active", true] },

@@ -48,6 +48,7 @@ SB_DIR="${SUPABASE_DIR:-$ROOT/supabase-docker}"
 SB_URL="${SUPABASE_PUBLIC_URL:-http://localhost:8000}"   # the API gateway
 APP_URL="${SITE_URL:-http://localhost:8080}"
 WAIT_SECS="${SUPABASE_WAIT_SECS:-240}"
+DB_HOST_PORT="${SUPABASE_HOST_POSTGRES_PORT:-5432}"
 
 # The versions this script was last proved against. Both move upstream and have
 # changed shape under it, so a new install takes these rather than "latest".
@@ -163,6 +164,11 @@ else
     die "Existing $SB_DIR/docker/.env is missing keys — delete the directory to start fresh"
 fi
 TENANT="$(sb_get POOLER_TENANT_ID)"; TENANT="${TENANT:-agentswarms}"
+DB_HOST_PORT="$(sb_get SUPABASE_HOST_POSTGRES_PORT)"
+DB_HOST_PORT="${DB_HOST_PORT:-${SUPABASE_HOST_POSTGRES_PORT:-5432}}"
+if ! grep -qE '^SUPABASE_HOST_POSTGRES_PORT=' "$SB_DIR/docker/.env"; then
+  printf 'SUPABASE_HOST_POSTGRES_PORT=%s\n' "$DB_HOST_PORT" >> "$SB_DIR/docker/.env"
+fi
 
 # ── 3b. keep Postgres off a Windows folder ──────────────────────────────────
 # The stack bind-mounts ./volumes/db/data. From a Windows folder every fsync goes
@@ -319,9 +325,9 @@ done
 # the database directly. Port 5432 is the session pooler on stacks that run one,
 # which needs the tenant in the user name, and Postgres itself on older ones.
 if ( cd "$SB_DIR/docker" && docker compose ps --services --status running ) | grep -qx supavisor; then
-  DB_URL="postgresql://postgres.${TENANT}:${PG_PW}@127.0.0.1:5432/postgres?sslmode=disable"
+  DB_URL="postgresql://postgres.${TENANT}:${PG_PW}@127.0.0.1:${DB_HOST_PORT}/postgres?sslmode=disable"
 else
-  DB_URL="postgresql://postgres:${PG_PW}@127.0.0.1:5432/postgres?sslmode=disable"
+  DB_URL="postgresql://postgres:${PG_PW}@127.0.0.1:${DB_HOST_PORT}/postgres?sslmode=disable"
 fi
 
 # The CLI asks before it applies migrations, and refuses where it cannot ask. Say
