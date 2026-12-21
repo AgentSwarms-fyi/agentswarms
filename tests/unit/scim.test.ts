@@ -14,11 +14,14 @@ import {
   displayNameFrom,
   generateScimToken,
   hashScimToken,
+  isAskedFor,
   listResponse,
   looksLikeScimToken,
   parseScimFilter,
+  project,
   readPage,
   readPatch,
+  readProjection,
   readScimUser,
   scimErrorBody,
   scimTokenPrefix,
@@ -223,6 +226,18 @@ describe("PATCH on a Group — members in step with the IdP", () => {
     expect(cleared.members).toEqual([]);
   });
 
+  // Found with Microsoft's published checks (2026-12-21): the value was ignored,
+  // so taking one person out of a group in Entra emptied it here.
+  it("removes only those Entra names under the path members", () => {
+    const remove = (value: unknown) =>
+      applyGroupPatch(group, readPatch({ Operations: [{ op: "Remove", path: "members", value }] }))
+        .members;
+    expect(remove([{ $ref: null, value: "u1" }])).toEqual(["u2"]);
+    expect(remove([{ value: "not a member" }])).toEqual(["u1", "u2"]);
+    expect(remove([])).toEqual(["u1", "u2"]);
+    expect(remove(null)).toEqual([]);
+  });
+
   it("replaces the member list wholesale and renames", () => {
     const next = applyGroupPatch(
       group,
@@ -242,6 +257,33 @@ describe("PATCH on a Group — members in step with the IdP", () => {
     expect(() =>
       applyGroupPatch(group, readPatch({ Operations: [{ op: "remove", path: "displayName" }] })),
     ).toThrow(/Cannot remove/);
+  });
+});
+
+describe("what a reader asks to leave out", () => {
+  const asked = (query: string) => readProjection(new URL(`https://x/Groups?${query}`));
+  const g = { schemas: ["s"], id: "1", displayName: "Finance", members: [{ value: "u1" }] };
+
+  it("leaves a group's members out when Entra asks for it without them", () => {
+    const p = asked("excludedAttributes=members");
+    expect(isAskedFor(p, "members")).toBe(false);
+    expect(project(g, p)).toEqual({ schemas: ["s"], id: "1", displayName: "Finance" });
+  });
+
+  it("answers with only what was asked for, id and schemas always", () => {
+    expect(project(g, asked("attributes=displayName"))).toEqual({
+      schemas: ["s"],
+      id: "1",
+      displayName: "Finance",
+    });
+    expect(project(g, asked("excludedAttributes=id"))).toEqual(g);
+    // By whole names and paths into them.
+    const p = asked("attributes=urn:ietf:params:scim:schemas:core:2.0:User:name.givenName,emails");
+    expect([...(p.only ?? [])]).toEqual(["name", "emails"]);
+  });
+
+  it("answers with everything when nothing was asked", () => {
+    expect(project(g, asked(""))).toBe(g);
   });
 });
 
@@ -333,7 +375,10 @@ describe("the wiring", () => {
   it("the token is looked up by hash, never stored, and denials are rate limited", () => {
     expect(server).toContain('.eq("token_hash", hash)');
     expect(server).toContain('rateLimitedGlobal("scim", limit)');
-    expect(server).toContain('envInt("SCIM_RATE_LIMIT_PER_MIN", 300)');
+    // 25 a second is what Entra ID asks for; strangers keep the smaller limit.
+    expect(server).toContain('envInt("SCIM_RATE_LIMIT_PER_MIN", 1500)');
+    expect(server).toContain("Math.min(limit, 300)");
+    expect(server).toContain('"Retry-After": "30"');
     const fn = rd("src/utils/iam.functions.ts");
     expect(fn).toContain("export const iamCreateScimToken");
     expect(fn).toContain("export const iamRevokeScimToken");

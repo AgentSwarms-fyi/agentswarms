@@ -238,6 +238,7 @@ services:
       GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_ENABLED: "true"
       GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_URI: "pg-functions://postgres/public/license_access_token_hook"
       GOTRUE_SAML_ENABLED: "${GOTRUE_SAML_PRIVATE_KEY:+true}"
+      GOTRUE_SAML_RELAY_STATE_VALIDITY_PERIOD: "10m"
       GOTRUE_SAML_PRIVATE_KEY: "${GOTRUE_SAML_PRIVATE_KEY:-}"
 YAML
 compose_files="$(sb_get COMPOSE_FILE)"

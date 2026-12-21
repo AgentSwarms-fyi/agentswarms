@@ -376,6 +376,15 @@ name. The Add provider dialog has the steps under _Okta_, and
 [the IAM guide](../IAM.md#okta-step-by-step) has all of it, provisioning
 included. It was set up on a real Okta org.
 
+**With Auth0**: the first address alone, as the _Application Callback URL_ of the
+_SAML2 Web App_ addon. Turn off sign-ups in its database connection: an address
+Auth0 has not verified opens nothing here. [All of
+it](../IAM.md#auth0-step-by-step), from a real tenant.
+
+**With Active Directory or LDAP**: through one of the providers here, or one you
+run yourself in the same network, which then need not be on the internet:
+[the IAM guide](../IAM.md#active-directory-and-ldap).
+
 **With Microsoft Entra ID or Google Workspace**: the same two addresses, the
 email address sent as the Name ID or as an `email` attribute, and the provider's
 metadata URL or file under _Entra ID, Google or another_.

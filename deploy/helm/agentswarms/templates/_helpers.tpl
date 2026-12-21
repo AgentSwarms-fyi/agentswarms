@@ -126,6 +126,8 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version }}
 {{- if .Values.supabase.saml }}
 # Single sign-on: nothing happens until a provider is added under Admin -> IAM.
 - { name: GOTRUE_SAML_ENABLED, value: "true" }
+# How long somebody has to sign in at their provider (Auth's own limit is 2m).
+- { name: GOTRUE_SAML_RELAY_STATE_VALIDITY_PERIOD, value: "10m" }
 {{ include "as.secretEnv" (dict "root" . "env" "GOTRUE_SAML_PRIVATE_KEY" "key" "saml_private_key") }}
 {{- end }}
 {{- if .Values.supabase.mailByApp }}

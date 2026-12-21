@@ -57,6 +57,8 @@ const client = (nameIdFormat) => ({
     attribute("email", "email"),
     attribute("givenName", "firstName"),
     attribute("sn", "lastName"),
+    // Whether this address was ever proved, as Auth0 says it with every sign-in.
+    attribute("email_verified", "emailVerified"),
     {
       name: "groups",
       protocol: "saml",
@@ -71,13 +73,13 @@ const client = (nameIdFormat) => ({
   ],
 });
 
-const user = (email, firstName, lastName, groups = []) => ({
+const user = (email, firstName, lastName, groups = [], emailVerified = true) => ({
   username: email,
   email,
   firstName,
   lastName,
   enabled: true,
-  emailVerified: true,
+  emailVerified,
   groups: groups.map((g) => `/${g}`),
   credentials: [{ type: "password", value: password, temporary: false }],
 });
@@ -120,6 +122,10 @@ const realms = {
       // signed up with the invited address first.
       user("jon@acme.test", "Jon", "Hale"),
       user("kit@acme.test", "Kit", "Lund"),
+      // Signed themselves up at the provider, which never proved the address:
+      // Max's is a colleague's who has an account here, Nia's is nobody's.
+      user("max@acme.test", "Max", "Imposter", [], false),
+      user("nia@acme.test", "Nia", "Imposter", [], false),
     ],
     ["Engineering", "Finance"],
   ),

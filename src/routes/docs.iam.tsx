@@ -589,15 +589,19 @@ function IamPage() {
             title: "SSO → Add provider, and list the email domains",
             body: (
               <>
-                AWS IAM Identity Center and Okta have their console steps in the dialog: the two
-                addresses with copy buttons, and the attributes to send. For Okta,{" "}
-                <DocLink to="/docs/iam/okta">its own page</DocLink> shows every screen. Any other
-                provider: copy the ACS URL and Entity ID into its SAML application, have it send the
-                email address as the Name ID (format emailAddress) or as an <C>email</C> attribute,
-                then give its metadata URL or XML. Without an email address every sign-in is
-                refused. The login page gains Continue with single sign-on. Accounts already on
-                those domains sign in through it into their own accounts, when an admin or SCIM made
-                them or their address was confirmed from the mail.
+                AWS IAM Identity Center, Okta and Auth0 have their console steps in the dialog, with
+                the addresses to copy. <DocLink to="/docs/iam/okta">Okta</DocLink> and{" "}
+                <DocLink to="/docs/iam/auth0">Auth0</DocLink> have a page of their own with every
+                screen, and so have{" "}
+                <DocLink to="/docs/iam/active-directory">Active Directory and LDAP</DocLink>, which
+                need a provider in front of them. Any other provider: copy the ACS URL and Entity ID
+                into its SAML application, have it send the email address as the Name ID (format
+                emailAddress) or as an <C>email</C> attribute, then give its metadata URL or XML.
+                Without an email address every sign-in is refused. The login page gains Continue
+                with single sign-on. Accounts already on those domains sign in through it into their
+                own accounts, when an admin or SCIM made them or their address was confirmed from
+                the mail. When the provider itself says an address is not verified, as Auth0 can,
+                that sign-in is refused.
               </>
             ),
           },
@@ -658,9 +662,11 @@ function IamPage() {
                 A pushed user is created and confirmed and passes the invite-only gate;{" "}
                 <C>active: false</C> bans the account the way the IAM page does, and ends its
                 sessions at once; a pushed group is an IAM group, so grants and model rules on it
-                apply to whoever the IdP adds. A superadmin can never be deactivated or deleted over
-                SCIM — the request is refused with a 403 — and every write is audited under the
-                token&apos;s label.
+                apply to whoever the IdP adds. An account the IdP deletes is recoverable for the
+                window under Users, and the same account again if the IdP sends the person back; a
+                group it deletes is gone, with its grants. A superadmin can never be deactivated or
+                deleted over SCIM — the request is refused with a 403 — and every write is audited
+                under the token&apos;s label.
               </>
             ),
           },

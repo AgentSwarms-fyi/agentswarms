@@ -161,6 +161,7 @@ import { reportFailure } from "@/lib/silentFailureNet";
 import { publicConfig } from "@/lib/publicConfig";
 import { IDENTITY_CENTER_ATTRIBUTES, identityCenterSteps } from "@/lib/identityCenterSaml";
 import { OKTA_ATTRIBUTES, oktaSteps } from "@/lib/oktaSaml";
+import { auth0Steps } from "@/lib/auth0Saml";
 
 export const Route = createFileRoute("/_authenticated/admin/iam")({
   // The tab is in the address so that another page can link to one of them
@@ -2477,7 +2478,7 @@ function SsoTab({
   const [reviewPicks, setReviewPicks] = useState<Set<string>>(new Set());
   // AWS IAM Identity Center has steps of its own; any other SAML 2.0 provider
   // gives a metadata URL or XML (2026-12-20).
-  const [kind, setKind] = useState<"aws" | "okta" | "other">("aws");
+  const [kind, setKind] = useState<"aws" | "okta" | "auth0" | "other">("aws");
   const [editTarget, setEditTarget] = useState<IamSsoProvider | null>(null);
   const [editDomains, setEditDomains] = useState("");
   const [editXml, setEditXml] = useState("");
@@ -2618,7 +2619,7 @@ function SsoTab({
         <CardHeader>
           <CardTitle className="text-base">Single sign-on</CardTitle>
           <CardDescription>
-            Let people sign in through your identity provider: AWS IAM Identity Center, Okta,
+            Let people sign in through your identity provider: AWS IAM Identity Center, Okta, Auth0,
             Microsoft Entra ID, Google Workspace or any SAML 2.0 provider. Each provider signs in
             the email domains you give it. An account that already exists on those domains, and
             whose address was confirmed, signs in through it into that account; the root admin keeps
@@ -2666,9 +2667,9 @@ function SsoTab({
         <CardHeader>
           <CardTitle className="text-base">Service provider details</CardTitle>
           <CardDescription>
-            Paste these into your IdP when creating the SAML application. AWS IAM Identity Center
-            and Okta have their steps under Add provider. Auth0 (Addons → SAML2 Web App):
-            application callback URL + audience. Entra ID: "Reply URL" + "Identifier".
+            Paste these into your IdP when creating the SAML application. AWS IAM Identity Center,
+            Okta and Auth0 have their steps under Add provider. Entra ID: "Reply URL" +
+            "Identifier".
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -2875,7 +2876,7 @@ function SsoTab({
           </DialogHeader>
           <div className="max-h-[65vh] space-y-4 overflow-y-auto pr-1">
             <div
-              className="grid grid-cols-3 gap-2"
+              className="grid grid-cols-2 gap-2"
               role="radiogroup"
               aria-label="Identity provider"
             >
@@ -2883,6 +2884,7 @@ function SsoTab({
                 [
                   ["aws", "AWS IAM Identity Center"],
                   ["okta", "Okta"],
+                  ["auth0", "Auth0"],
                   ["other", "Entra ID, Google or another"],
                 ] as const
               ).map(([id, name]) => (
@@ -2987,15 +2989,41 @@ function SsoTab({
                 </p>
               </div>
             ) : null}
+            {kind === "auth0" ? (
+              <div className="space-y-3 text-sm">
+                <ol className="list-decimal space-y-1.5 pl-5 text-muted-foreground">
+                  {auth0Steps(acsUrl).map((step) => (
+                    <li key={step}>{step}</li>
+                  ))}
+                </ol>
+                <CopyField label="Application Callback URL" value={acsUrl} />
+                <p className="text-xs text-muted-foreground">
+                  Auth0 sends no SCIM to applications: people are made here the first time they sign
+                  in, and someone who leaves is blocked there and deactivated here (Users).{" "}
+                  <Link
+                    to="/docs/iam/auth0"
+                    target="_blank"
+                    className="text-primary underline underline-offset-2"
+                  >
+                    The Auth0 guide
+                  </Link>{" "}
+                  shows every screen.
+                </p>
+              </div>
+            ) : null}
             {kind === "other" ? (
               <p className="text-sm text-muted-foreground">
                 Use the service provider details above, and have the provider send the email address
                 as the Name ID (format emailAddress) or as an email attribute. Entra ID: the "App
                 Federation Metadata Url". Google Workspace: download the IdP metadata and paste it.
-                Auth0:{" "}
-                <code className="text-xs">
-                  https://&lt;tenant&gt;.auth0.com/samlp/metadata/&lt;client-id&gt;
-                </code>
+                Active Directory or LDAP:{" "}
+                <Link
+                  to="/docs/iam/active-directory"
+                  target="_blank"
+                  className="text-primary underline underline-offset-2"
+                >
+                  put a SAML provider in front of it
+                </Link>
                 .
               </p>
             ) : null}
@@ -3026,7 +3054,11 @@ function SsoTab({
                   aria-label="Metadata URL"
                   value={metadataUrl}
                   onChange={(e) => setMetadataUrl(e.target.value)}
-                  placeholder="https://your-org.okta.com/app/xxxx/sso/saml/metadata"
+                  placeholder={
+                    kind === "auth0"
+                      ? "https://your-tenant.eu.auth0.com/samlp/metadata/client-id"
+                      : "https://your-org.okta.com/app/xxxx/sso/saml/metadata"
+                  }
                   className="font-mono text-xs"
                 />
               </div>

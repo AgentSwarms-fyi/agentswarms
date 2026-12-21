@@ -644,6 +644,17 @@ describe("what a first install on a real account met (2026-12-20)", () => {
 
   it("turns single sign-on on, with a key made in AWS and never in the state", () => {
     expect(supabase).toContain('name = "GOTRUE_SAML_ENABLED", value = "true"');
+    // Auth's own two minutes are too few for a second factor or a first sign-up
+    // at the provider: the person came back to an error.
+    for (const file of [
+      "deploy/aws/terraform/modules/supabase/main.tf",
+      "deploy/aws/terraform/modules/app-vm/boot.sh.tftpl",
+      "deploy/helm/agentswarms/templates/_helpers.tpl",
+      "scripts/setup-selfhosted.sh",
+    ])
+      expect(readFileSync(file, "utf8"), file).toMatch(
+        /GOTRUE_SAML_RELAY_STATE_VALIDITY_PERIOD"?(: "|=|, value(:| =) ")10m/,
+      );
     expect(supabase).toContain("valueFrom = local.s.saml_private_key");
     expect(rd(join(TF, "modules/app-vm/boot.sh.tftpl"))).toContain(
       "GOTRUE_SAML_PRIVATE_KEY=$(s saml",

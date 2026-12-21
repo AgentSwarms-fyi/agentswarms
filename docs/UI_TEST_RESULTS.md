@@ -15,6 +15,40 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-21 — Active Directory, LDAP and a real Auth0 tenant
+
+On the throwaway install of the Okta round. **Active Directory was simulated**: a Samba 4
+domain controller (CORP.TEST), which speaks its protocols, and an OpenLDAP 2.6 server
+(plain.test), both read by authentik 2026.11 on this machine. Windows Server, AD FS and Entra
+ID were not at hand. **Auth0 was real**: a developer tenant, its SAML2 Web App addon, and one
+made-up person who signed themselves up there. Read from the database after each step.
+
+| Done | What happened here |
+| --- | --- |
+| Auth0: the addon with the callback address alone, then a sign-in | Signed in. Our page had asked for an audience too; Auth0 takes it from the request |
+| Auth0: an admin had added "Real Employee"; somebody signs up at Auth0 with that address and never verifies it | **They were signed in to Real Employee's account.** Auth0 had sent `email_verified` false; nothing read it |
+| The same, after the fix | Back at the sign-in page: "Your sign-in provider says your email address is not verified…"; nothing written to the account |
+| Auth0: Set email as verified, then again | Signed in |
+| Auth0: the person blocked while signed in here | The session here went on; a new sign-in stopped at Auth0 |
+| Active Directory: the first sync | People and groups arrived by SCIM; a disabled one arrived banned; one with no mail was refused with our sentence in authentik's log; Windows' own empty groups came too |
+| Ada signs in as ada.lopez with her Windows password | "Welcome back, Ada", in the account SCIM had made |
+| Ada disabled in the directory while signed in | Banned here 6 s after the sync, 0 sessions; at her next click the sign-in page, naming deactivation. The provider: "Invalid password" |
+| Enabled again, with a new password | The same account and group. **The old password still worked**: the domain controller takes it for 60 minutes, its default |
+| More than two minutes between the two passwords | "Signing in took too long, so it was stopped", in words since this round; with the limit at ten minutes, a sign-in of two and a half went through |
+| A name and address changed; someone put in a group, someone taken out; a group inside a group | Followed, on the same account; only direct members counted |
+| LDAP: the groups | None, until the source used the OpenLDAP mapping for names |
+| LDAP: Kai signs in first, before SCIM knows him | A new account, "Kai Frost" filled in to confirm. An admin then inviting him, and a stranger signing up with his address: **a second account before the fix**, a refusal in words after it |
+| Only three groups selected for SCIM | The others deleted here |
+| The application given to two groups only | **Five accounts erased at once, with their work.** After the fix: listed as Deleted by scim:authentik, recoverable until a date, gone to the provider |
+| Eve recovered by hand | Her account, and "It was banned before it was deleted, and that ban still applies" |
+| The application given back to everybody | The other four back on the same accounts by themselves, with the agent Kai had made |
+| Someone deleted from the directory, not disabled | Nothing: authentik sends no word of it, whatever its setting. Said in the guide |
+
+**Entra ID**: Microsoft's own validator page failed before it called anything (its sign-in step
+answers 500). Its published checks were written out as `deploy/ci/sso-scim/entra.mjs` and run
+instead: 4 failed (a member removed the way Entra removes one emptied the group; groups were
+always answered with their members), all pass now.
+
 ## 2026-12-21 — A real Okta org: single sign-on, SCIM and pushed groups
 
 The first identity provider that is not our own stand-in. An Okta Integrator org (Okta
@@ -136,7 +170,7 @@ touched), with visible clicks:
 | Cy's password there | Refused | "This workspace signs in through your organisation's single sign-on…" (the button it named was renamed to match) |
 | SSO through acme.test, signed in at the provider as eve@elsewhere.test | Refused, said in words | **The browser landed on the front page with the code in the address, and nothing said.** Fixed: the front page hands a refusal to the sign-in page, which says "Your organisation's single sign-on is not set up for your email address's domain here" |
 
-Not tried: a real AWS IAM Identity Center, Okta or Entra. Keycloak was set to
+Not tried in this round: a real AWS IAM Identity Center, Okta or Entra. Keycloak was set to
 send what Identity Center sends.
 
 ## 2026-12-20 — The public pages, web search and mail, before 2.1.0

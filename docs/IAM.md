@@ -153,11 +153,12 @@ It manages:
   people sign in with their work account. The tab shows the two values to
   paste into the provider's SAML application (ACS URL and Entity ID), takes its
   metadata URL, XML or file plus the email domains it covers, and adds a
-  "Continue with single sign-on" flow to the login page. Identity Center and
-  Okta have steps of their own in the Add provider dialog, and
-  [Okta](#okta-step-by-step) has a section below. A provider can be edited: its
-  domains, or new metadata when its certificate is renewed. Optionally
-  **require SSO** (below).
+  "Continue with single sign-on" flow to the login page. Identity Center, Okta
+  and Auth0 have steps of their own in the Add provider dialog, and there are
+  sections below for [Okta](#okta-step-by-step), [Auth0](#auth0-step-by-step)
+  and [Active Directory and LDAP](#active-directory-and-ldap). A provider can be
+  edited: its domains, or new metadata when its certificate is renewed.
+  Optionally **require SSO** (below).
 
   > SAML must be enabled for Auth first. The AWS deployments, the Helm chart on
   > EKS and `scripts/setup-selfhosted.sh` (the `tiny` size too) turn it on with
@@ -189,12 +190,21 @@ retention → Deleted accounts** (30 days by default):
 When the window ends the maintenance pass deletes it for good, with
 everything it owns, and it leaves the list. A window of 0 deletes at once,
 with no recovery. A change to the window applies to accounts deleted from then
-on. SCIM `DELETE /Users/{id}` stays an immediate, permanent delete, since the
-identity provider keeps its own recycle bin; after it, and after any other
-permanent delete, the sign-in page still says the account was deleted for the
-window, from a SHA-256 of the address (never the address). Migrations
+on. After a permanent delete the sign-in page still says the account was deleted
+for the window, from a SHA-256 of the address (never the address). Migrations
 `20270101000000_deleted_account_notice.sql` and
 `20270102000000_account_recovery.sql` add this.
+
+An account the **identity provider** deletes (SCIM `DELETE /Users/{id}`) is held
+the same way, listed as deleted by `scim:` and the token's label, and leaves the
+groups the provider keeps. To the provider it is gone: not found, not listed.
+If the provider sends the person again they get the same account back, with
+everything it owned. An account an **admin** deleted is another matter: the
+provider sees it as inactive and cannot bring it back. Up to 2.2.0 such a delete
+was permanent at once, on the ground that a provider keeps its own recycle bin.
+Some keep none, and send it for everybody who loses access to the application
+(`20270111010000_scim_delete_is_held.sql`). To erase somebody at once after the
+provider deleted them, use **Delete permanently now**.
 
 ### Who is asking: a refusal versus a check that failed
 
@@ -366,7 +376,8 @@ minute.
 | `PUT` or `PATCH` with `active: false`           | The account is banned (the same ban the IAM page applies): its sessions end at once, its API keys stop working, and its seat is freed. Storage and Realtime honour a token already issued until it expires, within the hour |
 | `PUT` or `PATCH` with `active: true`            | The ban is lifted                                                                                                                                                                                                           |
 | `PUT` / `PATCH` names, `userName`, `externalId` | The profile and the sign-in email follow                                                                                                                                                                                    |
-| `DELETE /Users/{id}`                            | The account is deleted (Okta never sends this; Entra does for a hard delete)                                                                                                                                                |
+| `DELETE /Users/{id}`                            | The account is deleted, and [recoverable](#deleting-an-account-and-recovering-it) for the window. Okta never sends this; Entra does for a hard delete, authentik for everybody who loses the application                    |
+| `DELETE /Groups/{id}`                           | The group is deleted, with the grants, model rules and budgets made on it. There is no recovering those                                                                                                                     |
 | `POST /Groups`, `PUT` or `PATCH` members        | An IAM group is created or its members changed — grants and model rules on the group apply at once                                                                                                                          |
 | `GET /Users?filter=userName eq "…"`             | The lookup IdPs do before creating, so a user who already exists is matched, not duplicated                                                                                                                                 |
 
@@ -385,11 +396,13 @@ The endpoint supports filtering by `userName`, `externalId`, `emails.value` and
 `id` with `eq`, PATCH in both the Okta (path-less) and Entra (path) dialects,
 and paging with `startIndex` and `count`; a filter and a page are one query on
 the accounts table, however many accounts there are
-(`20270109020000_scim_user_lookup.sql`). It declares bulk, sorting and ETags
+(`20270109020000_scim_user_lookup.sql`). `attributes` and
+`excludedAttributes` are honoured: Entra reads groups without their members. It declares bulk, sorting and ETags
 unsupported in `ServiceProviderConfig` rather than half-implementing them.
 Requests with a working token are rate limited across all tokens
-(`SCIM_RATE_LIMIT_PER_MIN`, default 300); requests without one have an
-allowance of their own per address, so strangers cannot use up the
+(`SCIM_RATE_LIMIT_PER_MIN`, default 1500, the 25 a second Entra asks for), and
+one too many is told to wait with `Retry-After`; requests without a token have an
+allowance of 300 of their own per address, so strangers cannot use up the
 provider's. Revoke a token on the same tab; the IdP's next request gets a 401
 and the attempt is audited.
 
@@ -437,3 +450,68 @@ first.") and leaves a task under _Dashboard → Tasks_.
 Okta calls the SCIM address from its own servers, so it must answer on the
 internet over HTTPS. Sign-in goes through each person's browser and does not
 need that.
+
+### Auth0, step by step
+
+Followed on a real Auth0 tenant on 21 December 2026. With every screen: [the
+Auth0 guide](https://agentswarms.fyi/docs/iam/auth0), also in the app at
+`/docs/iam/auth0`. Auth0 signs people in; it sends no SCIM to applications, so
+an account is made at the first sign-in and leavers are banned here.
+
+1. _Applications → Create Application → Regular Web Application_.
+2. On its _Addons_ tab, _SAML2 Web App_. In _Settings_, _Application Callback
+   URL_ is `https://<your address>/auth/v1/sso/saml/acs`, and nothing else has to
+   change. Scroll down, _Enable_.
+3. On the addon's _Usage_ tab, copy the link address of _Download_ beside
+   _Identity Provider Metadata_, and give it to **Admin → IAM → SSO → Add
+   provider → Auth0** with your email domains.
+4. _Authentication → Database →_ your connection _→ Disable Sign Ups_: a new
+   tenant lets anyone make themselves an account.
+
+**Only a verified address opens an account.** Auth0 says with every sign-in
+whether it has verified the address. When it says no, the sign-in is refused
+(`20270111000000_sso_unverified_email.sql`); any other provider that sends
+`email_verified` is held to it too, and one that says nothing is trusted, as
+your own directory. Verify the person in Auth0 (_User Management → Users →_ the
+person _→ Edit_ under the email _→ Set email as verified_), and for people who
+reach Auth0 from Entra ID or AD FS, set _Email Verification_ on that connection.
+
+> Up to 2.2.0 this was not read: somebody who signed up at your Auth0 with a
+> colleague's address, on one of your domains, was signed in to that colleague's
+> account. Look in Auth0 for unverified people on your domains. To end the
+> sessions of an account they may have reached, ban it and unban it.
+
+### Active Directory and LDAP
+
+This app speaks SAML and SCIM, not LDAP, so an identity provider stands between
+it and a directory: Entra ID, Okta or Auth0 if you have one that already reads
+it, AD FS (sign-in only), or one you run yourself. With every screen: [the
+directory guide](https://agentswarms.fyi/docs/iam/active-directory), also in the
+app at `/docs/iam/active-directory`.
+
+Tested on 21 December 2026 with authentik 2026.11 in front of a Samba 4 domain
+controller, which speaks Active Directory's protocols, and of OpenLDAP 2.6. Not
+tried: Windows Server, AD FS, a real Entra ID. For Entra, the SCIM checks
+Microsoft publishes pass (`deploy/ci/sso-scim/entra.mjs`).
+
+What decides whether it goes well:
+
+- **Read over LDAPS**, with the domain controller's authority chosen in the
+  provider: left empty, authentik believes any certificate.
+- **Choose people and groups before the first sync.** By default authentik sends
+  everybody and every group, down to Windows' own. Bind the application to the
+  groups who may use it, and set the SCIM provider's _Group Filter_.
+- **Narrowing it later deletes**: a group no longer sent is deleted here with the
+  rules made on it; a person who loses the application is deleted here too, and
+  recoverable.
+- **Disable leavers; do not only delete them.** Disabled in the directory, they are
+  deactivated here at the next sync. Deleted there, they cannot sign in again, but
+  authentik sends no word of it (not with _Delete Not Found Objects_ on either), so
+  the account here stays active and a session goes on until you ban it.
+- **The directory is read every two hours.** A leaver's password stops at once; a
+  session here ends at the next sync. When that is too long, run the sync or ban
+  them here.
+- **No email address, no account.** The sign-in name may differ from it.
+- **Groups inside groups are not unfolded**: only direct members count.
+- **A changed password**: Active Directory itself accepts the old one for up to an
+  hour. To shut somebody out now, disable the account.

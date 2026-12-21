@@ -606,12 +606,15 @@ terraform apply ... -var 'external_secrets={OPENROUTER_API_KEY="<the secret's AR
       <P>
         <strong>With Okta</strong>, the same two addresses and three more settings:{" "}
         <DocLink to="/docs/iam/okta">the Okta guide</DocLink> has every screen, provisioning
-        included, from a real Okta org. Microsoft Entra ID and Google Workspace take the same two
-        addresses, and must send the email address. Okta and Entra can also push people and groups
-        by SCIM: their servers call the app, so it must be reachable from the internet.{" "}
-        <C>deploy/ci/sso-scim/run.sh</C> shows all of it on a real GoTrue with Keycloak as the
-        provider, set to send what Identity Center sends; it has not been tried against a real
-        Identity Center.
+        included, from a real Okta org. <strong>With Auth0</strong>, the ACS URL alone:{" "}
+        <DocLink to="/docs/iam/auth0">the Auth0 guide</DocLink>.{" "}
+        <strong>With Active Directory or LDAP</strong>, a provider in front of it, which may run in
+        the same network: <DocLink to="/docs/iam/active-directory">the directory guide</DocLink>.
+        Microsoft Entra ID and Google Workspace take the same two addresses, and must send the email
+        address. Okta and Entra can also push people and groups by SCIM: their servers call the app,
+        so it must be reachable from the internet. <C>deploy/ci/sso-scim/run.sh</C> shows all of it
+        on a real GoTrue with Keycloak as the provider, set to send what Identity Center sends; it
+        has not been tried against a real Identity Center or Entra ID.
       </P>
 
       <H3 id="mail">Mail</H3>

@@ -16,7 +16,8 @@
         "displayName",
         "fullName",
         "http://schemas.microsoft.com/identity/claims/displayname",
-        "urn:oid:2.16.840.1.113730.3.1.241"
+        "urn:oid:2.16.840.1.113730.3.1.241",
+        "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name"
       ]
     },
     "given_name": {
@@ -38,6 +39,9 @@
         "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/surname",
         "urn:oid:2.5.4.4"
       ]
+    },
+    "idp_email_verified": {
+      "names": ["http://schemas.auth0.com/email_verified", "email_verified", "emailVerified"]
     },
     "groups": {
       "names": [

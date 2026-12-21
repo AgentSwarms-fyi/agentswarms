@@ -5,6 +5,7 @@
 //   DELETE  remove the account (204). A superadmin is refused with 403.
 import { createFileRoute } from "@tanstack/react-router";
 
+import { project, readProjection } from "@/lib/scim";
 import {
   authenticateScim,
   deleteScimUser,
@@ -25,7 +26,8 @@ export const Route = createFileRoute("/api/scim/v2/Users/$id")({
         scimHandler(async () => {
           const auth = await authenticateScim(request);
           if (!auth.ok) return auth.response;
-          return scimJson(await getScimUser(idFromPath(request), scimBaseUrl(request)));
+          const user = await getScimUser(idFromPath(request), scimBaseUrl(request));
+          return scimJson(project(user, readProjection(new URL(request.url))));
         }),
       PUT: async ({ request }) =>
         scimHandler(async () => {

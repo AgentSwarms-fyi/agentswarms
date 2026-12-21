@@ -14,32 +14,74 @@ development branch and may be ahead of the latest tag.
 
 ## Unreleased
 
-Single sign-on and SCIM, set up on a real Okta org for the first time (2026-12-21). Signing
-in, creating, renaming, deactivating and reactivating people, and pushing groups all worked
-against Okta's own servers. What failed was what we told people to do.
+Organisation sign-in, set up on providers that are not our own stand-in (2026-12-21): a real
+Okta org, a real Auth0 tenant, and Active Directory and LDAP behind authentik. Microsoft's
+published checks for a SCIM server ran against ours too. Signing in worked with all of them.
+What did not work, and one thing that let a stranger in, is below.
+
+### Security
+
+- **Somebody who signed up at your Auth0 with a colleague's address was signed in to that
+  colleague's account.** Auth0 lets people make themselves an account by default, and says
+  with every sign-in whether they proved the address. Nothing here read that. An address the
+  provider itself calls unverified now opens nothing, and the person is told what to do. Any
+  provider that sends `email_verified` is held to it; one that says nothing is trusted, as
+  your own directory. 2.2.0 and earlier are affected where Auth0, or another provider people
+  can sign themselves up at, is connected and someone unverified there has an address on one
+  of your domains. Look for such people at the provider. To end the sessions of an account
+  they may have reached, ban it and unban it in Admin → IAM → Users.
+
+### Upgrading
+
+- Migrations `20270111000000_sso_unverified_email.sql` and
+  `20270111010000_scim_delete_is_held.sql`. The first is the fix above, for the providers you
+  have already added as well.
+- `SCIM_RATE_LIMIT_PER_MIN` is 1500 unless you set it (it was 300).
+- The AWS deployments and the Helm chart give people ten minutes to sign in at their provider
+  instead of two, from the next apply; `scripts/setup-selfhosted.sh` does from its next run.
 
 ### Added
 
-- **Okta has its own steps in Admin → IAM → SSO → Add provider**, beside AWS IAM Identity
-  Center: the two addresses with copy buttons, the Name ID format to choose and the two
-  attribute statements to add.
-- **A guide for Okta**, with a screenshot of every screen: Access control → Okta in the
-  documentation, and a section in `docs/IAM.md`. It covers sign-in, provisioning, pushed
-  groups, what each change in Okta does here, and what to check when something does not
-  arrive.
+- **Okta and Auth0 have their own steps in Admin → IAM → SSO → Add provider**, beside AWS IAM
+  Identity Center, with the addresses to copy.
+- **Guides with a screenshot of every screen**, under Access control in the documentation:
+  Okta, Auth0, and Active Directory and LDAP. The last covers which provider to put in front
+  of a directory, and what happens here when someone joins, moves, is disabled or has no email
+  address. The same is in `docs/IAM.md`.
+
+### Changed
+
+- **An account the identity provider deletes can be recovered.** A SCIM delete was permanent
+  at once, on the ground that a provider keeps its own recycle bin. authentik keeps none, and
+  sends a delete for everybody who loses access to the application there: one wrong setting
+  erased five test accounts here, with everything in them. Such an account is now held for the
+  same window as one an admin deletes, and listed under Users with Recover. If the provider
+  sends the person again, they get the same account back.
+- The SCIM server allows 25 requests a second, as Microsoft Entra ID asks, and tells a provider
+  that sends too many when to come back.
 
 ### Fixed
 
+- **Taking one person out of a group in Microsoft Entra ID emptied the whole group here.**
+  Entra names who leaves in a way of its own, and it was read as "everyone".
 - **Following our Okta instructions, nobody could sign in.** They gave the two addresses and
   not the Name ID format; with Okta's default no email address arrives, and every sign-in was
   refused with "SAML Assertion does not contain an email address". The instructions now say
   so for every provider, and the refusal tells the person what their administrator has to
   change.
-- **A name the identity provider sent was asked for again.** Okta sends a first and a last
-  name and no whole one, and only the whole one was read, so the welcome box asked a person
-  whose name had just arrived to type it. Two names sent separately are now used as they are.
+- **A second account could be made beside one single sign-on had made**, by an admin adding or
+  inviting the person, or by somebody signing up with the address. It is refused, and the admin
+  is told why.
+- **Signing in at the provider for longer than two minutes failed**, with "SAML RelayState has
+  expired" in the address bar: too short for a second factor or a first sign-up. It is ten
+  minutes now, and the reason is said in words.
+- **A name the provider began to send later was asked for all the same.** A new account has
+  always taken its name from the provider; for one made before the first and last name were
+  sent, only a whole name was read. Two names sent separately are now used as they are. A whole
+  name is read under the claim Active Directory, Auth0 and authentik use, too.
 - **Someone deactivated while signed in was told their password had changed**, or that
   somebody had signed out everywhere. The notice now names deactivation too.
+- SCIM honours `attributes` and `excludedAttributes`: Entra reads groups without their members.
 - The documentation says what Okta leaves off (Create Users, Update User Attributes and
   Deactivate Users are off after connecting), that Okta sends deactivations as `PUT`, and that
   Okta cannot push the same group it assigns the application with.

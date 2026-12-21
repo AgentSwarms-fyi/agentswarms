@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { SIGN_UP_REFUSED_MESSAGE, isDatabaseRefusal } from "@/lib/addUserRefusal";
 import { signInRefusalText } from "@/lib/signInRefusal";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -296,6 +297,11 @@ function LoginPage() {
         (mode === "signup" && !(await publicSignupOpen()))
       ) {
         msg = INVITE_ONLY_MESSAGE;
+      } else if (mode === "signup" && isDatabaseRefusal(msg)) {
+        // Refused with sign-up open: for one, the address may belong to an
+        // account single sign-on made (sso_account_already in
+        // 20270111000000_sso_unverified_email.sql). A stranger is not told so.
+        msg = SIGN_UP_REFUSED_MESSAGE;
       }
       toast.error(msg);
     } finally {

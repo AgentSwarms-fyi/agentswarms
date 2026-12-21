@@ -3,6 +3,7 @@
 //   add `[{value: userId}]`, remove `members[value eq "userId"]`.
 import { createFileRoute } from "@tanstack/react-router";
 
+import { isAskedFor, project, readProjection } from "@/lib/scim";
 import {
   authenticateScim,
   deleteScimGroup,
@@ -23,7 +24,13 @@ export const Route = createFileRoute("/api/scim/v2/Groups/$id")({
         scimHandler(async () => {
           const auth = await authenticateScim(request);
           if (!auth.ok) return auth.response;
-          return scimJson(await getScimGroup(idFromPath(request), scimBaseUrl(request)));
+          const asked = readProjection(new URL(request.url));
+          const group = await getScimGroup(
+            idFromPath(request),
+            scimBaseUrl(request),
+            isAskedFor(asked, "members"),
+          );
+          return scimJson(project(group, asked));
         }),
       PUT: async ({ request }) =>
         scimHandler(async () => {

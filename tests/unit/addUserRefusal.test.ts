@@ -25,6 +25,9 @@ describe("addUserRefusal", () => {
 
   it("says no seat only when the database says so, or the licence does now", () => {
     expect(addUserRefusal("license_no_seat", null, "Create failed")).toBe(NO_SEAT_REFUSAL);
+    expect(addUserRefusal("sso_account_already", null, "Create failed")).toMatch(
+      /already has an account, which signs in with single sign-on/,
+    );
     const all = "All 25 seats are taken. Deactivate or delete a user to free one, …";
     expect(addUserRefusal("Database error creating new user", all, "Create failed")).toBe(all);
   });

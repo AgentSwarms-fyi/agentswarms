@@ -5,7 +5,7 @@
 // member the IdP adds inherits both at once.
 import { createFileRoute } from "@tanstack/react-router";
 
-import { listResponse, readPage } from "@/lib/scim";
+import { isAskedFor, listResponse, project, readPage, readProjection } from "@/lib/scim";
 import {
   authenticateScim,
   createScimGroup,
@@ -24,8 +24,14 @@ export const Route = createFileRoute("/api/scim/v2/Groups")({
           const auth = await authenticateScim(request);
           if (!auth.ok) return auth.response;
           const url = new URL(request.url);
-          const groups = await listScimGroups(url.searchParams.get("filter"), scimBaseUrl(request));
-          return scimJson(listResponse(groups, readPage(url)));
+          const asked = readProjection(url);
+          const groups = await listScimGroups(
+            url.searchParams.get("filter"),
+            scimBaseUrl(request),
+            isAskedFor(asked, "members"),
+          );
+          const list = listResponse(groups, readPage(url));
+          return scimJson({ ...list, Resources: list.Resources.map((g) => project(g, asked)) });
         }),
       POST: async ({ request }) =>
         scimHandler(async () => {

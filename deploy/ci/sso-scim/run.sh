@@ -24,6 +24,11 @@
 #   7. an account somebody signed up with under a colleague's address is not
 #      what that colleague's single sign-on opens, unless the address was
 #      proven (its mail, an admin, SCIM) or an admin says the account is theirs
+#   8. an address the provider itself says is not verified opens nothing, and
+#      nobody gets a second account beside one single sign-on made
+#   9. an account the provider deletes is held, gone to the provider, and the
+#      same one if it sends the person again
+#  10. what Microsoft Entra ID asks of a SCIM server (entra.mjs)
 #
 #   bash deploy/ci/sso-scim/run.sh            KEEP=1 leaves it running, for a browser
 #   UPTO=20270108999999 bash …                 only the migrations up to that one:
@@ -156,7 +161,7 @@ docker run -d --name sso-auth --network $NET \
   -e GOTRUE_JWT_ADMIN_ROLES=service_role -e GOTRUE_JWT_EXP=3600 \
   -e GOTRUE_EXTERNAL_EMAIL_ENABLED=true -e GOTRUE_MAILER_AUTOCONFIRM=true \
   -e GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_CURRENT_PASSWORD=true \
-  -e GOTRUE_SAML_ENABLED=true -e GOTRUE_SAML_PRIVATE_KEY="$SAML_KEY" \
+  -e GOTRUE_SAML_ENABLED=true -e GOTRUE_SAML_PRIVATE_KEY="$SAML_KEY" -e GOTRUE_SAML_RELAY_STATE_VALIDITY_PERIOD=10m \
   -e GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_ENABLED=true \
   -e GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_URI=pg-functions://postgres/public/license_access_token_hook \
   -e GOTRUE_RATE_LIMIT_SSO=1000 -e GOTRUE_RATE_LIMIT_TOKEN_REFRESH=1000 -e GOTRUE_RATE_LIMIT_VERIFY=1000 \
@@ -215,7 +220,6 @@ docker run -d --name sso-app --network $NET --memory 1536m \
   -e SITE_URL="$PUB" -e PUBLIC_APP_URL="$PUB" \
   -e ADMIN_EMAIL=root@acme.test -e PUBLIC_ADMIN_EMAIL=root@acme.test \
   -e PROVIDER_CREDS_SECRET="$(openssl rand -hex 32)" -e INTERNAL_RUN_SECRET="$(openssl rand -hex 32)" \
-  -e SCIM_RATE_LIMIT_PER_MIN=40 \
   "$APP_IMAGE" >/dev/null
 docker run -d --name sso-gw --network $NET -p 127.0.0.1:3500:8000 \
   -v "$(win "$TMP/gateway.conf"):/etc/nginx/conf.d/default.conf:ro" "$NGINX" >/dev/null
@@ -449,9 +453,10 @@ OLD=$(scim_token "to revoke")
 sql "update public.iam_scim_tokens set revoked_at = now() where label = 'to revoke'" >/dev/null
 c=$(curl -s -m 30 -o $DEVNULL -w '%{http_code}' "$PUB/api/scim/v2/Users" -H "Authorization: Bearer $OLD")
 check "a revoked token: $c" [ "$c" = 401 ]
-for _ in $(seq 1 60); do curl -s -m 10 -o $DEVNULL "$PUB/api/scim/v2/Users" -H "Authorization: Bearer nonsense"; done
+knocks=$(seq 1 340 | xargs -P 8 -n 1 sh -c 'curl -s -m 20 -o '$DEVNULL' -w "%{http_code} " "'"$PUB"'/api/scim/v2/Users" -H "Authorization: Bearer nonsense"')
+check "340 calls from a stranger are refused, then not even looked at ($(echo "$knocks" | tr ' ' '\n' | sort | uniq -c | xargs))" [ "$(echo "$knocks" | tr ' ' '\n' | grep -c 429)" -gt 0 ]
 r=$(scim GET '/Users?count=1')
-check "60 calls from a stranger leave the provider's own working: $(code "$r")" [ "$(code "$r")" = 200 ]
+check "and leave the provider's own working: $(code "$r")" [ "$(code "$r")" = 200 ]
 
 step "10. a provider is set up but not required: passwords still work"
 check "Pat, on another domain, signs in with the password" [ "$(grant pat@plain.test "$OWN" | json "v.user&&v.user.id")" = "$PAT_ID" ]
@@ -513,6 +518,42 @@ check "and Lou signs into it ($(echo "$r" | json "v.error||'signed in'" | cut -c
 check "nothing still signs in under its old address" [ "$(sql "select count(*) from auth.identities where provider like 'sso:%' and provider_id = 'louise@acme.test'")" = 0 ]
 check "only Kit is left for an admin to look at, Fay being linked: $(sql "select string_agg(email, ' ') from public.sso_unlinked_accounts('$ACME')")" \
   [ "$(sql "select string_agg(email, ' ') from public.sso_unlinked_accounts('$ACME')")" = "kit@acme.test" ]
+
+step "12. an address the provider says is not verified"
+MAX_ID=$(admin_user max@acme.test "$PW" '{"provisioned_by":"admin"}')
+r=$(sso acme.test max@acme.test)
+check "somebody signed up at the provider as Max: refused ($(echo "$r" | json "v.error||'signed in'" | cut -c1-60))" [ -z "$(echo "$r" | json "v.access_token")" ]
+check "and nothing of theirs is left on Max's account" [ "$(sql "select count(*) from auth.sessions where user_id = '$MAX_ID'")" = 0 ]
+r=$(sso acme.test nia@acme.test)
+check "an address with no account: refused, and none is made" [ -z "$(echo "$r" | json "v.access_token")$(sql "select id from auth.users where email = 'nia@acme.test'")" ]
+add_beside() { # path, key, body: what Auth answers
+  curl -s -m 30 -X POST "$PUB/auth/v1$1" -H "apikey: $2" -H "Authorization: Bearer $2" -H 'content-type: application/json' -d "$3" -o $DEVNULL
+}
+add_beside /admin/users "$SERVICE" "{\"email\":\"ben@acme.test\",\"password\":\"$OWN\",\"email_confirm\":true,\"app_metadata\":{\"provisioned_by\":\"admin\"}}"
+add_beside /invite "$SERVICE" '{"email":"ben@acme.test"}'
+add_beside /signup "$ANON" "{\"email\":\"ben@acme.test\",\"password\":\"$OWN\"}"
+check "nobody gets a second account beside the one single sign-on made for Ben ($(users_with ben@acme.test))" [ "$(users_with ben@acme.test)" = 1 ]
+
+step "13. the provider deletes somebody"
+r=$(scim POST /Users '{"schemas":["urn:ietf:params:scim:schemas:core:2.0:User"],"userName":"oda@acme.test","externalId":"ext-oda","name":{"givenName":"Oda","familyName":"Berg"},"emails":[{"value":"oda@acme.test","primary":true}],"active":true}')
+ODA_ID=$(body "$r" | json "v&&v.id")
+sql "insert into public.agents (user_id, name) values ('$ODA_ID', 'Oda''s agent')" >/dev/null
+scim PATCH "/Groups/$GRP" "{\"schemas\":[\"urn:ietf:params:scim:api:messages:2.0:PatchOp\"],\"Operations\":[{\"op\":\"add\",\"path\":\"members\",\"value\":[{\"value\":\"$ODA_ID\"}]}]}" >/dev/null
+r=$(scim DELETE "/Users/$ODA_ID")
+check "deleted: $(code "$r")" [ "$(code "$r")" = 204 ]
+check "held here for an admin to recover, with her work ($(sql "select deleted_by_email from public.account_deletions where user_id = '$ODA_ID'"))" \
+  [ "$(sql "select count(*) from public.account_deletions d join public.agents a on a.user_id = d.user_id where d.user_id = '$ODA_ID' and a.name = 'Oda''s agent'")" = 1 ]
+check "out of the provider's group" [ "$(sql "select count(*) from public.iam_group_members where user_id = '$ODA_ID'")" = 0 ]
+r=$(scim GET "/Users/$ODA_ID")
+check "gone, to the provider: $(code "$r")" [ "$(code "$r")" = 404 ]
+r=$(scim GET '/Users?filter=userName%20eq%20%22oda%40acme.test%22')
+check "and not found by her address" [ "$(body "$r" | json "v&&v.totalResults")" = 0 ]
+r=$(scim POST /Users '{"schemas":["urn:ietf:params:scim:schemas:core:2.0:User"],"userName":"oda@acme.test","externalId":"ext-oda-2","name":{"givenName":"Oda","familyName":"Berg"},"emails":[{"value":"oda@acme.test","primary":true}],"active":true}')
+check "sent again: $(code "$r"), the same account" [ "$(code "$r") $(body "$r" | json "v&&v.id")" = "201 $ODA_ID" ]
+check "active, and no longer held" [ "$(sql "select coalesce(u.banned_until < now(), true) and not exists (select 1 from public.account_deletions d where d.user_id = u.id) from auth.users u where u.id = '$ODA_ID'")" = t ]
+
+step "14. what Microsoft Entra ID asks of a SCIM server"
+if node "$HERE/entra.mjs" "$PUB/api/scim/v2" "$SCIM"; then ok "all of it"; else failed=$((failed + 1)); fi
 
 echo
 if [ "$failed" = 0 ]; then echo "Organisation sign-in and SCIM work end to end."; else echo "$failed check(s) failed"; exit 1; fi

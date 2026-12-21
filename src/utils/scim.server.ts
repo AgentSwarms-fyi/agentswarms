@@ -45,6 +45,10 @@ export const scimJson = (body: unknown, status = 200, headers: Record<string, st
 export const scimFail = (status: number, detail: string, scimType?: string) =>
   scimJson(scimErrorBody(status, detail, scimType), status);
 
+/** Over the limit, and when to come back: identity providers wait and go on. */
+const scimTooMany = () =>
+  scimJson(scimErrorBody(429, "Too many requests", "tooMany"), 429, { "Retry-After": "30" });
+
 /** Run a handler and turn a ScimError into the SCIM error body it means. */
 export async function scimHandler(fn: () => Promise<Response>): Promise<Response> {
   try {
@@ -100,14 +104,18 @@ export type ScimAuth = { ok: true; actor: ScimActor } | { ok: false; response: R
  */
 export async function authenticateScim(request: Request): Promise<ScimAuth> {
   const raw = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
-  const limit = envInt("SCIM_RATE_LIMIT_PER_MIN", 300);
+  // 25 a second: what Microsoft Entra ID asks of a SCIM server.
+  const limit = envInt("SCIM_RATE_LIMIT_PER_MIN", 1500);
   // Two allowances (2026-12-20). The provider's own token has the shared one;
   // calls without a token that works have one of their own, per address, which
   // they cannot spend for it. Before, strangers' calls were counted first, and
   // enough of them refused the provider's. A malformed token costs no lookup.
   const refused = async (response: Response): Promise<ScimAuth> => {
-    if (await rateLimitedGlobal(`scim:refused:${trustedClientIp(request) || "direct"}`, limit)) {
-      return { ok: false, response: scimFail(429, "Too many requests", "tooMany") };
+    const strangers = Math.min(limit, 300);
+    if (
+      await rateLimitedGlobal(`scim:refused:${trustedClientIp(request) || "direct"}`, strangers)
+    ) {
+      return { ok: false, response: scimTooMany() };
     }
     return { ok: false, response };
   };
@@ -151,7 +159,7 @@ export async function authenticateScim(request: Request): Promise<ScimAuth> {
     );
   }
   if (await rateLimitedGlobal("scim", limit)) {
-    return { ok: false, response: scimFail(429, "Too many requests", "tooMany") };
+    return { ok: false, response: scimTooMany() };
   }
   void supabaseAdmin
     .from("iam_scim_tokens")
@@ -402,7 +410,22 @@ async function getAuthUser(id: string): Promise<AdminUser> {
   // gone - so the account stays active.
   if (error && error.status !== 404) throw unreadable("the account", error);
   if (!data?.user) throw new ScimError(404, `No user ${id}`);
-  return data.user as unknown as AdminUser;
+  const u = data.user as unknown as AdminUser;
+  // Deleted by a provider and held for its recovery window: gone, as far as a
+  // provider may see. A held account is always banned, so nobody else is asked.
+  if (isBanned(u) && (await heldForProvider({ userId: u.id })))
+    throw new ScimError(404, `No user ${id}`);
+  return u;
+}
+
+/** heldByProvider, with a failed read said as one. */
+async function heldForProvider(by: { userId: string } | { email: string }) {
+  const { heldByProvider } = await import("@/utils/accountDeletion.server");
+  try {
+    return await heldByProvider(by);
+  } catch (e) {
+    throw unreadable("which accounts are deleted", e as Error);
+  }
 }
 
 export async function getScimUser(id: string, baseUrl: string) {
@@ -557,8 +580,56 @@ async function applyState(
   }
 }
 
+/**
+ * Somebody the provider deleted comes back: the same account, with everything
+ * it owned, as the provider describes them now. Null when their window ended
+ * meanwhile; the account is deleted for good then, and they start afresh.
+ */
+async function bringBackScimUser(
+  userId: string,
+  input: ReturnType<typeof readScimUser>,
+  actor: ScimActor,
+  baseUrl: string,
+) {
+  const { purgeAccountNow, recoverAccount } = await import("@/utils/accountDeletion.server");
+  try {
+    await recoverAccount(userId);
+  } catch (e) {
+    if (!/recovery window has ended/.test((e as Error).message))
+      throw new ScimError(503, `Could not bring the account back: ${(e as Error).message}`);
+    await purgeAccountNow(userId);
+    return null;
+  }
+  const u = await getAuthUser(userId);
+  await applyState(
+    u,
+    await stateOf(u),
+    {
+      email: input.email,
+      userName: input.userName ?? input.email,
+      externalId: input.externalId ?? null,
+      givenName: input.name?.givenName ?? null,
+      familyName: input.name?.familyName ?? null,
+      displayName: input.displayName ?? null,
+      active: input.active !== false,
+    },
+    actor,
+  );
+  audit(actor, "scim.user.recover", {
+    resourceType: "user",
+    resourceId: userId,
+    resourceName: input.email,
+  });
+  return getScimUser(userId, baseUrl);
+}
+
 export async function createScimUser(body: unknown, actor: ScimActor, baseUrl: string) {
   const input = readScimUser(body);
+  const held = await heldForProvider({ email: input.email });
+  if (held) {
+    const back = await bringBackScimUser(held.user_id, input, actor, baseUrl);
+    if (back) return back;
+  }
   const { users: clashes } = await usersPage("email", input.email, 0, 1);
   const clash = clashes.find((u) => (u.email ?? "").toLowerCase() === input.email);
   if (clash) {
@@ -635,15 +706,44 @@ export async function patchScimUser(id: string, body: unknown, actor: ScimActor,
   return getScimUser(id, baseUrl);
 }
 
+/**
+ * The provider deleted somebody: held for the recovery window, as when an admin
+ * deletes them (src/utils/accountDeletion.server.ts), or deleted at once where
+ * the window is 0. They leave the groups a provider keeps, first: were they to
+ * come back, it says again which those are.
+ */
 export async function deleteScimUser(id: string, actor: ScimActor): Promise<void> {
   const u = await getAuthUser(id);
   await assertNotProtected(u.id, "delete");
-  const { error } = await supabaseAdmin.auth.admin.deleteUser(u.id);
-  if (error) throw new ScimError(500, error.message);
+  const { data: mine, error: mErr } = await supabaseAdmin
+    .from("iam_group_members")
+    .select("group_id, iam_groups!inner(external_id)")
+    .eq("user_id", u.id)
+    .not("iam_groups.external_id", "is", null);
+  if (mErr) throw unreadable("group memberships", mErr);
+  if (mine?.length) {
+    const { error } = await supabaseAdmin
+      .from("iam_group_members")
+      .delete()
+      .eq("user_id", u.id)
+      .in(
+        "group_id",
+        mine.map((m) => m.group_id),
+      );
+    if (error) throw new ScimError(503, `Could not take them out of groups: ${error.message}`);
+  }
+  const { deleteAccount, providerActor } = await import("@/utils/accountDeletion.server");
+  let outcome: Awaited<ReturnType<typeof deleteAccount>>;
+  try {
+    outcome = await deleteAccount(u.id, providerActor(actor.label));
+  } catch (e) {
+    throw new ScimError(503, `Could not delete the account: ${(e as Error).message}`);
+  }
   audit(actor, "scim.user.delete", {
     resourceType: "user",
     resourceId: u.id,
     resourceName: u.email ?? u.id,
+    detail: { recoverable_until: outcome.kind === "held" ? outcome.purgeAfter : null },
   });
 }
 
@@ -679,9 +779,10 @@ async function membersOf(
   return out;
 }
 
+/** `members` null: not read, because the caller asked for the group without them. */
 function groupResource(
   g: GroupRow,
-  members: { value: string; display: string }[],
+  members: { value: string; display: string }[] | null,
   baseUrl: string,
 ) {
   return {
@@ -689,7 +790,7 @@ function groupResource(
     id: g.id,
     ...(g.external_id ? { externalId: g.external_id } : {}),
     displayName: g.name,
-    members,
+    ...(members ? { members } : {}),
     meta: {
       resourceType: "Group",
       created: g.created_at,
@@ -701,7 +802,7 @@ function groupResource(
 
 const GROUP_COLUMNS = "id, name, external_id, created_at";
 
-export async function listScimGroups(filter: string | null, baseUrl: string) {
+export async function listScimGroups(filter: string | null, baseUrl: string, withMembers = true) {
   const parsed = parseScimFilter(filter);
   let q = supabaseAdmin.from("iam_groups").select(GROUP_COLUMNS).order("name");
   if (parsed) {
@@ -729,6 +830,7 @@ export async function listScimGroups(filter: string | null, baseUrl: string) {
   const { data, error } = await q;
   if (error) throw new ScimError(500, error.message);
   const rows = (data ?? []) as GroupRow[];
+  if (!withMembers) return rows.map((g) => groupResource(g, null, baseUrl));
   const members = await membersOf(rows.map((g) => g.id));
   return rows.map((g) => groupResource(g, members.get(g.id) ?? [], baseUrl));
 }
@@ -745,8 +847,9 @@ async function getGroupRow(id: string): Promise<GroupRow> {
   return data as GroupRow;
 }
 
-export async function getScimGroup(id: string, baseUrl: string) {
+export async function getScimGroup(id: string, baseUrl: string, withMembers = true) {
   const g = await getGroupRow(id);
+  if (!withMembers) return groupResource(g, null, baseUrl);
   const members = await membersOf([g.id]);
   return groupResource(g, members.get(g.id) ?? [], baseUrl);
 }

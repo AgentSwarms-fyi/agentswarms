@@ -23,9 +23,18 @@ export const NO_SEAT_REFUSAL =
 export const SIGNUP_POLICY_REFUSAL =
   "Public sign-up is off, and the database refused this user as if they were signing up themselves, so they were not added. Apply migration 20270103000000_signup_policy_at_commit.sql, which lets users an admin adds through; until then, turn public sign-up on in Admin → IAM → Settings while you add users.";
 
+export const SSO_ACCOUNT_REFUSAL =
+  "This person already has an account, which signs in with single sign-on, so a second one was not made. Find it on the Users tab.";
+
+/** For somebody signing up themselves, who is not told whether an account exists. */
+export const SIGN_UP_REFUSED_MESSAGE =
+  "An account could not be made for that address. If your organisation uses single sign-on, choose Continue with single sign-on; otherwise ask your administrator.";
+
 /** Did Auth's answer come from the database refusing the new user? */
 export function isDatabaseRefusal(message: string | undefined): boolean {
-  return /signups_disabled|license_no_seat|database error|unexpected failure/i.test(message ?? "");
+  return /signups_disabled|license_no_seat|sso_account_already|database error|unexpected failure/i.test(
+    message ?? "",
+  );
 }
 
 /**
@@ -40,6 +49,7 @@ export function addUserRefusal(
   if (!isDatabaseRefusal(message)) return message || fallback;
   if (/license_no_seat/i.test(message ?? "")) return NO_SEAT_REFUSAL;
   if (/signups_disabled/i.test(message ?? "")) return SIGNUP_POLICY_REFUSAL;
+  if (/sso_account_already/i.test(message ?? "")) return SSO_ACCOUNT_REFUSAL;
   if (licenceWhy) return licenceWhy;
   return `The database refused to create this user, so they were not added (Auth said: "${message}"). The reason is in the Auth service's log. A seat is free, so it is not the licence.`;
 }

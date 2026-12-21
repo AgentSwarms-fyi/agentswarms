@@ -325,9 +325,14 @@ export function applyUserPatch(current: ScimUserState, ops: ScimPatchOp[]): Scim
 export type ScimGroupState = { displayName: string; externalId: string | null; members: string[] };
 
 /**
- * Apply PATCH operations to a group. Members arrive as `[{value: id}]`;
- * removal names one member with `members[value eq "id"]` or clears them
- * with `members`. Order in `members` is not significant.
+ * Apply PATCH operations to a group. Members arrive as `[{value: id}]`.
+ * Removal comes in two dialects: `members[value eq "id"]` names one member, and
+ * Entra ID sends the path `members` with those to remove as the value. Only
+ * `members` with no value at all clears the group (RFC 7644 §3.5.2.2).
+ *
+ * FOUND WITH MICROSOFT'S PUBLISHED CHECKS (2026-12-21): the value was ignored,
+ * so taking one person out of a group in Entra took everyone out of it here.
+ * Order in `members` is not significant.
  */
 export function applyGroupPatch(current: ScimGroupState, ops: ScimPatchOp[]): ScimGroupState {
   const next = { ...current, members: [...current.members] };
@@ -358,7 +363,12 @@ export function applyGroupPatch(current: ScimGroupState, ops: ScimPatchOp[]): Sc
       if (one) {
         next.members = next.members.filter((m) => m !== one[1]);
       } else if (p.toLowerCase() === "members") {
-        next.members = [];
+        if (op.value === undefined || op.value === null) {
+          next.members = [];
+        } else {
+          const gone = new Set(memberIds(op.value));
+          next.members = next.members.filter((m) => !gone.has(m));
+        }
       } else if (p.toLowerCase() === "externalid") {
         next.externalId = null;
       } else {
@@ -392,6 +402,48 @@ export function readPage(url: URL): { startIndex: number; count: number } {
       ? Math.max(0, Math.min(count, SCIM_MAX_RESULTS))
       : SCIM_MAX_RESULTS,
   };
+}
+
+/** The attributes a reader asked for, or asked to leave out (RFC 7644 §3.9). */
+export type ScimProjection = { only: Set<string> | null; without: Set<string> };
+
+/**
+ * `?attributes=` and `?excludedAttributes=`, by their top-level names. Entra ID
+ * reads groups with `excludedAttributes=members`, which for a large group is
+ * the difference between one row and thousands.
+ */
+export function readProjection(url: URL): ScimProjection {
+  const names = (key: string) =>
+    new Set(
+      (url.searchParams.get(key) ?? "")
+        .split(",")
+        .map(
+          (s) =>
+            s
+              .trim()
+              .toLowerCase()
+              .replace(/^urn:.*:/, "")
+              .split(/[.[]/)[0],
+        )
+        .filter(Boolean),
+    );
+  const only = names("attributes");
+  return { only: only.size ? only : null, without: names("excludedAttributes") };
+}
+
+/** Whether `name` is in what was asked for. `id` and `schemas` always are. */
+export function isAskedFor(p: ScimProjection, name: string): boolean {
+  const n = name.toLowerCase();
+  if (n === "id" || n === "schemas") return true;
+  return p.only ? p.only.has(n) : !p.without.has(n);
+}
+
+/** `resource` with only what was asked for. */
+export function project<T extends object>(resource: T, p: ScimProjection): Partial<T> {
+  if (!p.only && p.without.size === 0) return resource;
+  return Object.fromEntries(
+    Object.entries(resource).filter(([k]) => isAskedFor(p, k)),
+  ) as Partial<T>;
 }
 
 /** A page the database already cut, and how many there are in all. */

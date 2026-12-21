@@ -3565,6 +3565,150 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     ]
   },
   {
+    "route": "/docs/iam/active-directory",
+    "title": "Access control · Active Directory & LDAP",
+    "description": "People sign in with their Windows password, and your directory decides who works here. An identity provider stands between the two.",
+    "terms": [
+      "(objectClass=groupOfNames)",
+      "(objectClass=inetOrgPerson)",
+      "AgentSwarms",
+      "DC=corp,DC=example,DC=com",
+      "DnsAdmins",
+      "cn=reader,dc=example,dc=com",
+      "dc=example,dc=com",
+      "entryUUID",
+      "ldaps://dc1.corp.example.com",
+      "ldaps://ldap.example.com",
+      "objectSid",
+      "scripts/setup-selfhosted.sh",
+      "svc-reader@corp.example.com"
+    ],
+    "headings": [
+      {
+        "id": "which",
+        "text": "Choose what stands in front",
+        "level": 2
+      },
+      {
+        "id": "authentik",
+        "text": "A provider you run yourself",
+        "level": 2
+      },
+      {
+        "id": "read",
+        "text": "1. Read the directory",
+        "level": 3
+      },
+      {
+        "id": "saml",
+        "text": "2. Make the application",
+        "level": 3
+      },
+      {
+        "id": "add-provider",
+        "text": "3. Add it here",
+        "level": 3
+      },
+      {
+        "id": "scim",
+        "text": "4. Let the directory make and close accounts",
+        "level": 3
+      },
+      {
+        "id": "who",
+        "text": "5. Choose who and which groups",
+        "level": 3
+      },
+      {
+        "id": "particulars",
+        "text": "How a directory shows up here",
+        "level": 2
+      },
+      {
+        "id": "ad-fs",
+        "text": "AD FS",
+        "level": 2
+      },
+      {
+        "id": "troubleshooting",
+        "text": "When something does not work",
+        "level": 2
+      }
+    ]
+  },
+  {
+    "route": "/docs/iam/auth0",
+    "title": "Access control · Auth0",
+    "description": "Set up Auth0 as the identity provider: people sign in with the account they have there, and only with an email address Auth0 has verified.",
+    "terms": [
+      "/login?native=1",
+      "AgentSwarms",
+      "scripts/setup-selfhosted.sh"
+    ],
+    "headings": [
+      {
+        "id": "auth0-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
+      {
+        "id": "sign-in",
+        "text": "Sign in with Auth0",
+        "level": 2
+      },
+      {
+        "id": "create-app",
+        "text": "1. Create the application",
+        "level": 3
+      },
+      {
+        "id": "addon",
+        "text": "2. Turn on the SAML addon",
+        "level": 3
+      },
+      {
+        "id": "metadata",
+        "text": "3. Copy the metadata address",
+        "level": 3
+      },
+      {
+        "id": "add-provider",
+        "text": "4. Add Auth0 here",
+        "level": 3
+      },
+      {
+        "id": "who",
+        "text": "Decide who may sign in",
+        "level": 2
+      },
+      {
+        "id": "sign-ups",
+        "text": "Turn off sign-ups at Auth0",
+        "level": 3
+      },
+      {
+        "id": "connections",
+        "text": "Leave on only the connections you mean",
+        "level": 3
+      },
+      {
+        "id": "verified",
+        "text": "Only a verified address opens an account",
+        "level": 3
+      },
+      {
+        "id": "what-happens",
+        "text": "What happens here when something changes at Auth0",
+        "level": 2
+      },
+      {
+        "id": "troubleshooting",
+        "text": "When something does not work",
+        "level": 2
+      }
+    ]
+  },
+  {
     "route": "/docs/iam/okta",
     "title": "Access control · Okta",
     "description": "Set up Okta as the identity provider: people sign in with their work account, and Okta creates, updates and deactivates them here.",

@@ -4335,7 +4335,7 @@ export const SETTINGS_REFERENCE: SettingsTier[] = [
               {
                 "name": "SCIM_RATE_LIMIT_PER_MIN",
                 "line": "SCIM_RATE_LIMIT_PER_MIN=\"\"",
-                "note": "300 — requests a minute /api/scim/v2 accepts from the identity provider, all tokens together; as many again per address for requests without a working token"
+                "note": "1500 — requests a minute /api/scim/v2 accepts from the identity provider, all tokens together; requests without a working token have 300 of their own per address"
               },
               {
                 "name": "AI_GATEWAY_FALLBACK_MODELS",

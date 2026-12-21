@@ -70,7 +70,8 @@ async function recoveryInstalled(): Promise<boolean> {
 
 /**
  * Delete an account: held for the window, or at once when the window is 0.
- * `actor` is the admin doing it, or null for the person themselves.
+ * `actor` is the admin doing it, or null for the person themselves. An identity
+ * provider has a name (providerActor, below) and no id.
  *
  * Deleting for good does not come back, so it happens only when the window is
  * 0 or recovery is not installed. A database that has the tables but answers
@@ -79,7 +80,7 @@ async function recoveryInstalled(): Promise<boolean> {
  */
 export async function deleteAccount(
   userId: string,
-  actor: { id: string; email: string | null } | null,
+  actor: { id: string | null; email: string | null } | null,
 ): Promise<DeleteOutcome> {
   const days = await deletionWindowDays();
   if (days > 0) {
@@ -162,6 +163,45 @@ export async function readAccountDeletion(userId: string): Promise<AccountDeleti
     throw new Error(error.message);
   }
   return (data as AccountDeletion | null) ?? null;
+}
+
+// --- Deleted by the identity provider -------------------------------------------
+//
+// FOUND WITH A REAL PROVIDER (2026-12-21). A SCIM DELETE removed the account and
+// everything it owned at once. Okta never sends one, but authentik sends one for
+// everybody who loses access to the application, so one wrong setting there
+// erased people's work here. Such an account is held for the same window now,
+// and an admin can recover it.
+//
+// To the provider it is gone, as SCIM says it must be (RFC 7644 §3.6): not
+// found, not listed, and not in the way when the provider sends the person
+// again. Then they get this account back, with what it owned. An account an
+// ADMIN deleted is another matter: the provider sees that one as inactive, and
+// cannot bring it back.
+
+/** Who deleted it, when that was a provider: "scim:" and its token's label. */
+export const PROVIDER_ACTOR = "scim:";
+
+export function providerActor(label: string): { id: null; email: string } {
+  return { id: null, email: `${PROVIDER_ACTOR}${label}` };
+}
+
+/** The account a provider deleted that is still held, by id or by address. */
+export async function heldByProvider(
+  by: { userId: string } | { email: string },
+): Promise<{ user_id: string; purge_after: string } | null> {
+  const { data, error } = await supabaseAdmin
+    .from("account_deletions")
+    .select("user_id, purge_after")
+    .eq("userId" in by ? "user_id" : "email", "userId" in by ? by.userId : by.email)
+    .is("deleted_by", null)
+    .like("deleted_by_email", `${PROVIDER_ACTOR}%`)
+    .limit(1);
+  if (error) {
+    if (MISSING.test(error.message)) return null;
+    throw new Error(error.message);
+  }
+  return data?.[0] ?? null;
 }
 
 /** Every held account, by user id. Empty before the migration. */

@@ -10,7 +10,9 @@ import {
   MAPPED_ATTRIBUTE_NAMES,
   identityCenterSteps,
 } from "@/lib/identityCenterSaml";
+import { auth0Steps } from "@/lib/auth0Saml";
 import { OKTA_ATTRIBUTES, READ_ATTRIBUTE_NAMES, oktaSteps } from "@/lib/oktaSaml";
+import { signInRefusalText } from "@/lib/signInRefusal";
 import mapping from "@/lib/ssoAttributeMapping.json";
 import { trustedClientIp } from "@/utils/requestMeta.server";
 
@@ -19,13 +21,71 @@ const linking = read("supabase/migrations/20270109000000_sso_one_account.sql");
 const enforce = read("supabase/migrations/20270109010000_require_sso_and_end_sessions.sql");
 const lookup = read("supabase/migrations/20270109020000_scim_user_lookup.sql");
 const proven = read("supabase/migrations/20270110000000_sso_proven_addresses.sql");
+const unverified = read("supabase/migrations/20270111000000_sso_unverified_email.sql");
 const body = (sql: string, fn: string) => {
   const at = sql.indexOf(`CREATE OR REPLACE FUNCTION public.${fn}(`);
   expect(at, fn).toBeGreaterThan(-1);
   return sql.slice(at, sql.indexOf("\n$$;", at));
 };
 
+describe("an address the provider says is not verified (found with Auth0, 2026-12-21)", () => {
+  it("is asked of every provider, under the name Auth0 sends", () => {
+    expect(mapping.keys.idp_email_verified.names[0]).toBe(
+      "http://schemas.auth0.com/email_verified",
+    );
+    // Existing providers are asked for the same names, by the migration.
+    const names = JSON.stringify({ names: mapping.keys.idp_email_verified.names })
+      .replace(/":/g, '": ')
+      .replace(/,/g, ", ");
+    expect(unverified).toContain(names);
+    expect(mapping.keys.full_name.names).toContain(
+      "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name",
+    );
+  });
+
+  it("refuses the sign-in at commit, on every sign-in, where Auth keeps the claim", () => {
+    const refuse = body(unverified, "sso_refuse_unverified_email");
+    // Auth puts attributes it has no field of its own for in custom_claims.
+    expect(refuse).toContain("NEW.identity_data -> 'custom_claims' ->> 'idp_email_verified'");
+    expect(refuse).toContain("IN ('false', '0', 'no')");
+    expect(refuse).toContain("RAISE EXCEPTION 'sso_email_unverified'");
+    expect(unverified).toMatch(
+      /AFTER INSERT OR UPDATE OF identity_data ON auth\.identities\s+DEFERRABLE INITIALLY DEFERRED/,
+    );
+    expect(unverified).toContain("WHEN (NEW.provider LIKE 'sso:%')");
+  });
+
+  it("tells the person what to do about it", () => {
+    expect(signInRefusalText("sso_email_unverified")).toMatch(/not verified.*verification email/);
+  });
+
+  it("is in Auth0's steps, with the one address Auth0 asks for", () => {
+    const steps = auth0Steps("https://app.example.com/auth/v1/sso/saml/acs").join("\n");
+    expect(steps).toContain(
+      "Application Callback URL: https://app.example.com/auth/v1/sso/saml/acs",
+    );
+    expect(steps).toContain("Disable Sign Ups");
+    expect(steps).toContain("Identity Provider Metadata");
+  });
+});
+
 describe("one account per person", () => {
+  it("refuses a password account beside one single sign-on made", () => {
+    const policy = body(unverified, "iam_enforce_signup_policy");
+    expect(policy).toMatch(/x\.is_sso_user AND lower\(x\.email\) = lower\(u\.email\)/);
+    expect(policy).toContain("RAISE EXCEPTION 'sso_account_already'");
+    // With public sign-up open too, and only after single sign-on's own rules.
+    expect(policy.indexOf("sso_account_already")).toBeLessThan(
+      policy.indexOf("allow_public_signup"),
+    );
+    expect(policy.indexOf("sso_account_already")).toBeGreaterThan(
+      policy.indexOf("sso_domain_not_allowed"),
+    );
+    // Everything the version before it refused.
+    for (const why of ["sso_account_exists", "sso_domain_not_allowed", "signups_disabled"])
+      expect(policy).toContain(`RAISE EXCEPTION '${why}'`);
+  });
+
   it("gives an account its provider's identity under its own email, never the root admin", () => {
     const link = body(linking, "sso_link_user");
     expect(link).toMatch(/p_user = public\.license_root_id\(\)/);
@@ -296,7 +356,6 @@ describe("Okta", () => {
 
 describe("a refused sign-in", () => {
   it("is said in words, not as the database's code", async () => {
-    const { signInRefusalText } = await import("@/lib/signInRefusal");
     expect(signInRefusalText("sso_account_exists")).toMatch(/already exists here.*administrator/);
     expect(signInRefusalText("sso_domain_not_allowed")).toMatch(/not set up for your email/);
     expect(signInRefusalText("No+free+seat")).toBe("No free seat");

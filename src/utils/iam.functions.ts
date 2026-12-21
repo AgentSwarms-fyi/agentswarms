@@ -28,7 +28,7 @@ import {
 } from "@/utils/iam.server";
 import { deleteKeepingAtLeastOne } from "@/utils/lastOneGuard";
 import { groupMembershipChanged } from "@/utils/kms/membershipChanged.server";
-import { addUserRefusal, isDatabaseRefusal } from "@/lib/addUserRefusal";
+import { SSO_ACCOUNT_REFUSAL, addUserRefusal, isDatabaseRefusal } from "@/lib/addUserRefusal";
 import SSO_ATTRIBUTE_MAPPING from "@/lib/ssoAttributeMapping.json";
 
 /**
@@ -259,7 +259,8 @@ function deletedRow(
   return {
     deleted_at: d.deleted_at,
     purge_after: d.purge_after,
-    by_self: d.deleted_by === null,
+    // Nobody named: the person themselves. A provider has a name and no id.
+    by_self: d.deleted_by === null && !d.deleted_by_email,
     by_email: d.deleted_by_email,
   };
 }
@@ -319,6 +320,17 @@ export const iamCreateUser = createServerFn({ method: "POST" })
       // is asked again; anything else is said as what it is (addUserRefusal.ts).
       const refusal = async (message: string | undefined, fallback: string) => {
         if (!isDatabaseRefusal(message)) return message || fallback;
+        // Auth itself refuses an address with an ordinary account ("already
+        // registered"); the database, one single sign-on made. For an invite
+        // Auth passes on none of its reason ("Unexpected failure").
+        const [{ data: holder }, { data: held }] = await Promise.all([
+          supabaseAdmin.rpc("scim_users_page", { p_attribute: "email", p_value: data.email }),
+          supabaseAdmin
+            .from("account_deletions")
+            .select("user_id")
+            .eq("email", data.email.toLowerCase()),
+        ]);
+        if (holder?.length || held?.length) return SSO_ACCOUNT_REFUSAL;
         const { whyNoUserCanBeAdded } = await import("@/utils/license.server");
         const why = await whyNoUserCanBeAdded().catch(() => null);
         return addUserRefusal(message, why, fallback);

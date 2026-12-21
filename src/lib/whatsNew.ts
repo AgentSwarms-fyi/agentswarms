@@ -23,12 +23,20 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "directory-guide",
+    date: "2026-12-21",
+    title: "Sign in with your Windows password",
+    body: "Active Directory and LDAP work through an identity provider, one you have or one you run yourself. The guide has every screen, and what happens here when someone joins, moves or leaves.",
+    link: { to: "/docs/iam/active-directory" },
+    cta: "Open the directory guide",
+  },
+  {
     id: "okta-guide",
     date: "2026-12-21",
-    title: "Sign in with Okta, screen by screen",
-    body: "Okta has its own steps when you add an identity provider, and a guide with every screen: signing in, letting Okta create and deactivate people, and pushing groups.",
-    link: { to: "/docs/iam/okta" },
-    cta: "Open the Okta guide",
+    title: "Okta and Auth0, screen by screen",
+    body: "Both have their own steps when you add an identity provider, and a guide with every screen. An address Auth0 has not verified no longer opens an account.",
+    link: { to: "/docs/iam" },
+    cta: "Open the guides",
   },
   {
     id: "security-page",

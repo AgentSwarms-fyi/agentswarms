@@ -10,6 +10,15 @@ const SENTENCES: Record<string, string> = {
   // it cannot change them (found with a real Okta org, 2026-12-21).
   saml_assertion_no_email:
     "Your organisation's sign-in did not send your email address, so nobody could be signed in. Ask your administrator: in the identity provider's application, the Name ID format must be EmailAddress. Admin → IAM → SSO → Add provider has the steps.",
+  // The provider's own word on the address (20270111000000_sso_unverified_email.sql).
+  sso_email_unverified:
+    "Your sign-in provider says your email address is not verified, so you were not signed in. Open the verification email it sent you, or ask your administrator to verify the address there, then try again.",
+  // Auth gives a sign-in at the provider a limited time (10 minutes on our
+  // deployments, 2 where nobody set it), and says so in its own terms.
+  saml_relay_state_expired:
+    "Signing in took too long, so it was stopped. Try again: your provider usually remembers you, so it goes quickly.",
+  saml_relay_state_not_found:
+    "That sign-in was already used or has ended. Start again with Continue with single sign-on.",
   signups_disabled:
     "This workspace is invite-only, and nobody has added you yet. Ask your administrator.",
 };

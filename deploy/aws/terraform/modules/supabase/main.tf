@@ -62,6 +62,9 @@ locals {
     # Single sign-on. It does nothing until a provider is added under Admin ->
     # IAM -> SSO; without it, adding one answers "SAML 2.0 is disabled".
     { name = "GOTRUE_SAML_ENABLED", value = "true" },
+    # How long somebody has to sign in at their provider: a first sign-up or a
+    # second factor takes longer than Auth's own two minutes.
+    { name = "GOTRUE_SAML_RELAY_STATE_VALIDITY_PERIOD", value = "10m" },
     # Its mail goes out with the app's: GoTrue hands each message to it, signed
     # (modules/mail). Over the public address, the only one it takes besides
     # its own machine.
