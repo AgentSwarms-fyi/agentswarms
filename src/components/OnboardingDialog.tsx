@@ -6,6 +6,8 @@
 // the per-person spend breakdown. Without it every one of those falls back to
 // the email local-part, so "Rohan Ghosh" shows up as "Rghosh044".
 //
+// Where single sign-on sent both names it saves them and stays shut.
+//
 // Cannot be dismissed without saving — both fields are required. What a name
 // may hold, and how long it may be, is in personName.ts.
 import { useEffect, useRef, useState } from "react";
@@ -16,6 +18,7 @@ import {
   ORGANIZATION_MAX_LENGTH,
   PERSON_NAME_MAX_LENGTH,
   clipName,
+  nameFromProvider,
   organizationProblem,
   personNameProblem,
   tidyName,
@@ -93,20 +96,21 @@ export function OnboardingDialog() {
           setChecking(false);
           return;
         }
-        // Pre-fill from OAuth metadata when available. An account signed up with
-        // only an email has that as its display name: not a first name to offer.
-        const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
-        const metaFull =
-          (typeof meta.full_name === "string" && meta.full_name.trim()) ||
-          (typeof meta.name === "string" && meta.name.trim()) ||
-          row?.display_name?.trim() ||
-          "";
-        if (metaFull && !metaFull.includes("@")) {
-          const parts = tidyName(metaFull).split(" ");
-          setFirst(clipName(parts[0] ?? "", PERSON_NAME_MAX_LENGTH));
-          setLast(clipName(parts.slice(1).join(" "), PERSON_NAME_MAX_LENGTH));
+        const org = clipName(tidyName(row?.organization ?? ""), ORGANIZATION_MAX_LENGTH);
+        const name = nameFromProvider(
+          (user.user_metadata ?? {}) as Record<string, unknown>,
+          row?.display_name,
+        );
+        // The company's identity provider sent both names: nothing to ask. A
+        // save that fails falls through to the dialog, with them filled in.
+        if (name.sent && !(await saveName(user.id, name.first, name.last, org))) {
+          if (!cancelled) setChecking(false);
+          return;
         }
-        setOrganization(clipName(tidyName(row?.organization ?? ""), ORGANIZATION_MAX_LENGTH));
+        if (cancelled) return;
+        setFirst(name.first);
+        setLast(name.last);
+        setOrganization(org);
         setOpen(true);
       }
       setChecking(false);
@@ -133,20 +137,8 @@ export function OnboardingDialog() {
     const org = tidyName(organization);
     setSaving(true);
     try {
-      const display = `${f} ${l}`;
-      const payload = {
-        user_id: user.id,
-        first_name: f,
-        last_name: l,
-        display_name: display,
-        organization: org || null,
-      } as Record<string, unknown>;
-      const { error } = await supabase
-        .from("profiles")
-        .upsert(payload as never, { onConflict: "user_id" });
+      const error = await saveName(user.id, f, l, org);
       if (error) throw error;
-      // The account menu shows the new name now, not the email's first part.
-      profileSaved(user.id, { display_name: display });
       toast.success("Your profile is set up.");
       setOpen(false);
     } catch (err) {
@@ -243,6 +235,24 @@ export function OnboardingDialog() {
       </DialogContent>
     </Dialog>
   );
+}
+
+/** Save the name, and tell the rest of the app. Returns the error, or null. */
+async function saveName(userId: string, first: string, last: string, org: string) {
+  const display = `${first} ${last}`;
+  const payload = {
+    user_id: userId,
+    first_name: first,
+    last_name: last,
+    display_name: display,
+    organization: org || null,
+  } as Record<string, unknown>;
+  const { error } = await supabase
+    .from("profiles")
+    .upsert(payload as never, { onConflict: "user_id" });
+  // The account menu shows the new name now, not the email's first part.
+  if (!error) profileSaved(userId, { display_name: display });
+  return error;
 }
 
 function FieldError({ id, children }: { id: string; children: React.ReactNode }) {

@@ -142,7 +142,7 @@ function LoginPage() {
       `${window.location.search.slice(1)}&${window.location.hash.replace(/^#/, "")}`,
     );
     const refused = params.get("error_description");
-    if (refused) setSignedOutNotice(signInRefusalText(refused));
+    if (refused) setSignedOutNotice(signInRefusalText(refused, params.get("error_code")));
   }, []);
   const [ssoOpen, setSsoOpen] = useState(false);
   const [ssoEmail, setSsoEmail] = useState("");

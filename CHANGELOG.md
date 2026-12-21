@@ -14,7 +14,35 @@ development branch and may be ahead of the latest tag.
 
 ## Unreleased
 
-Nothing yet.
+Single sign-on and SCIM, set up on a real Okta org for the first time (2026-12-21). Signing
+in, creating, renaming, deactivating and reactivating people, and pushing groups all worked
+against Okta's own servers. What failed was what we told people to do.
+
+### Added
+
+- **Okta has its own steps in Admin → IAM → SSO → Add provider**, beside AWS IAM Identity
+  Center: the two addresses with copy buttons, the Name ID format to choose and the two
+  attribute statements to add.
+- **A guide for Okta**, with a screenshot of every screen: Access control → Okta in the
+  documentation, and a section in `docs/IAM.md`. It covers sign-in, provisioning, pushed
+  groups, what each change in Okta does here, and what to check when something does not
+  arrive.
+
+### Fixed
+
+- **Following our Okta instructions, nobody could sign in.** They gave the two addresses and
+  not the Name ID format; with Okta's default no email address arrives, and every sign-in was
+  refused with "SAML Assertion does not contain an email address". The instructions now say
+  so for every provider, and the refusal tells the person what their administrator has to
+  change.
+- **A name the identity provider sent was asked for again.** Okta sends a first and a last
+  name and no whole one, and only the whole one was read, so the welcome box asked a person
+  whose name had just arrived to type it. Two names sent separately are now used as they are.
+- **Someone deactivated while signed in was told their password had changed**, or that
+  somebody had signed out everywhere. The notice now names deactivation too.
+- The documentation says what Okta leaves off (Create Users, Update User Attributes and
+  Deactivate Users are off after connecting), that Okta sends deactivations as `PUT`, and that
+  Okta cannot push the same group it assigns the application with.
 
 ## 2.2.0 — 2026-12-21
 

@@ -106,6 +106,9 @@ describe("which answers mean the session has ended", () => {
     expect(signedOutMessage("session_ended")).toMatch(
       /^You were signed out because your session ended/,
     );
+    // Deactivating an account ends its sessions, and the browser is told no
+    // more than that; the notice used to name only the two other causes.
+    expect(signedOutMessage("session_ended")).toMatch(/an administrator deactivated your account/);
   });
 });
 

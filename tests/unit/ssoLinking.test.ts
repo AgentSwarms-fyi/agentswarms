@@ -10,6 +10,8 @@ import {
   MAPPED_ATTRIBUTE_NAMES,
   identityCenterSteps,
 } from "@/lib/identityCenterSaml";
+import { OKTA_ATTRIBUTES, READ_ATTRIBUTE_NAMES, oktaSteps } from "@/lib/oktaSaml";
+import mapping from "@/lib/ssoAttributeMapping.json";
 import { trustedClientIp } from "@/utils/requestMeta.server";
 
 const read = (p: string) => readFileSync(p, "utf8");
@@ -259,14 +261,56 @@ describe("AWS IAM Identity Center", () => {
   });
 });
 
+describe("Okta", () => {
+  it("is told to send its two names under names the provider's mapping reads", () => {
+    for (const a of OKTA_ATTRIBUTES) expect(READ_ATTRIBUTE_NAMES.has(a.name), a.name).toBe(true);
+    expect(mapping.keys.given_name.names).toContain(OKTA_ATTRIBUTES[0].name);
+    expect(mapping.keys.family_name.names).toContain(OKTA_ATTRIBUTES[1].name);
+  });
+
+  it("is given this install's two addresses, and the format that sends the email", () => {
+    // Without the format, Okta sends the address unlabelled and Auth refuses
+    // every sign-in; the two addresses alone were all we used to give.
+    const steps = oktaSteps("https://a.test/auth/v1/sso/saml/acs", "https://a.test/aud").join(" ");
+    expect(steps).toContain("Single sign-on URL https://a.test/auth/v1/sso/saml/acs");
+    expect(steps).toContain("Audience URI (SP Entity ID) https://a.test/aud");
+    expect(steps).toContain("Name ID format: EmailAddress. Application username: Email.");
+  });
+
+  it("has steps of its own in Admin → IAM → SSO, and takes a metadata address", () => {
+    const tab = read("src/routes/_authenticated/admin.iam.tsx");
+    expect(tab).toContain('["okta", "Okta"]');
+    expect(tab).toContain("oktaSteps(acsUrl, entityId)");
+    expect(tab).toContain('const byUrl = kind !== "aws" && metaMode === "url";');
+  });
+
+  it("has a guide that says what Okta leaves off, and what it cannot do", () => {
+    for (const p of ["docs/IAM.md", "src/routes/docs.iam_.okta.tsx"]) {
+      const text = read(p).replace(/\s+/g, " ");
+      expect(text, p).toMatch(/Update User Attributes/);
+      expect(text, p).toMatch(/Push now/);
+      expect(text, p).toMatch(/EmailAddress/);
+    }
+  });
+});
+
 describe("a refused sign-in", () => {
   it("is said in words, not as the database's code", async () => {
     const { signInRefusalText } = await import("@/lib/signInRefusal");
     expect(signInRefusalText("sso_account_exists")).toMatch(/already exists here.*administrator/);
     expect(signInRefusalText("sso_domain_not_allowed")).toMatch(/not set up for your email/);
     expect(signInRefusalText("No+free+seat")).toBe("No free seat");
+    // What a real Okta org's default settings lead to: Auth's own words told
+    // the person nothing they or their administrator could act on.
+    expect(
+      signInRefusalText(
+        "SAML+Assertion+does+not+contain+an+email+address",
+        "saml_assertion_no_email",
+      ),
+    ).toMatch(/did not send your email address.*Name ID format must be EmailAddress/);
+    expect(signInRefusalText("No+free+seat", "constructor")).toBe("No free seat");
     expect(read("src/routes/login.tsx")).toContain(
-      "setSignedOutNotice(signInRefusalText(refused))",
+      'setSignedOutNotice(signInRefusalText(refused, params.get("error_code")))',
     );
     // Auth sends a refused single sign-on to the site's own address.
     expect(read("src/routes/index.tsx")).toContain(

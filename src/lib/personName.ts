@@ -78,6 +78,43 @@ export function personNameProblem(raw: string, field: "first name" | "last name"
   return null;
 }
 
+/**
+ * The name an identity provider sent with a sign-in, from the account's
+ * metadata. `sent` is true when the first and the last name each arrived as a
+ * field of their own and both can be saved as they are: then there is nothing
+ * to ask the person. A name sent whole is split at its first space, which is a
+ * guess ("Maria del Carmen Ruiz"), so it is offered, never saved unasked.
+ *
+ * FOUND WITH A REAL OKTA ORG (2026-12-21): Okta sends firstName and lastName
+ * and no whole name, and only the whole name was read, so a person whose name
+ * had just arrived was asked to type it.
+ */
+export function nameFromProvider(
+  meta: Record<string, unknown>,
+  displayName?: string | null,
+): { first: string; last: string; sent: boolean } {
+  const text = (v: unknown) => (typeof v === "string" ? tidyName(v) : "");
+  const given = text(meta.given_name);
+  const family = text(meta.family_name);
+  if (given || family) {
+    return {
+      first: clipName(given, PERSON_NAME_MAX_LENGTH),
+      last: clipName(family, PERSON_NAME_MAX_LENGTH),
+      sent: !personNameProblem(given, "first name") && !personNameProblem(family, "last name"),
+    };
+  }
+  // An account signed up with only an email has that as its display name: not a
+  // first name to offer.
+  const whole = text(meta.full_name) || text(meta.name) || text(displayName);
+  if (!whole || whole.includes("@")) return { first: "", last: "", sent: false };
+  const [first = "", ...rest] = whole.split(" ");
+  return {
+    first: clipName(first, PERSON_NAME_MAX_LENGTH),
+    last: clipName(rest.join(" "), PERSON_NAME_MAX_LENGTH),
+    sent: false,
+  };
+}
+
 /** Why `raw` cannot be saved as an organization, or null when it can. Empty is fine. */
 export function organizationProblem(raw: string): string | null {
   const org = tidyName(raw);

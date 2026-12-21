@@ -587,7 +587,19 @@ function IamPage() {
           },
           {
             title: "SSO → Add provider, and list the email domains",
-            body: "AWS IAM Identity Center has its console steps in the dialog: the two addresses with copy buttons, the attribute mappings, and an upload for its metadata file. Any other provider: copy the ACS URL and Entity ID into its SAML application, then give its metadata URL or XML. The login page gains Continue with single sign-on. Accounts already on those domains sign in through it into their own accounts, when an admin or SCIM made them or their address was confirmed from the mail.",
+            body: (
+              <>
+                AWS IAM Identity Center and Okta have their console steps in the dialog: the two
+                addresses with copy buttons, and the attributes to send. For Okta,{" "}
+                <DocLink to="/docs/iam/okta">its own page</DocLink> shows every screen. Any other
+                provider: copy the ACS URL and Entity ID into its SAML application, have it send the
+                email address as the Name ID (format emailAddress) or as an <C>email</C> attribute,
+                then give its metadata URL or XML. Without an email address every sign-in is
+                refused. The login page gains Continue with single sign-on. Accounts already on
+                those domains sign in through it into their own accounts, when an admin or SCIM made
+                them or their address was confirmed from the mail.
+              </>
+            ),
           },
           {
             title: "Review the accounts that were not linked",
@@ -629,8 +641,13 @@ function IamPage() {
             body: (
               <>
                 Okta: Provisioning → Integration → SCIM connector base URL, unique identifier{" "}
-                <C>userName</C>, authentication HTTP Header. Entra ID: Provisioning → Tenant URL +
-                Secret token. Both test the connection at once.
+                <C>userName</C>, authentication HTTP Header; then, under To App, turn on Create
+                Users, Update User Attributes and Deactivate Users, which Okta leaves off (
+                <DocLink to="/docs/iam/okta" hash="scim">
+                  every step
+                </DocLink>
+                ). Entra ID: Provisioning → Tenant URL + Secret token. Both test the connection at
+                once.
               </>
             ),
           },

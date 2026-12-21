@@ -153,8 +153,9 @@ It manages:
   people sign in with their work account. The tab shows the two values to
   paste into the provider's SAML application (ACS URL and Entity ID), takes its
   metadata URL, XML or file plus the email domains it covers, and adds a
-  "Continue with single sign-on" flow to the login page. Identity Center has
-  steps of its own in the Add provider dialog. A provider can be edited: its
+  "Continue with single sign-on" flow to the login page. Identity Center and
+  Okta have steps of their own in the Add provider dialog, and
+  [Okta](#okta-step-by-step) has a section below. A provider can be edited: its
   domains, or new metadata when its certificate is renewed. Optionally
   **require SSO** (below).
 
@@ -284,9 +285,11 @@ Security wants every login to go through the corporate identity provider.
 1. Enable SAML on your Supabase project first (hosted: **Authentication →
    Sign In / Up → SSO (SAML 2.0)**; self-hosted GoTrue: `GOTRUE_SAML_ENABLED`
    and a private key). The **SSO** tab tells you if this is still missing.
-2. On **SSO**, copy the ACS URL and Entity ID into the IdP's SAML app, then
-   paste the IdP's metadata URL or XML and list the email domains it covers.
-   The login page gains _Continue with single sign-on_.
+2. On **SSO**, copy the ACS URL and Entity ID into the IdP's SAML app, and have
+   it send the person's email address: as the Name ID in the `emailAddress`
+   format, or as an `email` attribute. Without one every sign-in is refused.
+   Then paste the IdP's metadata URL or XML and list the email domains it
+   covers. The login page gains _Continue with single sign-on_.
 3. Once someone has signed in through the provider successfully, turn on
    **Require SSO**. It holds on the server, not only on the login page: Auth's
    token hook refuses a token unless the session began with a SAML sign-in, so
@@ -350,7 +353,8 @@ minute.
 2. In the IdP, enable provisioning on the SAML application and give it the
    base URL `https://<your host>/api/scim/v2` with the token as the bearer
    token. Okta: _Provisioning → Integration → SCIM connector base URL_, unique
-   identifier `userName`, authentication _HTTP Header_. Microsoft Entra ID:
+   identifier `userName`, authentication _HTTP Header_, then the three switches
+   under _To App_ ([below](#okta-step-by-step)). Microsoft Entra ID:
    _Provisioning → Admin credentials → Tenant URL + Secret token_. Both test
    the connection immediately.
 3. Assign users and groups to the application. What the IdP does from then
@@ -359,11 +363,11 @@ minute.
 | The IdP sends                                   | Here                                                                                                                                                                                                                        |
 | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `POST /Users`                                   | An account is created, confirmed, and passes the invite-only gate; first and last name land on the profile                                                                                                                  |
-| `PATCH /Users/{id}` with `active: false`        | The account is banned (the same ban the IAM page applies): its sessions end at once, its API keys stop working, and its seat is freed. Storage and Realtime honour a token already issued until it expires, within the hour |
-| `PATCH /Users/{id}` with `active: true`         | The ban is lifted                                                                                                                                                                                                           |
+| `PUT` or `PATCH` with `active: false`           | The account is banned (the same ban the IAM page applies): its sessions end at once, its API keys stop working, and its seat is freed. Storage and Realtime honour a token already issued until it expires, within the hour |
+| `PUT` or `PATCH` with `active: true`            | The ban is lifted                                                                                                                                                                                                           |
 | `PUT` / `PATCH` names, `userName`, `externalId` | The profile and the sign-in email follow                                                                                                                                                                                    |
 | `DELETE /Users/{id}`                            | The account is deleted (Okta never sends this; Entra does for a hard delete)                                                                                                                                                |
-| `POST /Groups`, `PATCH` members                 | An IAM group is created or its members changed — grants and model rules on the group apply at once                                                                                                                          |
+| `POST /Groups`, `PUT` or `PATCH` members        | An IAM group is created or its members changed — grants and model rules on the group apply at once                                                                                                                          |
 | `GET /Users?filter=userName eq "…"`             | The lookup IdPs do before creating, so a user who already exists is matched, not duplicated                                                                                                                                 |
 
 Three rules hold whatever the IdP says. **A superadmin cannot be deactivated
@@ -388,3 +392,48 @@ Requests with a working token are rate limited across all tokens
 allowance of their own per address, so strangers cannot use up the
 provider's. Revoke a token on the same tab; the IdP's next request gets a 401
 and the attempt is audited.
+
+### Okta, step by step
+
+Followed on a real Okta org on 21 December 2026 (Okta 2026.50). With every
+screen: [the Okta guide](https://agentswarms.fyi/docs/iam/okta), also in the app
+at `/docs/iam/okta`. One Okta application does both jobs; sign-in works without
+provisioning.
+
+**Sign-in.** _Applications → Create App Integration → SAML 2.0_:
+
+| Field in Okta               | Set it to                                                                     |
+| --------------------------- | ----------------------------------------------------------------------------- |
+| Single sign-on URL          | `https://<your address>/auth/v1/sso/saml/acs`                                 |
+| Audience URI (SP Entity ID) | `https://<your address>/auth/v1/sso/saml/metadata`                            |
+| Name ID format              | **EmailAddress**. Okta's default sends no email, and every sign-in is refused |
+| Application username        | **Email**. Okta's default names accounts after the Okta username              |
+
+Then, on the application's _Sign On_ tab, add two _Attribute statements_, or
+people are asked for their name: `firstName` as `user.profile.firstName`, and
+`lastName` as `user.profile.lastName`. Assign people or groups, copy the
+_Metadata URL_ from the same tab, and give it to **Admin → IAM → SSO → Add
+provider → Okta** with your email domains.
+
+**Provisioning.** _General → App Settings → Edit → Provisioning: SCIM_ adds a
+_Provisioning_ tab. Under _Integration_: the base URL and token as above, unique
+identifier `userName`, authentication _HTTP Header_ (the token alone; Okta adds
+`Bearer`). Then **_To App_ → Edit → Create Users, Update User Attributes and
+Deactivate Users**: Okta leaves all three off, and until they are on nothing is
+sent. Leave _Sync Password_ off. People assigned before that are sent with
+_Assignments → Provision User_.
+
+**Groups.** _Push Groups → Find groups by name_. Push other groups than the one
+the application is assigned with: Okta does
+[not support one group doing both](https://help.okta.com/oie/en-us/content/topics/users-groups-profiles/app-assignments-group-push.htm).
+When someone leaves such a group, the group Okta sends still has them in it: they
+are deactivated here but stay in the group, and would have its access again if
+reactivated. _Push now_ on the group sends the whole list again and corrects it.
+
+A superadmin Okta tries to deactivate stays active: Okta logs our reason
+("This account is a superadmin; SCIM cannot deactivate it. Demote it in IAM
+first.") and leaves a task under _Dashboard → Tasks_.
+
+Okta calls the SCIM address from its own servers, so it must answer on the
+internet over HTTPS. Sign-in goes through each person's browser and does not
+need that.

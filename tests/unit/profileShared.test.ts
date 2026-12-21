@@ -243,7 +243,7 @@ describe("every avatar in the app reads it", () => {
     expect(settings).toContain("profileSaved(user.id, { avatar_url: publicUrl });");
     expect(settings).toContain("profileSaved(user.id, { avatar_url: null });");
     const onboarding = read("src/components/OnboardingDialog.tsx");
-    expect(onboarding).toContain("profileSaved(user.id, { display_name: display });");
+    expect(onboarding).toContain("profileSaved(userId, { display_name: display });");
   });
 
   it("is keyed on the user's id, not the user object (R220)", () => {

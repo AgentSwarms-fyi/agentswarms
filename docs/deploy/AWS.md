@@ -370,11 +370,20 @@ sessions at once and frees their seat. Groups are not sent either: put people in
 groups in the app. When Identity Center's certificate is renewed, edit the
 provider and upload the new metadata file.
 
-**With Okta, Microsoft Entra ID or Google Workspace**: the same two addresses,
-and the provider's metadata URL or file under _Okta, Entra ID, Google or
-another_. Okta and Entra can also push people and groups by SCIM, which makes
-and deactivates accounts before anyone signs in (Admin → IAM → SSO →
-Provisioning).
+**With Okta**: the same two addresses, _Name ID format_ **EmailAddress**,
+_Application username_ **Email**, and two attribute statements for the person's
+name. The Add provider dialog has the steps under _Okta_, and
+[the IAM guide](../IAM.md#okta-step-by-step) has all of it, provisioning
+included. It was set up on a real Okta org.
+
+**With Microsoft Entra ID or Google Workspace**: the same two addresses, the
+email address sent as the Name ID or as an `email` attribute, and the provider's
+metadata URL or file under _Entra ID, Google or another_.
+
+Okta and Entra can also push people and groups by SCIM, which makes and
+deactivates accounts before anyone signs in (Admin → IAM → SSO → Provisioning).
+Their servers call the app, so it must be reachable from the internet over
+HTTPS.
 
 Whichever the provider:
 

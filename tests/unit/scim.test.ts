@@ -109,6 +109,48 @@ const user: ScimUserState = {
   active: true,
 };
 
+describe("PUT on a User — what a real Okta org sends (recorded 2026-12-21)", () => {
+  // A SAML application with SCIM turned on: Okta reads the resource, changes
+  // its copy and writes all of it back, our own groups and meta included. It
+  // never sent a PATCH, for a deactivation either.
+  const recorded = (over: Record<string, unknown>) => ({
+    schemas: ["urn:ietf:params:scim:schemas:core:2.0:User"],
+    id: "26e1ef09-7b1d-4c55-b510-1e6857ad1750",
+    externalId: "00u0a1b2c3d4",
+    userName: "zoe@example.com",
+    name: { givenName: "Zoë", familyName: "O'Neil-Test", formatted: "Zoë O'Neil-Test" },
+    displayName: "Zoë O'Neil-Test",
+    active: true,
+    emails: [{ value: "zoe@example.com", primary: true, type: "work" }],
+    groups: [{ value: "5e1973bd-3769-4e0a-a2f9-417c6c1a6799", display: "Data team" }],
+    meta: { resourceType: "User", created: "2026-12-21T10:33:21.829379Z" },
+    locale: "en-US",
+    ...over,
+  });
+
+  it("is read whole: the name with its accent, apostrophe and hyphen, and the Okta id", () => {
+    expect(readScimUser(recorded({}))).toMatchObject({
+      email: "zoe@example.com",
+      userName: "zoe@example.com",
+      externalId: "00u0a1b2c3d4",
+      name: { givenName: "Zoë", familyName: "O'Neil-Test" },
+      active: true,
+    });
+  });
+
+  it("deactivates with active: false in the whole resource", () => {
+    expect(readScimUser(recorded({ active: false })).active).toBe(false);
+  });
+
+  it("follows the username when it is an address, as Okta's single sign-on names the person", () => {
+    // Application username: Okta username. The two have to agree, or a person
+    // SCIM made would sign in to a second account.
+    expect(readScimUser(recorded({ userName: "zoe.login@example.com" })).email).toBe(
+      "zoe.login@example.com",
+    );
+  });
+});
+
 describe("PATCH on a User — Okta's path-less values and Entra's paths", () => {
   it("deactivates the Okta way", () => {
     const ops = readPatch({ Operations: [{ op: "replace", value: { active: false } }] });

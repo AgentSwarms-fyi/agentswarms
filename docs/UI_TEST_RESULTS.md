@@ -15,6 +15,38 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-21 — A real Okta org: single sign-on, SCIM and pushed groups
+
+The first identity provider that is not our own stand-in. An Okta Integrator org (Okta
+2026.50) against a throwaway install of 2.2.0 on a local port, made as
+`deploy/ci/sso-scim` makes it but without Keycloak. The browser carried the sign-ins; for
+SCIM, Okta's servers reached the SCIM endpoints and nothing else through a temporary tunnel.
+Three people: the org owner's login and two made-up ones, never activated, so Okta sent no
+mail. Every row was read from the database after the click in Okta, and the requests from
+the gateway's log.
+
+| Done in Okta | What happened here |
+| --- | --- |
+| The application set up as our page said: two addresses, everything else at Okta's defaults | **Refused**: "SAML Assertion does not contain an email address". Our instructions left out the Name ID format |
+| Name ID format: EmailAddress | Signed in, on `/dashboard`; one account with the provider's identity; no name, and the welcome box asked for one |
+| Attribute statements firstName and lastName, then another sign-in | The names reached the account (`given_name`, `family_name`); **the welcome box still asked**. It read only a whole name |
+| SCIM: Test Connector Configuration | "Connector configured successfully", all six features |
+| A group of three assigned | Two accounts made within a second, "Zoë O'Neil-Test" with every mark; the third, assigned before SCIM was on, needed Provision User and was matched to its account, not made twice |
+| The group pushed, then renamed | An IAM group with three members; the new name within seconds |
+| The application taken away while signed in | `PUT` with `active: false`: banned, 0 sessions, the open tab back at the sign-in page. **Its notice blamed a changed password.** Okta: "User is not assigned to this application" |
+| Assigned again | The same account id, its group with it; signed straight in |
+| A new last name and username | The same account; its address and its sign-in identity followed |
+| Application username: Email, Update Now | The account moved from the username to the email address |
+| Someone taken out of the group that also assigns the application | Deactivated, but **still in the group here**: Okta wrote the group back twice with them in it. Okta documents that one group cannot do both. Push now corrected it; with the application assigned directly, a removal arrived in seconds |
+| The application taken from somebody who is a superadmin here | 403: still active, still signed in. Okta's log has our sentence, and a task waits under Dashboard → Tasks |
+| Both made-up people deactivated in Okta itself | `PUT` with `active: false` again: banned here a second later |
+| Import Now | 4 users read; none confirmed |
+| After the fixes: a person with no account signs in | Greeted by first name at once; first and last name on the profile, no welcome box |
+| After the fixes: the refused sign-in's address opened again | The notice says the Name ID format must be EmailAddress, and where the steps are |
+
+Fixed in this round: the instructions (Admin → IAM → SSO, both guides), the refusal's
+wording, names sent as two fields, and the signed-out notice.
+
 ## 2026-12-21 — The public pages' new ground, and 2.2.0 on 8080
 
 The user found the front page's navy too dark, the bar lost in it, and the other

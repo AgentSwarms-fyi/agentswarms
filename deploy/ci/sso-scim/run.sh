@@ -416,8 +416,22 @@ r=$(scim POST /Groups "{\"schemas\":[\"urn:ietf:params:scim:schemas:core:2.0:Gro
 GRP=$(body "$r" | json "v&&v.id")
 check "a group, with Ana in it: $(code "$r")" [ "$(code "$r")" = 201 ]
 r=$(scim PATCH "/Groups/$GRP" "{\"schemas\":[\"urn:ietf:params:scim:api:messages:2.0:PatchOp\"],\"Operations\":[{\"op\":\"add\",\"path\":\"members\",\"value\":[{\"value\":\"$DEE_ID\"}]}]}")
-check "Okta-style: add a member: $(code "$r")" [ "$(code "$r")" -lt 300 ]
+check "a PATCH adds a member: $(code "$r")" [ "$(code "$r")" -lt 300 ]
 check "two members now" [ "$(sql "select count(*) from public.iam_group_members m join public.iam_groups g on g.id = m.group_id where g.external_id = 'okta-eng'")" = 2 ]
+# What a real Okta org sends (recorded 2026-12-21): never a PATCH, the whole
+# resource written back, for a group's members and for a deactivation alike.
+okta_group() { # members, as JSON
+  scim PUT "/Groups/$GRP" "{\"schemas\":[\"urn:ietf:params:scim:schemas:core:2.0:Group\"],\"id\":\"$GRP\",\"displayName\":\"Engineering\",\"members\":[$1]}"
+}
+r=$(okta_group "{\"value\":\"$ANA_ID\",\"display\":\"Ana Lopez\"}")
+check "as Okta sends it: the group again, without Dee: $(code "$r")" [ "$(sql "select count(*) from public.iam_group_members m join public.iam_groups g on g.id = m.group_id where g.external_id = 'okta-eng'")" = 1 ]
+okta_user() { # active
+  scim PUT "/Users/$DEE_ID" "{\"schemas\":[\"urn:ietf:params:scim:schemas:core:2.0:User\"],\"id\":\"$DEE_ID\",\"userName\":\"dee@beta.test\",\"name\":{\"givenName\":\"Dee\",\"familyName\":\"Park\"},\"active\":$1,\"emails\":[{\"value\":\"dee@beta.test\",\"primary\":true,\"type\":\"work\"}],\"groups\":[],\"meta\":{\"resourceType\":\"User\"}}"
+}
+r=$(okta_user false)
+check "and a deactivation: $(code "$r")" [ "$(sql "select banned_until > now() from auth.users where id = '$DEE_ID'")" = t ]
+r=$(okta_user true)
+check "and back: $(code "$r")" [ "$(sql "select coalesce(banned_until < now(), true) from auth.users where id = '$DEE_ID'")" = t ]
 r=$(scim PATCH "/Users/$ROOT_ID" '{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[{"op":"replace","path":"active","value":false}]}')
 check "the root admin cannot be deactivated by SCIM: $(code "$r")" [ "$(code "$r")" = 403 ]
 

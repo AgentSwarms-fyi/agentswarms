@@ -372,6 +372,7 @@ export const DOCS_GROUPS: DocGroup[] = [
     label: "Govern & operate",
     items: [
       { to: "/docs/iam", label: "Access control", icon: ShieldCheck },
+      { to: "/docs/iam/okta", label: "Okta", icon: ShieldCheck, parent: "/docs/iam" },
       { to: "/docs/license", label: "Licence & seats", icon: BadgeCheck },
       { to: "/docs/keys", label: "Keys & encryption", icon: KeyRound },
       { to: "/docs/guardrails", label: "Guardrails & PII", icon: ShieldAlert },

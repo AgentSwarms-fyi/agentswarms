@@ -160,6 +160,7 @@ import {
 import { reportFailure } from "@/lib/silentFailureNet";
 import { publicConfig } from "@/lib/publicConfig";
 import { IDENTITY_CENTER_ATTRIBUTES, identityCenterSteps } from "@/lib/identityCenterSaml";
+import { OKTA_ATTRIBUTES, oktaSteps } from "@/lib/oktaSaml";
 
 export const Route = createFileRoute("/_authenticated/admin/iam")({
   // The tab is in the address so that another page can link to one of them
@@ -2476,7 +2477,7 @@ function SsoTab({
   const [reviewPicks, setReviewPicks] = useState<Set<string>>(new Set());
   // AWS IAM Identity Center has steps of its own; any other SAML 2.0 provider
   // gives a metadata URL or XML (2026-12-20).
-  const [kind, setKind] = useState<"aws" | "other">("aws");
+  const [kind, setKind] = useState<"aws" | "okta" | "other">("aws");
   const [editTarget, setEditTarget] = useState<IamSsoProvider | null>(null);
   const [editDomains, setEditDomains] = useState("");
   const [editXml, setEditXml] = useState("");
@@ -2506,7 +2507,7 @@ function SsoTab({
       .map((d) => d.trim().toLowerCase())
       .filter(Boolean);
     if (domains.length === 0) return toast.error("Enter at least one email domain");
-    const byUrl = kind === "other" && metaMode === "url";
+    const byUrl = kind !== "aws" && metaMode === "url";
     if (byUrl && !metadataUrl.trim()) return toast.error("Metadata URL is required");
     if (!byUrl && !metadataXml.trim())
       return toast.error(
@@ -2665,9 +2666,9 @@ function SsoTab({
         <CardHeader>
           <CardTitle className="text-base">Service provider details</CardTitle>
           <CardDescription>
-            Paste these into your IdP when creating the SAML application. Okta: "Single sign-on URL"
-            + "Audience URI". Auth0 (Addons → SAML2 Web App): application callback URL + audience.
-            Entra ID: "Reply URL" + "Identifier".
+            Paste these into your IdP when creating the SAML application. AWS IAM Identity Center
+            and Okta have their steps under Add provider. Auth0 (Addons → SAML2 Web App):
+            application callback URL + audience. Entra ID: "Reply URL" + "Identifier".
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -2874,14 +2875,15 @@ function SsoTab({
           </DialogHeader>
           <div className="max-h-[65vh] space-y-4 overflow-y-auto pr-1">
             <div
-              className="grid grid-cols-2 gap-2"
+              className="grid grid-cols-3 gap-2"
               role="radiogroup"
               aria-label="Identity provider"
             >
               {(
                 [
                   ["aws", "AWS IAM Identity Center"],
-                  ["other", "Okta, Entra ID, Google or another"],
+                  ["okta", "Okta"],
+                  ["other", "Entra ID, Google or another"],
                 ] as const
               ).map(([id, name]) => (
                 <Button
@@ -2946,18 +2948,58 @@ function SsoTab({
                 </div>
               </div>
             ) : null}
+            {kind === "okta" ? (
+              <div className="space-y-3 text-sm">
+                <ol className="list-decimal space-y-1.5 pl-5 text-muted-foreground">
+                  {oktaSteps(acsUrl, entityId).map((step) => (
+                    <li key={step}>{step}</li>
+                  ))}
+                </ol>
+                <CopyField label="Single sign-on URL" value={acsUrl} />
+                <CopyField label="Audience URI (SP Entity ID)" value={entityId} />
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Attribute statement: Name</TableHead>
+                      <TableHead>Expression</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {OKTA_ATTRIBUTES.map((a) => (
+                      <TableRow key={a.name}>
+                        <TableCell className="font-mono text-xs">{a.name}</TableCell>
+                        <TableCell className="font-mono text-xs">{a.expression}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+                <p className="text-xs text-muted-foreground">
+                  Okta can also create, update and deactivate people here, and push groups: that is
+                  Provisioning (SCIM), on this page.{" "}
+                  <Link
+                    to="/docs/iam/okta"
+                    target="_blank"
+                    className="text-primary underline underline-offset-2"
+                  >
+                    The Okta guide
+                  </Link>{" "}
+                  shows every screen.
+                </p>
+              </div>
+            ) : null}
             {kind === "other" ? (
               <p className="text-sm text-muted-foreground">
-                Use the service provider details above. Okta: the application's "Identity Provider
-                metadata" link. Entra ID: the "App Federation Metadata Url". Google Workspace:
-                download the IdP metadata and paste it. Auth0:{" "}
+                Use the service provider details above, and have the provider send the email address
+                as the Name ID (format emailAddress) or as an email attribute. Entra ID: the "App
+                Federation Metadata Url". Google Workspace: download the IdP metadata and paste it.
+                Auth0:{" "}
                 <code className="text-xs">
                   https://&lt;tenant&gt;.auth0.com/samlp/metadata/&lt;client-id&gt;
                 </code>
                 .
               </p>
             ) : null}
-            <div className={kind === "other" ? "flex gap-2" : "hidden"}>
+            <div className={kind === "aws" ? "hidden" : "flex gap-2"}>
               <Button
                 type="button"
                 size="sm"
@@ -3376,7 +3418,17 @@ function ScimCard({ token }: { token: string }) {
         ) : live.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             No provisioning token yet. Mint one, then paste it into the IdP application&apos;s
-            provisioning settings.
+            provisioning settings. Okta: afterwards turn on Create Users, Update User Attributes and
+            Deactivate Users, which it leaves off (
+            <Link
+              to="/docs/iam/okta"
+              hash="scim"
+              target="_blank"
+              className="text-primary underline underline-offset-2"
+            >
+              the steps
+            </Link>
+            ).
           </p>
         ) : (
           <Table>

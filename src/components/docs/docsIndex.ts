@@ -3454,6 +3454,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "Customer.email",
       "Type.property",
       "analytics",
+      "email",
       "gpt-4o",
       "gpt-4o-mini",
       "margin",
@@ -3560,6 +3561,84 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "id": "use-case-scim",
         "text": "Joiners and leavers from the directory (SCIM)",
         "level": 3
+      }
+    ]
+  },
+  {
+    "route": "/docs/iam/okta",
+    "title": "Access control · Okta",
+    "description": "Set up Okta as the identity provider: people sign in with their work account, and Okta creates, updates and deactivates them here.",
+    "terms": [
+      "/login?native=1",
+      "AgentSwarms",
+      "Bearer",
+      "firstName",
+      "lastName",
+      "scripts/setup-selfhosted.sh",
+      "user.profile.firstName",
+      "user.profile.lastName",
+      "userName"
+    ],
+    "headings": [
+      {
+        "id": "okta-prereqs",
+        "text": "Before you begin",
+        "level": 2
+      },
+      {
+        "id": "sign-in",
+        "text": "Sign in with Okta",
+        "level": 2
+      },
+      {
+        "id": "create-app",
+        "text": "1. Create the application",
+        "level": 3
+      },
+      {
+        "id": "configure-saml",
+        "text": "2. Configure SAML",
+        "level": 3
+      },
+      {
+        "id": "names",
+        "text": "3. Send the person's name",
+        "level": 3
+      },
+      {
+        "id": "assign",
+        "text": "4. Assign people",
+        "level": 3
+      },
+      {
+        "id": "add-provider",
+        "text": "5. Add Okta here",
+        "level": 3
+      },
+      {
+        "id": "scim",
+        "text": "Create and deactivate people from Okta",
+        "level": 2
+      },
+      {
+        "id": "to-app",
+        "text": "Turn on what Okta may do",
+        "level": 3
+      },
+      {
+        "id": "groups",
+        "text": "Push groups",
+        "level": 2
+      },
+      {
+        "id": "what-happens",
+        "text": "What happens here when Okta changes something",
+        "level": 2
+      },
+      {
+        "id": "troubleshooting",
+        "text": "When something does not work",
+        "level": 2
       }
     ]
   },

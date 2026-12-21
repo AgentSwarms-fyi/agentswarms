@@ -27,7 +27,10 @@
 // "session_not_found" or "user_banned". The browser keeps the session's
 // address, and the login page asks whether that account was deleted, to say so
 // and until when an administrator can recover it. A plain ban ("user_banned")
-// now signs the browser out too, as deactivating an account promises.
+// now signs the browser out too, as deactivating an account promises. Since
+// 20270109010000 deactivating deletes the sessions as well, so this browser is
+// usually told only that its session is gone: the general notice names all
+// three causes.
 
 /** Why this browser was signed out, for the login page. */
 export type SignedOutReason =
@@ -62,7 +65,7 @@ export function signedOutMessage(reason: SignedOutReason): string {
   if (reason === "account_deactivated") {
     return "Your account was deactivated by an administrator, so you were signed out on this device.";
   }
-  return "You were signed out because your session ended: your password was changed, or someone signed out of all devices. Sign in again.";
+  return "You were signed out because your session ended: your password was changed, someone signed out of all devices, or an administrator deactivated your account. Sign in again.";
 }
 
 /** Keep the reason for the login page, across the redirect that sign-out causes. */

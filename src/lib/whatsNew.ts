@@ -23,6 +23,14 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "okta-guide",
+    date: "2026-12-21",
+    title: "Sign in with Okta, screen by screen",
+    body: "Okta has its own steps when you add an identity provider, and a guide with every screen: signing in, letting Okta create and deactivate people, and pushing groups.",
+    link: { to: "/docs/iam/okta" },
+    cta: "Open the Okta guide",
+  },
+  {
     id: "security-page",
     date: "2026-12-20",
     title: "Security, followed step by step",

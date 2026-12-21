@@ -6,13 +6,21 @@ const SENTENCES: Record<string, string> = {
     "An account with this email address already exists here, and nobody has confirmed that it is yours, so single sign-on does not open it. Ask your administrator to link it, in Admin → IAM → SSO.",
   sso_domain_not_allowed:
     "Your organisation's single sign-on is not set up for your email address's domain here. Ask your administrator.",
+  // Auth's own code. Okta's default settings do this, and the person who sees
+  // it cannot change them (found with a real Okta org, 2026-12-21).
+  saml_assertion_no_email:
+    "Your organisation's sign-in did not send your email address, so nobody could be signed in. Ask your administrator: in the identity provider's application, the Name ID format must be EmailAddress. Admin → IAM → SSO → Add provider has the steps.",
   signups_disabled:
     "This workspace is invite-only, and nobody has added you yet. Ask your administrator.",
 };
 
-/** The sentence for a refusal in the sign-in address, or the refusal as Auth gave it. */
-export function signInRefusalText(raw: string): string {
+/**
+ * The sentence for a refusal in the sign-in address, or the refusal as Auth
+ * gave it. `errorCode` is the address's own error_code, where it has one.
+ */
+export function signInRefusalText(raw: string, errorCode?: string | null): string {
   const text = raw.replace(/\+/g, " ").trim();
+  if (errorCode && Object.hasOwn(SENTENCES, errorCode)) return SENTENCES[errorCode];
   const code = Object.keys(SENTENCES).find((k) => new RegExp(`\\b${k}\\b`).test(text));
   return code ? SENTENCES[code] : text;
 }

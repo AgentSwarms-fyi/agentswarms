@@ -13,6 +13,7 @@ import {
   ORGANIZATION_MAX_LENGTH,
   PERSON_NAME_MAX_LENGTH,
   clipName,
+  nameFromProvider,
   organizationProblem,
   personNameProblem,
   tidyName,
@@ -235,12 +236,49 @@ describe("both forms use the rules", () => {
   });
 });
 
-describe("the welcome dialog's first name", () => {
+describe("the name a sign-in brought with it", () => {
+  const src = readFileSync("src/components/OnboardingDialog.tsx", "utf8");
+
   it("is never the email address an account was signed up with", () => {
     // FOUND FROM THE UI (2026-12-21): somebody who signs up with an email and a
     // password has that email as a display name, and it was offered as a first name.
-    expect(readFileSync("src/components/OnboardingDialog.tsx", "utf8")).toContain(
-      'if (metaFull && !metaFull.includes("@")) {',
+    expect(nameFromProvider({}, "ada@acme.test")).toEqual({ first: "", last: "", sent: false });
+    expect(nameFromProvider({ full_name: "ada@acme.test" }).first).toBe("");
+  });
+
+  it("is used as it is when a provider sent both names", () => {
+    // What a real Okta org sends: no whole name, the two parts.
+    expect(nameFromProvider({ given_name: "Zoë", family_name: "O'Neil-Test" }, "z@a.test")).toEqual(
+      { first: "Zoë", last: "O'Neil-Test", sent: true },
+    );
+    expect(nameFromProvider({ given_name: "  Ada ", family_name: "Lovelace" })).toMatchObject({
+      first: "Ada",
+      sent: true,
+    });
+  });
+
+  it("is offered, not saved unasked, when it is half a name, a whole one, or not allowed", () => {
+    expect(nameFromProvider({ given_name: "Ada" })).toEqual({
+      first: "Ada",
+      last: "",
+      sent: false,
+    });
+    expect(nameFromProvider({ full_name: "Maria del Carmen Ruiz" })).toEqual({
+      first: "Maria",
+      last: "del Carmen Ruiz",
+      sent: false,
+    });
+    expect(nameFromProvider({ given_name: "<b>Ada</b>", family_name: "L" }).sent).toBe(false);
+    expect(nameFromProvider({ given_name: "A".repeat(80), family_name: "L" })).toMatchObject({
+      first: "A".repeat(50),
+      sent: false,
+    });
+    expect(nameFromProvider({ given_name: 7, family_name: null }).sent).toBe(false);
+  });
+
+  it("keeps the dialog shut only once it is saved", () => {
+    expect(src).toContain(
+      "if (name.sent && !(await saveName(user.id, name.first, name.last, org))) {",
     );
   });
 });
