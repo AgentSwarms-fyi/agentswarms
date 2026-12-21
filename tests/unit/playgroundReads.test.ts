@@ -27,7 +27,7 @@ describe("the agent list", () => {
       '.select("id, name, llm_provider, llm_model, system_prompt, tools")',
       "}, [",
     );
-    expect(load).toContain("setAgentsError(error ? error.message : null);");
+    expect(load).toContain("setAgentsError(error ? userErrorMessage(error, TRY_AGAIN) : null);");
     const guard = load.indexOf("if (error || !data) return;");
     expect(guard).toBeGreaterThan(0);
     expect(guard).toBeLessThan(load.indexOf("setAgents(data as Agent[]);"));
@@ -64,7 +64,7 @@ describe("the trace panel", () => {
   it("keeps the last read's error while it polls", () => {
     // Through the server since R448: the bodies are sealed under the user's key.
     expect(poll).toContain("const { data, error } = await traceById(traceId);");
-    expect(poll).toContain("setReadError(error ? error.message : null);");
+    expect(poll).toContain("setReadError(error ? userErrorMessage(error, TRY_AGAIN) : null);");
     expect(SRC).toContain("}, [traceId, attempt]);");
   });
 

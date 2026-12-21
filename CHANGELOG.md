@@ -14,7 +14,22 @@ development branch and may be ahead of the latest tag.
 
 ## Unreleased
 
-Nothing yet.
+### Fixed
+
+- **Agent Chat says what failed in plain words.** A failed turn was toasted as the
+  provider's own answer behind its name (`openrouter: openrouter [400]: {"error":…}`,
+  `gemini: Gemini error [401]: …`), and the chat history, a document that failed to
+  build, its preview, the trace panel and a deck's chart note showed the database's or
+  the server's text. A document's research warning quoted the search service's response
+  (`401: {"error":"invalid key"}`). Each now says what happened and what to do: a
+  provider's refusal by its status, in every form the model adapters and the document
+  gateway throw it ("gemini did not accept the saved key. Check it under
+  Integrations."), and a search or page read by its service ("Brave Search did not
+  accept the API key. Check it in the agent's tool settings in the Agent Builder."). A
+  provider's plain sentence is still shown, and the developer inspector still shows the
+  whole response. The raw error goes to the browser console or the server log, where a
+  database error keeps its code and message and a web service its name and status, not
+  their details or response bodies.
 
 ## 2.2.0 — 2026-12-21
 
