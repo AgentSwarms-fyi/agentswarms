@@ -55,7 +55,7 @@ export function ResponsibilityBoard() {
                 className={cn(
                   "rounded-2xl border p-5 sm:p-6",
                   party === "you"
-                    ? "landing-band-ink border-transparent sm:col-span-2 lg:col-span-1"
+                    ? "border-primary/40 bg-[color-mix(in_oklab,var(--primary)_9%,var(--card))] sm:col-span-2 lg:col-span-1"
                     : "border-border bg-card",
                 )}
               >

@@ -9,6 +9,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowDown, ArrowRight, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SiteFooter, SiteHeader } from "@/components/SiteChrome";
+import { SilkBackdrop } from "@/components/marketing/SilkBackdrop";
 import { ResponsibilityBoard } from "@/components/marketing/ResponsibilityBoard";
 import { ReviewLoop } from "@/components/marketing/ReviewLoop";
 import { SecurityPlan } from "@/components/marketing/SecurityPlan";
@@ -118,12 +119,13 @@ function Journey() {
 
 function SecurityPage() {
   return (
-    <div className="landing-silk min-h-screen overflow-x-clip text-foreground">
+    <div className="landing-silk relative isolate min-h-screen overflow-x-clip text-foreground">
+      <SilkBackdrop />
       <SiteHeader over />
-      <main>
+      <main className="relative z-10">
         {/* One dark ground for the opening and the walk inward, so the plan
             in the first screen is the plan the steps then follow. */}
-        <div className="landing-band-ink relative overflow-x-clip pt-[4.75rem] sm:pt-24">
+        <div className="relative overflow-x-clip pt-[4.75rem] sm:pt-24">
           <div className="mx-auto grid max-w-7xl items-center gap-10 px-6 pb-12 pt-14 sm:px-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)] lg:gap-10 lg:pt-10">
             <div>
               <p className="font-semibold text-primary">Security first</p>
@@ -142,7 +144,7 @@ function SecurityPage() {
                     <ArrowDown aria-hidden />
                   </a>
                 </Button>
-                <Button asChild size="lg" variant="outline" className="bg-transparent">
+                <Button asChild size="lg" variant="outline">
                   <a href="#limits">What we do not claim</a>
                 </Button>
               </div>

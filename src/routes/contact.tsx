@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { SiteFooter, SiteHeader } from "@/components/SiteChrome";
+import { SilkBackdrop } from "@/components/marketing/SilkBackdrop";
 
 const ClientSchema = z.object({
   name: z.string().trim().min(1, "Please enter your name").max(120),
@@ -136,10 +137,11 @@ function ContactPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="landing-silk relative isolate min-h-screen overflow-x-clip text-foreground">
+      <SilkBackdrop />
       <SiteHeader />
 
-      <main className="mx-auto max-w-3xl px-6 py-16 sm:py-24">
+      <main className="relative z-10 mx-auto max-w-3xl px-6 py-16 sm:py-24">
         <div className="text-center">
           <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/5 px-3 py-1 text-xs font-medium text-primary">
             <Mail className="h-3.5 w-3.5" /> Contact

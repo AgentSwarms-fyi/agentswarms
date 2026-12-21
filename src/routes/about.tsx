@@ -3,6 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SiteFooter, SiteHeader } from "@/components/SiteChrome";
+import { SilkBackdrop } from "@/components/marketing/SilkBackdrop";
 import { OneBuilding } from "@/components/marketing/OneBuilding";
 import { Segmented } from "@/components/marketing/Segmented";
 
@@ -137,11 +138,12 @@ const WRAP = "relative mx-auto max-w-7xl px-6 sm:px-10";
 
 export default function AboutPage() {
   return (
-    <div className="landing-silk min-h-screen overflow-x-clip text-foreground">
+    <div className="landing-silk relative isolate min-h-screen overflow-x-clip text-foreground">
+      <SilkBackdrop />
       <SiteHeader over />
 
-      <main id="main-content">
-        <div className="landing-band-ink relative overflow-x-clip pt-[4.75rem] sm:pt-24">
+      <main id="main-content" className="relative z-10">
+        <div className="relative overflow-x-clip pt-[4.75rem] sm:pt-24">
           <div
             className={`${WRAP} grid items-center gap-10 pb-20 pt-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:gap-12 lg:pb-24 lg:pt-12`}
           >
@@ -160,7 +162,7 @@ export default function AboutPage() {
                     <Github className="h-4 w-4" /> View on GitHub
                   </a>
                 </Button>
-                <Button asChild size="lg" variant="outline" className="bg-transparent">
+                <Button asChild size="lg" variant="outline">
                   <Link to="/architecture">How it fits together</Link>
                 </Button>
               </div>

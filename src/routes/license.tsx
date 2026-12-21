@@ -9,6 +9,7 @@
 // the two ever disagree, LICENSE.md governs, and this page is the bug.
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { SiteFooter, SiteHeader } from "@/components/SiteChrome";
+import { SilkBackdrop } from "@/components/marketing/SilkBackdrop";
 
 export const Route = createFileRoute("/license")({
   head: () => ({
@@ -140,9 +141,10 @@ const SUPPORT: Tier[] = [
 
 function LicensePage() {
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="landing-silk relative isolate min-h-screen overflow-x-clip text-foreground">
+      <SilkBackdrop />
       <SiteHeader />
-      <main className="mx-auto max-w-5xl px-6 py-16">
+      <main className="relative z-10 mx-auto max-w-5xl px-6 py-16">
         <h1 className="mt-6 font-display text-4xl font-semibold tracking-tight text-foreground">
           Licensing &amp; support
         </h1>

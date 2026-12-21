@@ -49,18 +49,37 @@ describe("the bar on the public pages", () => {
     expect(read("src/components/SiteChrome.tsx")).not.toMatch(/\bLab\b/);
   });
 
-  it("opens More on the bar's own ground, in a light theme too", () => {
-    // FOUND ON 8080: the band set its text white and left the panel's colour to
-    // the theme, so in a light one the menu was white on white.
+  it("wears the theme's own colours, More's panel included", () => {
+    // The bar used to stand on a dark band in both themes, and its panel took
+    // the theme's colour: white on white in a light one (FOUND ON 8080).
     const css = readFileSync("src/styles.css", "utf8");
-    const band = css.slice(css.indexOf(".landing-band-ink {"));
-    const rule = band.slice(0, band.indexOf("}"));
-    const lightness = (token: string) =>
-      Number(new RegExp(`${token}: oklch\\(([\\d.]+)`).exec(rule)?.[1]);
-    expect(lightness("--popover")).toBeLessThan(0.35);
-    // And the bar stands out from the page: they were the same navy (2026-12-21).
-    expect(lightness("--background") - lightness("--bar")).toBeGreaterThan(0.06);
-    expect(lightness("--popover-foreground")).toBeGreaterThan(0.9);
+    expect(css).not.toContain("landing-band-ink");
+    const rule = css.slice(
+      css.indexOf(".site-bar {"),
+      css.indexOf("}", css.indexOf(".site-bar {")),
+    );
+    expect(rule).toContain("var(--background) 94%");
+    // A shadow of the text's colour: a glow under it in the dark.
+    expect(rule).toMatch(/box-shadow: [^;]*var\(--foreground\) 25%/);
+  });
+
+  it("floats over the same ground on every public page", () => {
+    for (const page of [
+      "index",
+      "about",
+      "architecture",
+      "contact",
+      "license",
+      "privacy",
+      "security",
+      "terms",
+    ]) {
+      const text = read(`src/routes/${page}.tsx`);
+      expect(text, page).toContain("<SilkBackdrop />");
+      // The picture is a fixed layer: whatever is not above it is hidden by it.
+      expect(text, page).toMatch(/<main[^>]*\bz-10\b/);
+    }
+    expect(read("src/components/SiteChrome.tsx")).toMatch(/<footer className="relative z-10 /);
   });
 });
 

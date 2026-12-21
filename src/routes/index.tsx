@@ -381,13 +381,11 @@ function Heading({ title, lede, wide }: { title: string; lede?: string; wide?: b
 
 /**
  * One section of the page. Each sits on its own ground, so the page reads as
- * a run of distinct places: open on the silk, a dark ink band, a plain band,
- * a tinted band. The bands are full width; their content keeps a reading
+ * a run of distinct places: open on the silk, a plain band, a tinted band. The bands are full width; their content keeps a reading
  * measure.
  */
 const GROUNDS = {
   open: "",
-  ink: "landing-band-ink",
   plain: "landing-band-plain",
   tint: "landing-band-tint",
   cta: "landing-cta",
@@ -585,14 +583,14 @@ function LandingPage() {
       window.location.replace(`/login${search}${hash}`);
   }, []);
   return (
-    <div className="landing-silk relative min-h-screen overflow-x-clip text-foreground">
+    <div className="landing-silk relative isolate min-h-screen overflow-x-clip text-foreground">
       <SilkBackdrop />
       <SiteHeader over />
 
       <main id="main-content" className="relative z-10">
         {/* One dark ground for the opening and the walk, so the plan in the
             first screen is the plan the stops then follow. */}
-        <div className="landing-band-ink relative overflow-x-clip">
+        <div className="relative overflow-x-clip">
           <div className="mx-auto grid max-w-7xl items-center gap-10 px-6 pb-16 pt-32 sm:px-10 sm:pt-36 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)] lg:gap-10 lg:pt-32">
             <div>
               <h1 className="text-balance font-display text-[2.6rem] font-semibold leading-[1.03] tracking-[-0.035em] sm:text-[3.6rem]">
@@ -608,7 +606,7 @@ function LandingPage() {
                     {showAuthed ? "Open dashboard" : "Sign in"} <ArrowRight className="h-4 w-4" />
                   </Link>
                 </Button>
-                <Button asChild variant="outline" size="lg" className="bg-transparent">
+                <Button asChild variant="outline" size="lg">
                   <Link to="/docs">
                     <BookOpen className="h-4 w-4" /> Documentation
                   </Link>
@@ -662,7 +660,7 @@ function LandingPage() {
         </Section>
 
         {/* Security, with the drawing its own page opens with. */}
-        <Section id="security" ground="ink">
+        <Section id="security">
           <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-20">
             <div className="lg:sticky lg:top-28 lg:self-start">
               <Heading title="What your IT and security teams will ask" />
@@ -672,7 +670,7 @@ function LandingPage() {
                     Security, step by step <ArrowRight className="h-4 w-4" />
                   </Link>
                 </Button>
-                <Button asChild variant="outline" className="bg-transparent">
+                <Button asChild variant="outline">
                   <Link to="/architecture">Architecture</Link>
                 </Button>
               </div>

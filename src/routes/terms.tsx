@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ScrollText } from "lucide-react";
 import { SiteFooter, SiteHeader } from "@/components/SiteChrome";
+import { SilkBackdrop } from "@/components/marketing/SilkBackdrop";
 
 export const Route = createFileRoute("/terms")({
   head: () => ({
@@ -33,9 +34,10 @@ export const Route = createFileRoute("/terms")({
 
 function TermsPage() {
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="landing-silk relative isolate min-h-screen overflow-x-clip text-foreground">
+      <SilkBackdrop />
       <SiteHeader />
-      <main className="mx-auto max-w-3xl px-6 py-16">
+      <main className="relative z-10 mx-auto max-w-3xl px-6 py-16">
         <div className="mb-8 inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/5 px-3 py-1 text-xs font-medium text-primary">
           <ScrollText className="h-3.5 w-3.5" /> Legal
         </div>

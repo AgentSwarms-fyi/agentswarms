@@ -711,69 +711,87 @@ html {
 }
 
 /*
- * The landing page (src/routes/index.tsx): a silk backdrop
- * (components/marketing/SilkBackdrop) under floating panels, as the public
- * site's front page has. The backdrop's colours, light then dark.
+ * The public pages (the front page, About, Architecture, Security, Licensing,
+ * Contact and the legal ones): the ground agentswarms.fyi has (2026-12-21). One
+ * picture of silk stands still behind the page while it scrolls, drifting a
+ * little, under a veil of the page's own colour: pale in light, near-black in
+ * dark. Everything over it takes the theme's tokens, so the two themes are one
+ * page in two lights. (Before this the openings were a navy band in both, and
+ * the page's bar was lost in it.)
  */
 .landing-silk {
-  /* The front page keeps the standard spacing step whatever density the
-     reader picked for the app: it is the public face of an install, and its
-     proportions are the public site's. Compact density (0.2rem) left the bar
-     too short for its two lines and every section 20% more cramped. */
+  /* The standard spacing step whatever density the reader picked for the app:
+     this is the public face of an install, and its proportions are the public
+     site's. Compact density (0.2rem) left the bar too short for its two lines
+     and every section 20% more cramped. */
   --spacing: 0.25rem;
-  --silk-base: oklch(0.955 0.004 250);
-  --silk-hi: oklch(1 0 0 / 0.85);
-  --silk-lo: oklch(0.55 0.02 255 / 0.26);
-  --silk-edge: oklch(0.9 0.006 250 / 0.55);
-  background-color: var(--silk-base);
+  background-color: var(--background);
 }
-.dark .landing-silk {
-  --silk-base: oklch(0.155 0.008 255);
-  --silk-hi: oklch(1 0 0 / 0.14);
-  --silk-lo: oklch(0 0 0 / 0.6);
-  --silk-edge: oklch(0.09 0.006 255 / 0.85);
-}
-/* Landing page bands: each section has its own ground, so the page reads as
-   a sequence of distinct places rather than one card repeated. A band
-   rebinds the theme's tokens for everything inside it, so cards, borders and
-   muted text follow without per-element colours, in light and dark alike.
-   The ink is a deep blue, not near-black, and the page's bar (--bar) is a good
-   deal darker than it: with both at the same navy the bar was lost in the page
-   (2026-12-21). */
-.landing-band-ink {
-  --bar: oklch(0.22 0.036 252);
-  --background: oklch(0.3 0.05 248);
-  --foreground: oklch(0.975 0.004 250);
-  --card: oklch(0.355 0.05 248);
-  --card-foreground: oklch(0.975 0.004 250);
-  --popover: oklch(0.265 0.04 251);
-  --popover-foreground: oklch(0.975 0.004 250);
-  --muted-foreground: oklch(0.84 0.02 245);
-  --border: oklch(1 0 0 / 17%);
-  --primary: oklch(0.8 0.11 192);
-  --primary-foreground: oklch(0.2 0.03 255);
-  --accent: oklch(1 0 0 / 8%);
-  --accent-foreground: oklch(0.975 0.004 250);
-  background:
-    radial-gradient(90% 130% at 92% 0%, oklch(0.58 0.105 205 / 0.42), transparent 70%),
-    var(--background);
-  color: var(--foreground);
-}
-.dark .landing-band-ink {
-  --bar: oklch(0.19 0.028 252);
-  --background: oklch(0.27 0.042 250);
-  --card: oklch(0.325 0.042 250);
-  --popover: oklch(0.235 0.032 251);
-}
-.landing-band-plain {
+.silk-ground {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  contain: strict;
+  pointer-events: none;
   background: var(--background);
+}
+.silk-ground > img {
+  position: absolute;
+  inset: -5%;
+  width: 110%;
+  height: 110%;
+  max-width: none;
+  object-fit: cover;
+  animation: silk-drift 24s ease-in-out infinite alternate;
+}
+.silk-ground::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: color-mix(in oklch, var(--background) 88%, transparent);
+}
+.dark .silk-ground::after {
+  background: color-mix(in oklch, var(--background) 64%, transparent);
+}
+@keyframes silk-drift {
+  from {
+    transform: translate(-1%, -1%);
+  }
+  to {
+    transform: translate(1%, 2%) scale(1.04);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .silk-ground > img {
+    animation: none;
+  }
+}
+/* The bar floating over it: the page's own colour, nearly opaque, on a soft
+   light of the text's colour, which is a shadow on a light page and a glow on
+   a dark one. */
+.site-bar {
+  border: 1px solid color-mix(in oklch, var(--foreground) 10%, transparent);
+  background: color-mix(in oklch, var(--background) 94%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 8px 32px -12px color-mix(in oklch, var(--foreground) 25%, transparent);
+}
+/* Bands: some sections have a ground of their own, so a long page reads as a
+   run of places. The silk shows faintly through them. */
+.landing-band-plain {
+  background: color-mix(in oklch, var(--background) 72%, transparent);
   border-block: 1px solid var(--border);
 }
 .landing-band-tint {
   background: linear-gradient(
     180deg,
-    color-mix(in oklch, var(--primary) 10%, var(--background)),
-    color-mix(in oklch, var(--primary) 4%, var(--background))
+    color-mix(
+      in oklch,
+      color-mix(in oklch, var(--primary) 14%, var(--background)) 82%,
+      transparent
+    ),
+    color-mix(in oklch, color-mix(in oklch, var(--primary) 6%, var(--background)) 72%, transparent)
   );
   border-block: 1px solid color-mix(in oklch, var(--primary) 20%, var(--border));
 }
@@ -905,8 +923,14 @@ html {
   pointer-events: none;
   background:
     radial-gradient(closest-side, oklch(0.62 0.12 195 / 0.2), transparent 78%),
-    linear-gradient(oklch(1 0 0 / 0.05) 1px, transparent 1px) 0 0 / 28px 28px,
-    linear-gradient(90deg, oklch(1 0 0 / 0.05) 1px, transparent 1px) 0 0 / 28px 28px;
+    linear-gradient(color-mix(in oklch, var(--foreground) 6%, transparent) 1px, transparent 1px) 0
+      0 / 28px 28px,
+    linear-gradient(
+        90deg,
+        color-mix(in oklch, var(--foreground) 6%, transparent) 1px,
+        transparent 1px
+      )
+      0 0 / 28px 28px;
   -webkit-mask-image: radial-gradient(farthest-side, black 82%, transparent);
   mask-image: radial-gradient(farthest-side, black 82%, transparent);
 }

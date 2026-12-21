@@ -11,6 +11,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SiteFooter, SiteHeader } from "@/components/SiteChrome";
+import { SilkBackdrop } from "@/components/marketing/SilkBackdrop";
 import { Segmented } from "@/components/marketing/Segmented";
 import { useCurrentStep } from "@/components/marketing/useCurrentStep";
 import { ZonesPlan } from "@/components/marketing/ZonesPlan";
@@ -149,10 +150,11 @@ function Register({ title, line, items }: { title: string; line: string; items: 
 
 function ArchitecturePage() {
   return (
-    <div className="landing-silk min-h-screen overflow-x-clip text-foreground">
+    <div className="landing-silk relative isolate min-h-screen overflow-x-clip text-foreground">
+      <SilkBackdrop />
       <SiteHeader over />
-      <main>
-        <div className="landing-band-ink relative overflow-x-clip pt-[4.75rem] sm:pt-24">
+      <main className="relative z-10">
+        <div className="relative overflow-x-clip pt-[4.75rem] sm:pt-24">
           <Opening />
           <Band id="parts">
             <BandTitle title="What each part is for">
