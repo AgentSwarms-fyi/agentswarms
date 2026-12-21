@@ -26,7 +26,9 @@ export function AppLayout() {
   // router.tsx) — a browser-level cross-fade with no blank frame. The keyed
   // CSS enter-animation that used to live here flashed and jumped.
   const palette = useCommandPalette();
-  const shortcuts = useGlobalShortcuts();
+  // The welcome box goes first: the shortcuts list waits until it is done.
+  const [welcomePending, setWelcomePending] = useState(true);
+  const shortcuts = useGlobalShortcuts({ welcomePending });
   const isMac =
     typeof navigator !== "undefined" && /Mac|iP(hone|ad|od)/.test(navigator.platform || "");
   const { orphanedSession, restore, startFresh } = useSessionRestore();
@@ -146,7 +148,7 @@ export function AppLayout() {
       </div>
       <CommandPalette open={palette.open} onOpenChange={palette.setOpen} />
       <ShortcutsHelpDialog open={shortcuts.helpOpen} onOpenChange={shortcuts.setHelpOpen} />
-      <OnboardingDialog />
+      <OnboardingDialog onPendingChange={setWelcomePending} />
       <MobileLabNotice />
     </SidebarProvider>
   );

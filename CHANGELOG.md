@@ -82,6 +82,10 @@ What did not work, and one thing that let a stranger in, is below.
 - **Someone deactivated while signed in was told their password had changed**, or that
   somebody had signed out everywhere. The notice now names deactivation too.
 - SCIM honours `attributes` and `excludedAttributes`: Entra reads groups without their members.
+- **On a first sign-in the keyboard shortcuts list no longer opens behind the welcome box.** Both
+  opened at once, and the list, which opens by itself only once, was used up where nobody could
+  read it. It now opens after the name is saved; a tab closed before that leaves it for the next
+  visit.
 - The documentation says what Okta leaves off (Create Users, Update User Attributes and
   Deactivate Users are off after connecting), that Okta sends deactivations as `PUT`, and that
   Okta cannot push the same group it assigns the application with.

@@ -36,7 +36,12 @@ import { Button } from "@/components/ui/button";
 import { Loader2, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 
-export function OnboardingDialog() {
+export function OnboardingDialog({
+  onPendingChange,
+}: {
+  /** True until it is known that this box is not needed, and while it is open. */
+  onPendingChange: (pending: boolean) => void;
+}) {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [checking, setChecking] = useState(true);
@@ -122,6 +127,11 @@ export function OnboardingDialog() {
     // once per user.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
+
+  const pending = checking || open;
+  useEffect(() => {
+    onPendingChange(pending);
+  }, [pending, onPendingChange]);
 
   async function handleSave(e?: React.FormEvent) {
     e?.preventDefault();

@@ -148,6 +148,8 @@ export const SHORTCUTS_SEEN_KEY = "agentswarms.shortcuts-help.dismissed";
 /**
  * Whether the shortcuts list opens by itself on this load: once, on the first
  * visit, and never again however it was closed. "?" opens it any time.
+ * Asking marks it as shown, so ask only when it can open: not while the
+ * welcome box is up (useGlobalShortcuts).
  *
  * It was shown on every fresh load until "Don't show this again" was ticked,
  * taking the keyboard from whatever page had just opened. It is marked shown

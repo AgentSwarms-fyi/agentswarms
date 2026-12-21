@@ -23,7 +23,7 @@ function isTypingTarget(el: EventTarget | null): boolean {
   );
 }
 
-export function useGlobalShortcuts() {
+export function useGlobalShortcuts({ welcomePending }: { welcomePending: boolean }) {
   const navigate = useNavigate();
   const [helpOpen, setHelpOpen] = useState(false);
   const pendingGoToRef = useRef<number | null>(null); // timestamp of the last bare "g", or null
@@ -35,7 +35,13 @@ export function useGlobalShortcuts() {
   // server's — the same hydration-mismatch reasoning behind every other
   // localStorage-gated dialog in this app (SessionRestoreBanner,
   // SchemaHealthGuard).
+  //
+  // Not while the welcome box is up, or may still be about to be: on a first
+  // sign-in both opened at once, with this list behind it. It opens when the
+  // name is saved. Storage is not touched before that, so a tab closed at the
+  // welcome box leaves the list for the next visit.
   useEffect(() => {
+    if (welcomePending) return;
     let storage: Storage | null = null;
     try {
       storage = window.localStorage;
@@ -43,7 +49,7 @@ export function useGlobalShortcuts() {
       storage = null;
     }
     if (firstVisitShowsShortcuts(storage)) setHelpOpen(true);
-  }, []);
+  }, [welcomePending]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
