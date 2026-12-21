@@ -603,7 +603,7 @@ docker compose up -d --build
 ```
 
 **A published release instead of a build.** Check out its tag, set
-`AGENTSWARMS_VERSION="2.2.0"` in `.env`, and run the installer again: it pulls
+`AGENTSWARMS_VERSION="2.2.1"` in `.env`, and run the installer again: it pulls
 that release's signed images (`ghcr.io/agentswarms-fyi`) and builds nothing.
 Upgrading and rolling back are then a version change
 ([Upgrades](./DEPLOYMENT.md#upgrades)). By hand:

@@ -93,8 +93,8 @@ function IamOktaPage() {
         ]}
       />
 
-      <H2 id="sign-in">Sign in with Okta</H2>
-      <H3 id="create-app">1. Create the application</H3>
+      <H2 id="okta-sign-in">Sign in with Okta</H2>
+      <H3 id="okta-create-app">1. Create the application</H3>
       <P>
         In the Okta admin console, open <strong>Applications → Applications</strong> and choose{" "}
         <strong>Create App Integration</strong>. Pick <strong>SAML 2.0</strong>, then{" "}
@@ -108,7 +108,7 @@ function IamOktaPage() {
         caption="Okta: Create app integration, with SAML 2.0 selected."
       />
 
-      <H3 id="configure-saml">2. Configure SAML</H3>
+      <H3 id="okta-configure-saml">2. Configure SAML</H3>
       <P>
         Admin → IAM → SSO → Add provider → <strong>Okta</strong> shows this install&apos;s two
         addresses with copy buttons. Two more fields have to change from Okta&apos;s defaults.
@@ -151,7 +151,7 @@ function IamOktaPage() {
         <strong>Finish</strong>.
       </P>
 
-      <H3 id="names">3. Send the person&apos;s name</H3>
+      <H3 id="okta-names">3. Send the person&apos;s name</H3>
       <P>
         Okta sends no name unless you add it. On the application&apos;s <strong>Sign On</strong>{" "}
         tab, under <strong>Attribute statements</strong>, choose <strong>Add expression</strong>{" "}
@@ -172,15 +172,18 @@ function IamOktaPage() {
         caption="Okta: Sign On → Attribute statements. The names are used as they arrive; without them each person is asked for theirs at the first sign-in."
       />
 
-      <H3 id="assign">4. Assign people</H3>
+      <H3 id="okta-assign">4. Assign people</H3>
       <P>
         On <strong>Assignments</strong>, choose <strong>Assign → Assign to People</strong> or{" "}
         <strong>Assign to Groups</strong>. Only the people assigned can sign in; anyone else is told
-        so by Okta. If you also mean to push groups, read <a href="#groups">Push groups</a> first:
-        Okta needs a different group for that.
+        so by Okta. If you also mean to push groups, read{" "}
+        <DocLink to="/docs/iam/okta" hash="okta-groups">
+          Push groups
+        </DocLink>{" "}
+        first: Okta needs a different group for that.
       </P>
 
-      <H3 id="add-provider">5. Add Okta here</H3>
+      <H3 id="okta-add-provider">5. Add Okta here</H3>
       <P>
         Still on <strong>Sign On</strong>, copy the <strong>Metadata URL</strong>.
       </P>
@@ -222,7 +225,7 @@ function IamOktaPage() {
         would have no way in.
       </Callout>
 
-      <H2 id="scim">Create and deactivate people from Okta</H2>
+      <H2 id="okta-scim">Create and deactivate people from Okta</H2>
       <Steps
         items={[
           {
@@ -265,7 +268,7 @@ function IamOktaPage() {
         caption="Okta: Provisioning → Integration, saved."
       />
 
-      <H3 id="to-app">Turn on what Okta may do</H3>
+      <H3 id="okta-to-app">Turn on what Okta may do</H3>
       <P>
         Okta saves the connection with every action <strong>off</strong>, and says nothing about it.
         On <strong>Provisioning → To App → Edit</strong>, enable <strong>Create Users</strong>,{" "}
@@ -287,7 +290,7 @@ function IamOktaPage() {
         here is matched by address, not made twice.
       </P>
 
-      <H2 id="groups">Push groups</H2>
+      <H2 id="okta-groups">Push groups</H2>
       <P>
         A pushed group is a group in Admin → IAM → Groups, so model rules, grants and budgets on it
         apply to whoever Okta puts in it. On the application&apos;s <strong>Push Groups</strong> tab
@@ -310,7 +313,7 @@ function IamOktaPage() {
         Active menu sends the whole list again and removes them.
       </Callout>
 
-      <H2 id="what-happens">What happens here when Okta changes something</H2>
+      <H2 id="okta-what-happens">What happens here when Okta changes something</H2>
       <Table
         headers={["In Okta", "Here"]}
         rows={[
@@ -350,7 +353,7 @@ function IamOktaPage() {
         Admin → IAM → Users.
       </P>
 
-      <H2 id="troubleshooting">When something does not work</H2>
+      <H2 id="okta-troubleshooting">When something does not work</H2>
       <Table
         headers={["What you see", "What to change"]}
         rows={[

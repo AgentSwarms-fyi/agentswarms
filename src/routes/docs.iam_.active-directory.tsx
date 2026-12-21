@@ -56,7 +56,7 @@ function IamActiveDirectoryPage() {
         identity provider that reads the directory, and you may have one already.
       </P>
 
-      <H2 id="which">Choose what stands in front</H2>
+      <H2 id="ad-which">Choose what stands in front</H2>
       <Table
         headers={["If you have", "Use", "Signing in", "Accounts and groups"]}
         rows={[
@@ -84,30 +84,30 @@ function IamActiveDirectoryPage() {
           ],
           [
             "Windows Server only",
-            <a key="f" href="#ad-fs">
+            <DocLink key="f" to="/docs/iam/active-directory" hash="ad-fs">
               AD FS
-            </a>,
+            </DocLink>,
             "Yes",
             "No: accounts are made at the first sign-in",
           ],
           [
             "None of these, or everything must stay on your own network",
-            <a key="s" href="#authentik">
+            <DocLink key="s" to="/docs/iam/active-directory" hash="ad-authentik">
               A provider you run yourself
-            </a>,
+            </DocLink>,
             "Yes",
             "Yes, by SCIM",
           ],
         ]}
       />
       <Callout kind="info" title="What this page was tested with">
-        On 21 December 2026, against this version: a Samba 4 domain controller, which speaks Active
+        On 21 December 2026, against version 2.2.1: a Samba 4 domain controller, which speaks Active
         Directory&apos;s own protocols, and an OpenLDAP 2.6 server, both read by authentik 2026.11,
         an open-source identity provider. Windows Server, AD FS and Microsoft Entra ID were not at
         hand. For Entra ID, the SCIM checks Microsoft publishes were run against this app and pass.
       </Callout>
 
-      <H2 id="authentik">A provider you run yourself</H2>
+      <H2 id="ad-authentik">A provider you run yourself</H2>
       <P>
         The steps below use authentik. Another provider that reads LDAP and speaks SAML and SCIM is
         set up the same way: the words on its screens differ, the values do not.
@@ -129,12 +129,15 @@ function IamActiveDirectoryPage() {
           </>,
           <>
             Everyone who is to sign in has an email address in the directory. See{" "}
-            <a href="#particulars">below</a> for those who do not.
+            <DocLink to="/docs/iam/active-directory" hash="ad-particulars">
+              below
+            </DocLink>{" "}
+            for those who do not.
           </>,
         ]}
       />
 
-      <H3 id="read">1. Read the directory</H3>
+      <H3 id="ad-read">1. Read the directory</H3>
       <P>
         In authentik:{" "}
         <strong>Directory → Federation and Social login → New Source → LDAP Source</strong>.
@@ -209,7 +212,7 @@ function IamActiveDirectoryPage() {
         tells this app. When it cannot wait, run the sync, or ban them in Admin → IAM → Users.
       </Callout>
 
-      <H3 id="saml">2. Make the application</H3>
+      <H3 id="ad-saml">2. Make the application</H3>
       <P>
         <strong>Applications → Applications → New Application → with New Provider…</strong>: name it{" "}
         <C>AgentSwarms</C>, choose <strong>SAML Provider</strong>, and copy the two addresses from
@@ -235,7 +238,7 @@ function IamActiveDirectoryPage() {
         caption="authentik: the SAML provider, for an install at ai.example.com."
       />
 
-      <H3 id="add-provider">3. Add it here</H3>
+      <H3 id="ad-add-provider">3. Add it here</H3>
       <Steps
         items={[
           {
@@ -264,7 +267,7 @@ function IamActiveDirectoryPage() {
         caption="authentik: the provider's metadata."
       />
 
-      <H3 id="scim">4. Let the directory make and close accounts</H3>
+      <H3 id="ad-scim">4. Let the directory make and close accounts</H3>
       <P>
         Without this, people get an account at their first sign-in and leavers have to be banned
         here by hand. With it, the directory decides both.
@@ -293,7 +296,7 @@ function IamActiveDirectoryPage() {
         caption="authentik: the SCIM provider."
       />
 
-      <H3 id="who">5. Choose who and which groups</H3>
+      <H3 id="ad-who">5. Choose who and which groups</H3>
       <P>
         Do this before the first sync if you can. By default authentik sends everybody it knows, and
         every group, down to Windows&apos; own <C>DnsAdmins</C>.
@@ -318,7 +321,7 @@ function IamActiveDirectoryPage() {
         height={508}
         caption="authentik: only the selected groups are sent."
       />
-      <Callout kind="danger" title="Narrowing it later takes away what was there">
+      <Callout kind="warn" title="Narrowing it later takes away what was there">
         A group you stop sending is deleted here, with the model rules, shares and budgets made on
         it: there is no recovering those. A person who loses the application is deleted here too;
         their account and work are kept for the recovery window (30 days unless changed), under
@@ -326,7 +329,7 @@ function IamActiveDirectoryPage() {
         again.
       </Callout>
 
-      <H2 id="particulars">How a directory shows up here</H2>
+      <H2 id="ad-particulars">How a directory shows up here</H2>
       <Table
         headers={["In the directory", "Here"]}
         rows={[
@@ -404,7 +407,7 @@ function IamActiveDirectoryPage() {
         ]}
       />
 
-      <H2 id="troubleshooting">When something does not work</H2>
+      <H2 id="ad-troubleshooting">When something does not work</H2>
       <Table
         headers={["What you see", "What to change"]}
         rows={[

@@ -325,8 +325,8 @@ keys in `.env` (hosted, or the self-hosted stack below):
 
 ```bash
 git clone https://github.com/AgentSwarms-fyi/agentswarms.git && cd agentswarms
-git checkout v2.2.0
-cp .env.example .env      # your Supabase keys, and AGENTSWARMS_VERSION=2.2.0
+git checkout v2.2.1
+cp .env.example .env      # your Supabase keys, and AGENTSWARMS_VERSION=2.2.1
 bash scripts/setup.sh     # pulls the release's images, starts every service  →  http://localhost:8080
 ```
 

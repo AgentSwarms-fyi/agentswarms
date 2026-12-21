@@ -3428,6 +3428,13 @@ export const DOCS_TEXT: DocsTextSection[] = [
  {
   "route": "/docs/iam",
   "page": "Access control",
+  "id": "guide",
+  "heading": "In this guide",
+  "text": "This page covers people, groups and what they may use. Signing in through your own organisation has a page for each kind of identity provider, with every screen. People and permissions: On this page: who is here, what each may use, and which rows they see. Add, ban, delete and recover people; Choose who may run which model; Share data, read-only; Limit rows and columns. Okta: Sign in, and let Okta create and deactivate people. Sign in with Okta; Provision people; Push groups. Auth0: Sign in, and keep out addresses nobody has proved. Sign in with Auth0; Decide who may sign in. Active Directory and LDAP: Windows passwords, through a provider that reads the directory. Choose what stands in front; Set up a provider of your own; See how leavers and groups behave."
+ },
+ {
+  "route": "/docs/iam",
+  "page": "Access control",
   "id": "iam-prereqs",
   "heading": "Before you begin",
   "text": "A superadmin account: the one named by ADMIN_EMAIL, or one a superadmin has promoted. Admin → IAM is not in anyone else's menu. The email addresses of the people to add, and the groups you will put them in. Grants, model rules and budgets are easiest to keep right on groups. For single sign-on, your identity provider's SAML details; for row filters that differ per person, the attribute names you will use, such as region."
@@ -3568,56 +3575,56 @@ export const DOCS_TEXT: DocsTextSection[] = [
  {
   "route": "/docs/iam/active-directory",
   "page": "Access control · Active Directory & LDAP",
-  "id": "which",
+  "id": "ad-which",
   "heading": "Choose what stands in front",
-  "text": "If you have Use Signing in Accounts and groups: Microsoft 365, with Active Directory synced to it — Microsoft Entra ID — Yes — Yes, by SCIM. Okta, with its Active Directory agent — Okta — Yes — Yes, by SCIM. Auth0, with its AD/LDAP connector — Auth0 — Yes — No: accounts are made at the first sign-in. Windows Server only — AD FS — Yes — No: accounts are made at the first sign-in. None of these, or everything must stay on your own network — A provider you run yourself — Yes — Yes, by SCIM. On 21 December 2026, against this version: a Samba 4 domain controller, which speaks Active Directory's own protocols, and an OpenLDAP 2.6 server, both read by authentik 2026.11, an open-source identity provider. Windows Server, AD FS and Microsoft Entra ID were not at hand. For Entra ID, the SCIM checks Microsoft publishes were run against this app and pass."
+  "text": "If you have Use Signing in Accounts and groups: Microsoft 365, with Active Directory synced to it — Microsoft Entra ID — Yes — Yes, by SCIM. Okta, with its Active Directory agent — Okta — Yes — Yes, by SCIM. Auth0, with its AD/LDAP connector — Auth0 — Yes — No: accounts are made at the first sign-in. Windows Server only — AD FS — Yes — No: accounts are made at the first sign-in. None of these, or everything must stay on your own network — A provider you run yourself — Yes — Yes, by SCIM. On 21 December 2026, against version 2.2.1: a Samba 4 domain controller, which speaks Active Directory's own protocols, and an OpenLDAP 2.6 server, both read by authentik 2026.11, an open-source identity provider. Windows Server, AD FS and Microsoft Entra ID were not at hand. For Entra ID, the SCIM checks Microsoft publishes were run against this app and pass."
  },
  {
   "route": "/docs/iam/active-directory",
   "page": "Access control · Active Directory & LDAP",
-  "id": "authentik",
+  "id": "ad-authentik",
   "heading": "A provider you run yourself",
   "text": "The steps below use authentik. Another provider that reads LDAP and speaks SAML and SCIM is set up the same way: the words on its screens differ, the values do not. You are a superadmin here, and an admin of the identity provider. SAML is on. The AWS deployments, the Helm chart on EKS and scripts/setup-selfhosted.sh turn it on; Admin → IAM → SSO says so if it is not. The provider reaches a domain controller on port 636 (LDAPS), and this app over HTTPS. None of it has to be on the internet. A user in the directory for the provider to read it with. An ordinary user is enough: give it no groups and a password that does not expire. Everyone who is to sign in has an email address in the directory. See below for those who do not."
  },
  {
   "route": "/docs/iam/active-directory",
   "page": "Access control · Active Directory & LDAP",
-  "id": "read",
+  "id": "ad-read",
   "heading": "1. Read the directory",
   "text": "In authentik: Directory → Federation and Social login → New Source → LDAP Source. Field Active Directory OpenLDAP and others: Server URI — ldaps://dc1.corp.example.com — ldaps://ldap.example.com. TLS Verification Certificate — The certificate authority that signed the domain controller's certificate. Left empty, any server that answers at that address is believed. — The same. Bind CN — svc-reader@corp.example.com — cn=reader,dc=example,dc=com. Base DN — DC=corp,DC=example,DC=com — dc=example,dc=com. User Property Mappings — The Default and Active Directory ones — The Default and OpenLDAP ones. Group Property Mappings — LDAP Mapping: Name — OpenLDAP Mapping: cn. With the other one every group is skipped. User object filter — (&(objectClass=user)(!(objectClass=computer))(!(isCriticalSystemObject=TRUE))) — (objectClass=inetOrgPerson). Group object filter — (&(objectClass=group)(!(isCriticalSystemObject=TRUE))) — (objectClass=groupOfNames). Object uniqueness field — objectSid — entryUUID. authentik: the connection to the domain controller. authentik: which users and groups are read. The filters leave out computers and Windows' own accounts. Save, then open the source. Its Sync status says when it last read the directory, and the row under Schedule has a button that reads it now. The people are in Directory → Users a moment later. By itself it reads every two hours. Someone disabled in the directory cannot sign in again from that moment, since the domain controller checks the password. A session they already have here lasts until the next sync tells this app. When it cannot wait, run the sync, or ban them in Admin → IAM → Users."
  },
  {
   "route": "/docs/iam/active-directory",
   "page": "Access control · Active Directory & LDAP",
-  "id": "saml",
+  "id": "ad-saml",
   "heading": "2. Make the application",
   "text": "Applications → Applications → New Application → with New Provider…: name it AgentSwarms, choose SAML Provider, and copy the two addresses from Admin → IAM → SSO. Field in authentik Set it to: ACS URL — https://<your address>/auth/v1/sso/saml/acs. Audience — https://<your address>/auth/v1/sso/saml/metadata. Signing Certificate — authentik's own, or one of yours, with Sign assertions on. Property mappings — Leave the default ones. The email address and the name are read from them. authentik: the SAML provider, for an install at ai.example.com."
  },
  {
   "route": "/docs/iam/active-directory",
   "page": "Access control · Active Directory & LDAP",
-  "id": "add-provider",
+  "id": "ad-add-provider",
   "heading": "3. Add it here",
   "text": "1. authentik: open the provider, and Download its metadata. It is under Related objects on the provider's page. 2. Here: Admin → IAM → SSO → Add provider → Entra ID, Google or another. Choose Paste metadata XML and paste the file. An address works too, if this install can reach the provider over HTTPS. List your email domains: the part after the @ in people's email addresses, which need not be the Windows domain. 3. Turn on “Show ‘Continue with single sign-on’ on the login page”. It is at the top of the same tab. 4. Try it in a private window. Continue with single sign-on, enter the work email, then sign in as you do to Windows. You land on the dashboard. Somebody who has no account yet gets one, and is shown their name to confirm. authentik: the provider's metadata."
  },
  {
   "route": "/docs/iam/active-directory",
   "page": "Access control · Active Directory & LDAP",
-  "id": "scim",
+  "id": "ad-scim",
   "heading": "4. Let the directory make and close accounts",
   "text": "Without this, people get an account at their first sign-in and leavers have to be banned here by hand. With it, the directory decides both. 1. Here: mint a token. Admin → IAM → SSO → Provisioning (SCIM). Label it, for example “authentik”, choose Mint token and copy it: it is shown once. 2. authentik: Applications → Providers → New Provider → SCIM Provider. URL: https://<your address>/api/scim/v2. Authentication mode Token, with the token pasted on its own. Leave Compatibility Mode at Default. 3. authentik: give it to the application. Edit the AgentSwarms application and choose the SCIM provider under Backchannel Providers. The first sync starts. authentik: the SCIM provider."
  },
  {
   "route": "/docs/iam/active-directory",
   "page": "Access control · Active Directory & LDAP",
-  "id": "who",
+  "id": "ad-who",
   "heading": "5. Choose who and which groups",
   "text": "Do this before the first sync if you can. By default authentik sends everybody it knows, and every group, down to Windows' own DnsAdmins. To choose Where in authentik: Who may use this app, and so who is sent — The application → Policy / Group / User Bindings → Create or bind…, and choose a group. With no binding, everybody. Which groups are sent — The SCIM provider → Edit → Group Filter. With none selected, all of them. authentik: only the selected groups are sent. A group you stop sending is deleted here, with the model rules, shares and budgets made on it: there is no recovering those. A person who loses the application is deleted here too; their account and work are kept for the recovery window (30 days unless changed), under Admin → IAM → Users → Recover, and come back by themselves if the provider sends the person again."
  },
  {
   "route": "/docs/iam/active-directory",
   "page": "Access control · Active Directory & LDAP",
-  "id": "particulars",
+  "id": "ad-particulars",
   "heading": "How a directory shows up here",
   "text": "In the directory Here: A person is added — An account is made at the next sync, under their name. No mail is sent. The sign-in name is not the email address (ada.lopez, ada@example.com) — Fine. The account is known by the email address; the person types the Windows name at the provider. A person has no email address — No account. Service desks and shop floors often have such users: give them an address, or an account made by hand here. A name or an email address changes — The same account follows, and single sign-on opens it under the new address. Someone is put in a group, or taken out — The group here follows at the next sync. A group is inside another group — Only direct members count. Someone who is in Platform, and Platform in Engineering, is in Platform here and not in Engineering. Make rules on the group people are in. An account is disabled — Deactivated here, and signed out everywhere, seconds after the sync. Enabled again, it is the same account with its groups and work. An account is deleted, not disabled — Nothing by itself. The person cannot sign in again, but the account here stays active and a session goes on. authentik sends no word of it, even with Delete Not Found Objects on. Disable leavers, let it sync, and delete them later; or ban them here. A password is changed — Nothing changes here. Active Directory itself goes on accepting the old password for up to an hour, a Windows default. To shut somebody out now, disable the account. The person is the root admin or another superadmin here — Never deactivated or deleted by the directory. Demote the account here first. Admin → IAM → Users: people and groups from the directory. Dan was disabled there. Eve lost the application at the provider, and can be recovered."
  },
@@ -3631,7 +3638,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
  {
   "route": "/docs/iam/active-directory",
   "page": "Access control · Active Directory & LDAP",
-  "id": "troubleshooting",
+  "id": "ad-troubleshooting",
   "heading": "When something does not work",
   "text": "What you see What to change: The provider cannot connect: “strong(er) authentication required” — The domain controller refuses a password sent in the clear, as it should. Use ldaps://, or StartTLS. OpenLDAP groups do not arrive; authentik logs “Name was not set by propertymappings” — authentik: the source's Group Property Mappings must be the OpenLDAP one, cn. authentik logs “userName (or a primary email) must be an email address” — Our answer for someone without an email address in the directory. Add one, or leave them out with the user filter or a binding. “… is not set up for your email address's domain” — Here: edit the provider and add the domain of the email address, not of Windows. “Invalid password” at the provider, and the password is right — The account is disabled or locked in the directory. “Signing in took too long, so it was stopped” — Try again. A sign-in has ten minutes at the provider, two on an install whose Auth service is not set up by us. Someone vanished from Admin → IAM → Users, or is listed as Deleted — They lost the application at the provider: check its bindings. Give it back there, or Recover here. Changes take hours to arrive — The provider reads the directory every two hours. Run the source's schedule by hand to see one now. Access control: what groups from the directory can be given here. Okta and Auth0: the same, screen by screen, when one of them reads your directory. Deploying on AWS: where terraform output single_sign_on gives the two addresses."
  },
@@ -3640,7 +3647,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Access control · Auth0",
   "id": "",
   "heading": "Access control · Auth0",
-  "text": "Set up Auth0 as the identity provider: people sign in with the account they have there, and only with an email address Auth0 has verified. Part of the Access control guide. Auth0 signs people in over SAML. It does not send people to applications over SCIM, so an account is made here the first time each person signs in, and groups are kept here. The steps and screens below were followed on a real Auth0 tenant on 21 December 2026, against this version."
+  "text": "Set up Auth0 as the identity provider: people sign in with the account they have there, and only with an email address Auth0 has verified. Part of the Access control guide. Auth0 signs people in over SAML. It does not send people to applications over SCIM, so an account is made here the first time each person signs in, and groups are kept here. The steps and screens below were followed on a real Auth0 tenant on 21 December 2026, against version 2.2.1."
  },
  {
   "route": "/docs/iam/auth0",
@@ -3652,72 +3659,72 @@ export const DOCS_TEXT: DocsTextSection[] = [
  {
   "route": "/docs/iam/auth0",
   "page": "Access control · Auth0",
-  "id": "create-app",
+  "id": "auth0-create-app",
   "heading": "1. Create the application",
   "text": "In the Auth0 dashboard, open Applications → Applications and choose Create Application. Name it AgentSwarms, pick Regular Web Application, then Create. Auth0: Create application, with Regular Web Application chosen."
  },
  {
   "route": "/docs/iam/auth0",
   "page": "Access control · Auth0",
-  "id": "addon",
+  "id": "auth0-addon",
   "heading": "2. Turn on the SAML addon",
   "text": "On the application's Addons tab, choose SAML2 Web App. Auth0: Addons. The switch turns green once the addon is enabled. In its Settings, Application Callback URL is the only thing to fill in: Field in Auth0 Set it to Why: Application Callback URL — https://<your address>/auth/v1/sso/saml/acs — Where Auth0 sends the person back. Admin → IAM → SSO → Add provider → Auth0 shows this install's own, with a copy button. Settings (the code box) — Leave it as it is — Auth0 takes the audience from this app's request, and its default attributes carry the email address, the name and whether the address is verified. Auth0: the addon's settings, for an install at ai.example.com. Enable is at the bottom of the same window. Scroll to the bottom and choose Enable."
  },
  {
   "route": "/docs/iam/auth0",
   "page": "Access control · Auth0",
-  "id": "metadata",
+  "id": "auth0-metadata",
   "heading": "3. Copy the metadata address",
   "text": "On the addon's Usage tab, copy the link address of Download beside Identity Provider Metadata (right-click → Copy link address). It looks like https://<tenant>.eu.auth0.com/samlp/metadata/<client-id>. Auth0: the addon's Usage tab."
  },
  {
   "route": "/docs/iam/auth0",
   "page": "Access control · Auth0",
-  "id": "add-provider",
+  "id": "auth0-add-provider",
   "heading": "4. Add Auth0 here",
   "text": "1. Admin → IAM → SSO → Add provider → Auth0. Paste the metadata address, and list the email domains your people sign in with, separated by commas. An address on any other domain is refused, whatever Auth0 says. 2. Turn on “Show ‘Continue with single sign-on’ on the login page”. It is at the top of the same tab. 3. Try it in a private window. Continue with single sign-on, enter a work email, sign in at Auth0. You land on the dashboard, under your own name. Admin → IAM → SSO → Add provider → Auth0. Below: the email domains. Turn it on once a sign-in through Auth0 has worked. From then on a password or social sign-in here gets no token, and sessions begun with one end within the hour. The root admin keeps its password, at /login?native=1, for the day Auth0 is unreachable."
  },
  {
   "route": "/docs/iam/auth0",
   "page": "Access control · Auth0",
-  "id": "who",
+  "id": "auth0-who",
   "heading": "Decide who may sign in",
   "text": "Auth0 was made for the public as much as for staff, and its defaults show it: anyone may make themselves an account in a new tenant's database, and every account in a connection the application uses may sign in to it. Nothing has to be assigned. Three things keep strangers out."
  },
  {
   "route": "/docs/iam/auth0",
   "page": "Access control · Auth0",
-  "id": "sign-ups",
+  "id": "auth0-sign-ups",
   "heading": "Turn off sign-ups at Auth0",
   "text": "Authentication → Database, your connection, Disable Sign Ups. People are then made in the dashboard or by your own tools. Auth0: off, as a new tenant has it. Turn it on."
  },
  {
   "route": "/docs/iam/auth0",
   "page": "Access control · Auth0",
-  "id": "connections",
+  "id": "auth0-connections",
   "heading": "Leave on only the connections you mean",
   "text": "The application's Connections tab lists where its people may come from. A new application in a new tenant starts with the database and Google. Turn off what your people do not use."
  },
  {
   "route": "/docs/iam/auth0",
   "page": "Access control · Auth0",
-  "id": "verified",
+  "id": "auth0-verified",
   "heading": "Only a verified address opens an account",
   "text": "An account here is known by its email address, so an address nobody has proved must not open one. Auth0 says with every sign-in whether it has verified the person's address. When it says no, the sign-in is refused, and the person is told why: Refused: Auth0 said the address is not verified. Where the person comes from How their address becomes verified: Auth0's own database — They open the link in Auth0's verification email. Or, for someone you know: User Management → Users → the person → Edit under their email → Set email as verified. Google and other social sign-ins — The provider says so. Nothing to do. Microsoft Entra ID or AD FS, connected to Auth0 — Auth0 calls every such address unverified unless told otherwise. In the connection's settings, set Email Verification to always set it to true. Do that only for a directory you run. Auth0: a person whose address is not verified. Auth0: Edit → Set email as verified. Those versions did not read what Auth0 says about the address: someone who signed themselves up at your Auth0 with a colleague's address, on one of your domains, was signed in to that colleague's account. Upgrade, apply the migrations, and look in Auth0 for people marked Unverified on your domains. A sign-in like that is refused from then on. To end the sessions of an account it may have reached, ban it in Admin → IAM → Users and unban it."
  },
  {
   "route": "/docs/iam/auth0",
   "page": "Access control · Auth0",
-  "id": "what-happens",
+  "id": "auth0-what-happens",
   "heading": "What happens here when something changes at Auth0",
   "text": "At Auth0 Here: Someone signs in for the first time — An account is made, under their Auth0 name. Closed public sign-up does not stop it; a missing seat does. Someone signs in whose address has an account here — The same account opens, if an admin made it or its address was confirmed. It keeps the name it had. Their address becomes verified — The next sign-in works. Nothing to do here. They are blocked or deleted — They cannot sign in again. A session they have here goes on until it ends, because Auth0 tells applications nothing: ban them in Admin → IAM → Users too, which ends it at once. They join or leave an Auth0 role or organisation — Nothing. Groups are kept in Admin → IAM → Groups."
  },
  {
   "route": "/docs/iam/auth0",
   "page": "Access control · Auth0",
-  "id": "troubleshooting",
+  "id": "auth0-troubleshooting",
   "heading": "When something does not work",
-  "text": "What you see What to change: “Your sign-in provider says your email address is not verified” — Auth0: verify the address, or the connection's Email Verification setting. See above. “… is not set up for your email address's domain” — Here: edit the provider and add the domain. “An account with this email address already exists here …” — Here: the provider's row says how many accounts are not linked. Review, and link the ones you know. “Signing in took too long, so it was stopped” — Try again. A sign-in has ten minutes at the provider, two on an install whose Auth service is not set up by us; signing up there and finding a verification email can take longer. Auth0 says the callback URL is wrong, or the person lands on an empty page — Auth0: Addons → SAML2 Web App → Settings. The address must end in /auth/v1/sso/saml/acs, with nothing after it. Auth0 says “Wrong email or password” — The person has no account in that Auth0 connection. Make one there: an account here is not one there. Sign-ins stopped after Auth0's signing certificate was rotated — Here: edit the provider and give it the new metadata, from the same address. Auth0 keeps its side in Monitoring → Logs. Ours is in the audit log. Access control: groups, model rules and shares for the people who sign in. Active Directory and LDAP: when Auth0, or another provider, stands in front of a directory of your own."
+  "text": "What you see What to change: “Your sign-in provider says your email address is not verified” — Auth0: verify the address, or the connection's Email Verification setting. See above. “… is not set up for your email address's domain” — Here: edit the provider and add the domain. “An account with this email address already exists here …” — Here: the provider's row says how many accounts are not linked. Review, and link the ones you know. “Signing in took too long, so it was stopped” — Try again. A sign-in has ten minutes at the provider, two on an install whose Auth service is not set up by us; signing up there and finding a verification email can take longer. Auth0 says the callback URL is wrong, or the person lands on an empty page — Auth0: Addons → SAML2 Web App → Settings. The address must end in /auth/v1/sso/saml/acs, with nothing after it. Auth0 says “Wrong email or password” — The person has no account in that Auth0 connection. Make one there: an account here is not one there. Sign-ins stopped after Auth0's signing certificate was rotated — Here: edit the provider and give it the new metadata, from the same address. Auth0 keeps its side in its Logs page, under Monitoring. Ours is in the audit log. Access control: groups, model rules and shares for the people who sign in. Active Directory and LDAP: when Auth0, or another provider, stands in front of a directory of your own."
  },
  {
   "route": "/docs/iam/okta",
@@ -3736,70 +3743,70 @@ export const DOCS_TEXT: DocsTextSection[] = [
  {
   "route": "/docs/iam/okta",
   "page": "Access control · Okta",
-  "id": "create-app",
+  "id": "okta-create-app",
   "heading": "1. Create the application",
   "text": "In the Okta admin console, open Applications → Applications and choose Create App Integration. Pick SAML 2.0, then Next, and name it AgentSwarms. Okta: Create app integration, with SAML 2.0 selected."
  },
  {
   "route": "/docs/iam/okta",
   "page": "Access control · Okta",
-  "id": "configure-saml",
+  "id": "okta-configure-saml",
   "heading": "2. Configure SAML",
   "text": "Admin → IAM → SSO → Add provider → Okta shows this install's two addresses with copy buttons. Two more fields have to change from Okta's defaults. Field in Okta Set it to Why: Single sign-on URL — https://<your address>/auth/v1/sso/saml/acs — Where Okta sends the person back. Leave “Use this for Recipient URL and Destination URL” ticked. Audience URI (SP Entity ID) — https://<your address>/auth/v1/sso/saml/metadata — Who the sign-in is meant for. It must match exactly. Name ID format — EmailAddress — Required. With Okta's default, Unspecified, no email address arrives and every sign-in is refused. Application username — Email — The address the account here is known by. With Okta's default, Okta username, a person whose username is not their email address gets an account under the username. Default RelayState — Leave empty — Not used. Okta: Configure SAML, filled in for an install at ai.example.com. Next, tick “This is an internal app that we have created”, then Finish."
  },
  {
   "route": "/docs/iam/okta",
   "page": "Access control · Okta",
-  "id": "names",
+  "id": "okta-names",
   "heading": "3. Send the person's name",
   "text": "Okta sends no name unless you add it. On the application's Sign On tab, under Attribute statements, choose Add expression twice: Name Expression: firstName — user.profile.firstName. lastName — user.profile.lastName. Okta: Sign On → Attribute statements. The names are used as they arrive; without them each person is asked for theirs at the first sign-in."
  },
  {
   "route": "/docs/iam/okta",
   "page": "Access control · Okta",
-  "id": "assign",
+  "id": "okta-assign",
   "heading": "4. Assign people",
   "text": "On Assignments, choose Assign → Assign to People or Assign to Groups. Only the people assigned can sign in; anyone else is told so by Okta. If you also mean to push groups, read Push groups first: Okta needs a different group for that."
  },
  {
   "route": "/docs/iam/okta",
   "page": "Access control · Okta",
-  "id": "add-provider",
+  "id": "okta-add-provider",
   "heading": "5. Add Okta here",
   "text": "Still on Sign On, copy the Metadata URL. Okta: Sign On → Metadata details. 1. Admin → IAM → SSO → Add provider → Okta. Paste the Metadata URL, and list the email domains your people sign in with, separated by commas. An address on any other domain is refused, whatever Okta says. 2. Turn on “Show ‘Continue with single sign-on’ on the login page”. It is at the top of the same tab. 3. Try it in a private window. Continue with single sign-on, enter a work email, sign in at Okta. You land on the dashboard, under your own name. Admin → IAM → SSO → Add provider → Okta. Below: the metadata URL and the email domains. Turn it on once a sign-in through Okta has worked. From then on a password or social sign-in gets no token, and sessions begun with one end within the hour. The root admin keeps its password, at /login?native=1, for the day Okta is unreachable. Accounts people signed up themselves may be listed under the provider as not linked: review them first, since they would have no way in."
  },
  {
   "route": "/docs/iam/okta",
   "page": "Access control · Okta",
-  "id": "scim",
+  "id": "okta-scim",
   "heading": "Create and deactivate people from Okta",
   "text": "1. Okta: turn provisioning on. On the application's General tab, App Settings → Edit → Provisioning: SCIM → Save. A Provisioning tab appears. 2. Here: mint a token. Admin → IAM → SSO → Provisioning (SCIM). Label it, for example “Okta production”, choose Mint token and copy it: it is shown once. The card has the base URL too. 3. Okta: Provisioning → Integration → Edit. Fill in the connection as below, choose Test Connector Configuration, then Save. Field in Okta Set it to: SCIM connector base URL — https://<your address>/api/scim/v2. Unique identifier field for users — userName. Supported provisioning actions — Push New Users, Push Profile Updates and Push Groups. The two Import actions only let Okta read who is here. Authentication Mode — HTTP Header. Authorization — The token, on its own: Okta adds the word Bearer. Okta: Provisioning → Integration, saved."
  },
  {
   "route": "/docs/iam/okta",
   "page": "Access control · Okta",
-  "id": "to-app",
+  "id": "okta-to-app",
   "heading": "Turn on what Okta may do",
   "text": "Okta saves the connection with every action off, and says nothing about it. On Provisioning → To App → Edit, enable Create Users, Update User Attributes and Deactivate Users, then Save. Leave Sync Password off: this app takes no passwords from a provider. Okta: Provisioning → To App. The first three on, Sync Password off. People assigned from now on are created within a few seconds. Those assigned before provisioning was on have a red mark on the Assignments tab: Provision User there sends them too. Someone who already has an account here is matched by address, not made twice."
  },
  {
   "route": "/docs/iam/okta",
   "page": "Access control · Okta",
-  "id": "groups",
+  "id": "okta-groups",
   "heading": "Push groups",
   "text": "A pushed group is a group in Admin → IAM → Groups, so model rules, grants and budgets on it apply to whoever Okta puts in it. On the application's Push Groups tab choose Push Groups → Find groups by name, pick the group, leave Create Group and Save. Okta: Push Groups. Push now is in the Active menu. Okta does not support one group doing both. When a person leaves such a group, Okta takes away the application and updates the group at the same moment, and the group it sends still has them in it: they are deactivated here, but stay listed in the group, and would have its access again if they were reactivated. Assign the application with one group (or to people directly) and push others. If it has happened, Push now in the group's Active menu sends the whole list again and removes them."
  },
  {
   "route": "/docs/iam/okta",
   "page": "Access control · Okta",
-  "id": "what-happens",
+  "id": "okta-what-happens",
   "heading": "What happens here when Okta changes something",
   "text": "In Okta Here: The application is assigned to someone new — An account is made, confirmed, under their name. No invitation is sent, and closed public sign-up does not stop it. It is assigned to someone who has an account here — The same account, matched by address. Okta's name replaces the one it had. Their name or address changes — The same account follows, and single sign-on opens it under the new address. The application is taken away, or the person is deactivated in Okta — The account is deactivated and its sessions end at once: an open tab signs out by itself. What they made stays. It is assigned again — The same account works again, with its groups and everything it had. Someone joins or leaves a pushed group, or it is renamed — The group here follows within seconds. The root admin or another superadmin is deactivated — Refused: they stay active and signed in, so an Okta mistake cannot lock you out. Okta leaves a task under Dashboard → Tasks, and its log has our reason. Demote the account here first. Every change is in the audit log under the token's label, for example scim:Okta production. Okta never deletes an account here; delete one yourself in Admin → IAM → Users."
  },
  {
   "route": "/docs/iam/okta",
   "page": "Access control · Okta",
-  "id": "troubleshooting",
+  "id": "okta-troubleshooting",
   "heading": "When something does not work",
   "text": "What you see What to change: “Your organisation's sign-in did not send your email address” — Okta: General → SAML Settings → Edit → Name ID format: EmailAddress. Okta says “User is not assigned to this application” — Okta: Assignments. For someone who left, this is right. “… is not set up for your email address's domain” — Here: edit the provider and add the domain. “An account with this email address already exists here …” — Here: the provider's row says how many accounts are not linked. Review, and link the ones you know. People are asked for their name at the first sign-in — Okta: add the two attribute statements. Accounts are named after the Okta username, not the email address — Okta: Application username: Email. For people already assigned, then Sign On → Update Now. Test Connector Configuration fails — The base URL must answer from the internet, and end in /api/scim/v2. A 401 is the token: it was revoked, or pasted with the word Bearer in front. Someone is assigned but has no account here — Okta: Provisioning → To App, all three on. If they were assigned before that, Assignments → Provision User. Someone left a group in Okta but is still in it here — The same group assigns and pushes. Push now, then separate the two. Sign-ins stopped after Okta's certificate was renewed — Here: edit the provider and paste the new metadata XML, from the Metadata URL. Okta keeps its side in View Logs on the application, with our answer to each call. Ours is in the audit log. Access control: groups, model rules and shares for the people Okta sends. Deploying on AWS: where terraform output single_sign_on gives the two addresses."
  },
@@ -6790,7 +6797,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Install & deploy · AWS",
   "id": "before",
   "heading": "Before you start",
-  "text": "An AWS account and a role with administrator rights, signed in with aws sso login. Terraform 1.6 or later, or OpenTofu 1.6 or later. For vm and ecs: Docker with buildx and the AWS CLI where you run Terraform. The sandbox image is copied into your account's ECR, because a Fargate sandbox has no route to the internet and cannot pull from ghcr.io. Or copy it yourself and pass sandbox_image_override. For eks: nothing more. Terraform installs the charts itself. A published release, such as 2.2.0. A region with Graviton instances. region defaults to us-east-1, and every size runs on ARM64 (t4g and m6g at the small sizes, r7g and m7g above), which costs less for the same work. For x86, set architecture = \"X86_64\" and an x86 instance_type. For vm and ecs, room in the account's Fargate quota. Every open notebook, ETL run on the Python engine, MCP server and model scorer is a Fargate task of its own, beside the egress proxy, and a new account's Fargate On-Demand vCPU resource count can be small. A sandbox past it does not start. Check it under Service Quotas before a team starts using the install. On eks sandboxes are pods on the cluster's own sandbox nodes instead."
+  "text": "An AWS account and a role with administrator rights, signed in with aws sso login. Terraform 1.6 or later, or OpenTofu 1.6 or later. For vm and ecs: Docker with buildx and the AWS CLI where you run Terraform. The sandbox image is copied into your account's ECR, because a Fargate sandbox has no route to the internet and cannot pull from ghcr.io. Or copy it yourself and pass sandbox_image_override. For eks: nothing more. Terraform installs the charts itself. A published release, such as 2.2.1. A region with Graviton instances. region defaults to us-east-1, and every size runs on ARM64 (t4g and m6g at the small sizes, r7g and m7g above), which costs less for the same work. For x86, set architecture = \"X86_64\" and an x86 instance_type. For vm and ecs, room in the account's Fargate quota. Every open notebook, ETL run on the Python engine, MCP server and model scorer is a Fargate task of its own, beside the egress proxy, and a new account's Fargate On-Demand vCPU resource count can be small. A sandbox past it does not start. Check it under Service Quotas before a team starts using the install. On eks sandboxes are pods on the cluster's own sandbox nodes instead."
  },
  {
   "route": "/docs/self-hosting/aws",
@@ -6874,14 +6881,14 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Install & deploy · AWS",
   "id": "tiny-before",
   "heading": "Before you begin",
-  "text": "An AWS account and a role with administrator rights, and Terraform 1.6 or later. A published release, such as 2.2.0, and an e-mail address for the first admin. Optional: a domain. Without one, CloudFront's *.cloudfront.net name serves it. For a shell on the machine: the AWS CLI with its Session Manager plugin. No SSH port is open."
+  "text": "An AWS account and a role with administrator rights, and Terraform 1.6 or later. A published release, such as 2.2.1, and an e-mail address for the first admin. Optional: a domain. Without one, CloudFront's *.cloudfront.net name serves it. For a shell on the machine: the AWS CLI with its Session Manager plugin. No SSH port is open."
  },
  {
   "route": "/docs/self-hosting/aws",
   "page": "Install & deploy · AWS",
   "id": "tiny-deploy",
   "heading": "Deploy it",
-  "text": "1. Terraform builds the machine. A network with one public subnet, a t4g.xlarge (4 vCPU, 16 GB), a separate 100 GB data disk, a fixed address and, without a domain, a CloudFront distribution. Most of the 10 or so minutes is CloudFront. 2. The machine installs itself. At first boot: Docker on the data disk, then scripts/setup-selfhosted.sh, which starts Supabase, applies the migrations, creates the admin and starts every service. About 15 minutes more. To watch it, open a shell with terraform output -raw connect and run sudo tail -f /var/log/agentswarms-boot.log. The last line is AgentSwarms 2.2.0 is running at and the address. 3. Sign in. terraform output -raw admin_password_command | sh prints the password the install made; it is kept only in Secrets Manager. Open terraform output url, sign in as admin_email, and change it. With domain_name, Caddy on the machine gets a certificate from Let's Encrypt once the name points at it: give route53_zone_id and the record is made, or point an A record at terraform output public_ip yourself. Without one, CloudFront serves HTTPS, and the machine answers only CloudFront: its address ranges, carrying a secret header."
+  "text": "1. Terraform builds the machine. A network with one public subnet, a t4g.xlarge (4 vCPU, 16 GB), a separate 100 GB data disk, a fixed address and, without a domain, a CloudFront distribution. Most of the 10 or so minutes is CloudFront. 2. The machine installs itself. At first boot: Docker on the data disk, then scripts/setup-selfhosted.sh, which starts Supabase, applies the migrations, creates the admin and starts every service. About 15 minutes more. To watch it, open a shell with terraform output -raw connect and run sudo tail -f /var/log/agentswarms-boot.log. The last line is AgentSwarms 2.2.1 is running at and the address. 3. Sign in. terraform output -raw admin_password_command | sh prints the password the install made; it is kept only in Secrets Manager. Open terraform output url, sign in as admin_email, and change it. With domain_name, Caddy on the machine gets a certificate from Let's Encrypt once the name points at it: give route53_zone_id and the record is made, or point an A record at terraform output public_ip yourself. Without one, CloudFront serves HTTPS, and the machine answers only CloudFront: its address ranges, carrying a secret header."
  },
  {
   "route": "/docs/self-hosting/aws",
@@ -6902,7 +6909,7 @@ export const DOCS_TEXT: DocsTextSection[] = [
   "page": "Install & deploy · AWS",
   "id": "tiny-upgrades",
   "heading": "Upgrades and settings",
-  "text": "Change release and apply. Session Manager runs agentswarms-converge on the machine: it snapshots the data disk (before upgrading from 2.1.0 to 2.2.0), checks out the new release and reruns the installer, which keeps every secret, applies the new migrations and pulls the new images. The run's output is under Systems Manager, State Manager, in the association's history. Changing app_env and applying runs the same way, and only restarts what changed. To roll back, apply the previous release: migrations are written so the release before them runs on the newer schema. For a migration that went wrong, restore the before upgrading snapshot. The daily rotation does not remove those snapshots; delete old ones yourself."
+  "text": "Change release and apply. Session Manager runs agentswarms-converge on the machine: it snapshots the data disk (before upgrading from 2.2.0 to 2.2.1), checks out the new release and reruns the installer, which keeps every secret, applies the new migrations and pulls the new images. The run's output is under Systems Manager, State Manager, in the association's history. Changing app_env and applying runs the same way, and only restarts what changed. To roll back, apply the previous release: migrations are written so the release before them runs on the newer schema. For a migration that went wrong, restore the before upgrading snapshot. The daily rotation does not remove those snapshots; delete old ones yourself."
  },
  {
   "route": "/docs/self-hosting/aws",

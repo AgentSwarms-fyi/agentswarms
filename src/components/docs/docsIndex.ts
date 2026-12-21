@@ -3468,6 +3468,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     ],
     "headings": [
       {
+        "id": "guide",
+        "text": "In this guide",
+        "level": 2
+      },
+      {
         "id": "iam-prereqs",
         "text": "Before you begin",
         "level": 2
@@ -3585,42 +3590,42 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     ],
     "headings": [
       {
-        "id": "which",
+        "id": "ad-which",
         "text": "Choose what stands in front",
         "level": 2
       },
       {
-        "id": "authentik",
+        "id": "ad-authentik",
         "text": "A provider you run yourself",
         "level": 2
       },
       {
-        "id": "read",
+        "id": "ad-read",
         "text": "1. Read the directory",
         "level": 3
       },
       {
-        "id": "saml",
+        "id": "ad-saml",
         "text": "2. Make the application",
         "level": 3
       },
       {
-        "id": "add-provider",
+        "id": "ad-add-provider",
         "text": "3. Add it here",
         "level": 3
       },
       {
-        "id": "scim",
+        "id": "ad-scim",
         "text": "4. Let the directory make and close accounts",
         "level": 3
       },
       {
-        "id": "who",
+        "id": "ad-who",
         "text": "5. Choose who and which groups",
         "level": 3
       },
       {
-        "id": "particulars",
+        "id": "ad-particulars",
         "text": "How a directory shows up here",
         "level": 2
       },
@@ -3630,7 +3635,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "level": 2
       },
       {
-        "id": "troubleshooting",
+        "id": "ad-troubleshooting",
         "text": "When something does not work",
         "level": 2
       }
@@ -3652,57 +3657,57 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "level": 2
       },
       {
-        "id": "sign-in",
+        "id": "auth0-sign-in",
         "text": "Sign in with Auth0",
         "level": 2
       },
       {
-        "id": "create-app",
+        "id": "auth0-create-app",
         "text": "1. Create the application",
         "level": 3
       },
       {
-        "id": "addon",
+        "id": "auth0-addon",
         "text": "2. Turn on the SAML addon",
         "level": 3
       },
       {
-        "id": "metadata",
+        "id": "auth0-metadata",
         "text": "3. Copy the metadata address",
         "level": 3
       },
       {
-        "id": "add-provider",
+        "id": "auth0-add-provider",
         "text": "4. Add Auth0 here",
         "level": 3
       },
       {
-        "id": "who",
+        "id": "auth0-who",
         "text": "Decide who may sign in",
         "level": 2
       },
       {
-        "id": "sign-ups",
+        "id": "auth0-sign-ups",
         "text": "Turn off sign-ups at Auth0",
         "level": 3
       },
       {
-        "id": "connections",
+        "id": "auth0-connections",
         "text": "Leave on only the connections you mean",
         "level": 3
       },
       {
-        "id": "verified",
+        "id": "auth0-verified",
         "text": "Only a verified address opens an account",
         "level": 3
       },
       {
-        "id": "what-happens",
+        "id": "auth0-what-happens",
         "text": "What happens here when something changes at Auth0",
         "level": 2
       },
       {
-        "id": "troubleshooting",
+        "id": "auth0-troubleshooting",
         "text": "When something does not work",
         "level": 2
       }
@@ -3730,57 +3735,57 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "level": 2
       },
       {
-        "id": "sign-in",
+        "id": "okta-sign-in",
         "text": "Sign in with Okta",
         "level": 2
       },
       {
-        "id": "create-app",
+        "id": "okta-create-app",
         "text": "1. Create the application",
         "level": 3
       },
       {
-        "id": "configure-saml",
+        "id": "okta-configure-saml",
         "text": "2. Configure SAML",
         "level": 3
       },
       {
-        "id": "names",
+        "id": "okta-names",
         "text": "3. Send the person's name",
         "level": 3
       },
       {
-        "id": "assign",
+        "id": "okta-assign",
         "text": "4. Assign people",
         "level": 3
       },
       {
-        "id": "add-provider",
+        "id": "okta-add-provider",
         "text": "5. Add Okta here",
         "level": 3
       },
       {
-        "id": "scim",
+        "id": "okta-scim",
         "text": "Create and deactivate people from Okta",
         "level": 2
       },
       {
-        "id": "to-app",
+        "id": "okta-to-app",
         "text": "Turn on what Okta may do",
         "level": 3
       },
       {
-        "id": "groups",
+        "id": "okta-groups",
         "text": "Push groups",
         "level": 2
       },
       {
-        "id": "what-happens",
+        "id": "okta-what-happens",
         "text": "What happens here when Okta changes something",
         "level": 2
       },
       {
-        "id": "troubleshooting",
+        "id": "okta-troubleshooting",
         "text": "When something does not work",
         "level": 2
       }

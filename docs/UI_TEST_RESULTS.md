@@ -49,6 +49,9 @@ answers 500). Its published checks were written out as `deploy/ci/sso-scim/entra
 instead: 4 failed (a member removed the way Entra removes one emptied the group; groups were
 always answered with their members), all pass now.
 
+`deploy/ci/sso-scim/run.sh`, with Keycloak as the provider and these findings added as steps 12
+to 14, passes all 140 checks.
+
 ## 2026-12-21 — A real Okta org: single sign-on, SCIM and pushed groups
 
 The first identity provider that is not our own stand-in. An Okta Integrator org (Okta

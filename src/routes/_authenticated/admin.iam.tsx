@@ -3454,7 +3454,7 @@ function ScimCard({ token }: { token: string }) {
             Deactivate Users, which it leaves off (
             <Link
               to="/docs/iam/okta"
-              hash="scim"
+              hash="okta-scim"
               target="_blank"
               className="text-primary underline underline-offset-2"
             >

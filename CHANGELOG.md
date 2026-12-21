@@ -14,10 +14,21 @@ development branch and may be ahead of the latest tag.
 
 ## Unreleased
 
-Organisation sign-in, set up on providers that are not our own stand-in (2026-12-21): a real
-Okta org, a real Auth0 tenant, and Active Directory and LDAP behind authentik. Microsoft's
-published checks for a SCIM server ran against ours too. Signing in worked with all of them.
-What did not work, and one thing that let a stranger in, is below.
+Nothing yet.
+
+## 2.2.1 — 2026-12-21
+
+AgentSwarms 2.2.1 is a security release for installs with single sign-on, and worth taking
+soon if people can sign themselves up at your identity provider, as they can by default at
+Auth0: an address nobody had proved could open a colleague's account. It also makes sign-in
+through Okta, Auth0, Active Directory and LDAP work as documented, each with a guide to every
+screen, keeps an account the provider deletes recoverable, and stops Microsoft Entra ID from
+emptying a group when it removes one person. Agent Chat now says what failed in plain words.
+Read Upgrading before you move: 2 migrations, to apply together. An install without single
+sign-on signs up and signs in as before.
+
+Tried on a real Okta org, a real Auth0 tenant, and a simulated Active Directory and an LDAP
+server behind authentik; Microsoft's published checks for a SCIM server ran against ours too.
 
 ### Security
 

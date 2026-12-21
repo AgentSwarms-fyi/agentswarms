@@ -5,6 +5,7 @@ import {
   DocLink,
   DocsHeader,
   FieldList,
+  GuideMap,
   H2,
   H3,
   NextPrev,
@@ -57,6 +58,64 @@ function IamPage() {
         width={784}
         height={694}
         caption="Admin → IAM → Access. By default everyone can use every model; a rule narrows that for a user or group. A shared secret is usable, never readable."
+      />
+
+      <H2 id="guide">In this guide</H2>
+      <P>
+        This page covers people, groups and what they may use. Signing in through your own
+        organisation has a page for each kind of identity provider, with every screen.
+      </P>
+      <GuideMap
+        groups={[
+          {
+            title: "People and permissions",
+            body: "On this page: who is here, what each may use, and which rows they see.",
+            links: [
+              { to: "/docs/iam", hash: "users", label: "Add, ban, delete and recover people" },
+              { to: "/docs/iam", hash: "model-rules", label: "Choose who may run which model" },
+              { to: "/docs/iam", hash: "sharing", label: "Share data, read-only" },
+              { to: "/docs/iam", hash: "row-column-security", label: "Limit rows and columns" },
+            ],
+          },
+          {
+            title: "Okta",
+            body: "Sign in, and let Okta create and deactivate people.",
+            links: [
+              { to: "/docs/iam/okta", hash: "okta-sign-in", label: "Sign in with Okta" },
+              { to: "/docs/iam/okta", hash: "okta-scim", label: "Provision people" },
+              { to: "/docs/iam/okta", hash: "okta-groups", label: "Push groups" },
+            ],
+          },
+          {
+            title: "Auth0",
+            body: "Sign in, and keep out addresses nobody has proved.",
+            links: [
+              { to: "/docs/iam/auth0", hash: "auth0-sign-in", label: "Sign in with Auth0" },
+              { to: "/docs/iam/auth0", hash: "auth0-who", label: "Decide who may sign in" },
+            ],
+          },
+          {
+            title: "Active Directory and LDAP",
+            body: "Windows passwords, through a provider that reads the directory.",
+            links: [
+              {
+                to: "/docs/iam/active-directory",
+                hash: "ad-which",
+                label: "Choose what stands in front",
+              },
+              {
+                to: "/docs/iam/active-directory",
+                hash: "ad-authentik",
+                label: "Set up a provider of your own",
+              },
+              {
+                to: "/docs/iam/active-directory",
+                hash: "ad-particulars",
+                label: "See how leavers and groups behave",
+              },
+            ],
+          },
+        ]}
       />
 
       <H2 id="iam-prereqs">Before you begin</H2>
@@ -647,7 +706,7 @@ function IamPage() {
                 Okta: Provisioning → Integration → SCIM connector base URL, unique identifier{" "}
                 <C>userName</C>, authentication HTTP Header; then, under To App, turn on Create
                 Users, Update User Attributes and Deactivate Users, which Okta leaves off (
-                <DocLink to="/docs/iam/okta" hash="scim">
+                <DocLink to="/docs/iam/okta" hash="okta-scim">
                   every step
                 </DocLink>
                 ). Entra ID: Provisioning → Tenant URL + Secret token. Both test the connection at

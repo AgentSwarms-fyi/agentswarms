@@ -53,7 +53,7 @@ function IamAuth0Page() {
       </P>
       <P>
         The steps and screens below were followed on a real Auth0 tenant on 21 December 2026,
-        against this version.
+        against version 2.2.1.
       </P>
 
       <H2 id="auth0-prereqs">Before you begin</H2>
@@ -75,8 +75,8 @@ function IamAuth0Page() {
         ]}
       />
 
-      <H2 id="sign-in">Sign in with Auth0</H2>
-      <H3 id="create-app">1. Create the application</H3>
+      <H2 id="auth0-sign-in">Sign in with Auth0</H2>
+      <H3 id="auth0-create-app">1. Create the application</H3>
       <P>
         In the Auth0 dashboard, open <strong>Applications → Applications</strong> and choose{" "}
         <strong>Create Application</strong>. Name it <C>AgentSwarms</C>, pick{" "}
@@ -90,7 +90,7 @@ function IamAuth0Page() {
         caption="Auth0: Create application, with Regular Web Application chosen."
       />
 
-      <H3 id="addon">2. Turn on the SAML addon</H3>
+      <H3 id="auth0-addon">2. Turn on the SAML addon</H3>
       <P>
         On the application&apos;s <strong>Addons</strong> tab, choose <strong>SAML2 Web App</strong>
         .
@@ -132,7 +132,7 @@ function IamAuth0Page() {
         Scroll to the bottom and choose <strong>Enable</strong>.
       </P>
 
-      <H3 id="metadata">3. Copy the metadata address</H3>
+      <H3 id="auth0-metadata">3. Copy the metadata address</H3>
       <P>
         On the addon&apos;s <strong>Usage</strong> tab, copy the link address of{" "}
         <strong>Download</strong> beside <strong>Identity Provider Metadata</strong> (right-click →
@@ -147,7 +147,7 @@ function IamAuth0Page() {
         caption="Auth0: the addon's Usage tab."
       />
 
-      <H3 id="add-provider">4. Add Auth0 here</H3>
+      <H3 id="auth0-add-provider">4. Add Auth0 here</H3>
       <Steps
         items={[
           {
@@ -177,14 +177,14 @@ function IamAuth0Page() {
         keeps its password, at <C>/login?native=1</C>, for the day Auth0 is unreachable.
       </Callout>
 
-      <H2 id="who">Decide who may sign in</H2>
+      <H2 id="auth0-who">Decide who may sign in</H2>
       <P>
         Auth0 was made for the public as much as for staff, and its defaults show it: anyone may
         make themselves an account in a new tenant&apos;s database, and every account in a
         connection the application uses may sign in to it. Nothing has to be assigned. Three things
         keep strangers out.
       </P>
-      <H3 id="sign-ups">Turn off sign-ups at Auth0</H3>
+      <H3 id="auth0-sign-ups">Turn off sign-ups at Auth0</H3>
       <P>
         <strong>Authentication → Database</strong>, your connection,{" "}
         <strong>Disable Sign Ups</strong>. People are then made in the dashboard or by your own
@@ -197,13 +197,13 @@ function IamAuth0Page() {
         height={178}
         caption="Auth0: off, as a new tenant has it. Turn it on."
       />
-      <H3 id="connections">Leave on only the connections you mean</H3>
+      <H3 id="auth0-connections">Leave on only the connections you mean</H3>
       <P>
         The application&apos;s <strong>Connections</strong> tab lists where its people may come
         from. A new application in a new tenant starts with the database and Google. Turn off what
         your people do not use.
       </P>
-      <H3 id="verified">Only a verified address opens an account</H3>
+      <H3 id="auth0-verified">Only a verified address opens an account</H3>
       <P>
         An account here is known by its email address, so an address nobody has proved must not open
         one. Auth0 says with every sign-in whether it has verified the person&apos;s address. When
@@ -213,7 +213,7 @@ function IamAuth0Page() {
         src="/docs-shots/iam/auth0-refused.png"
         alt="The sign-in page saying: Your sign-in provider says your email address is not verified, so you were not signed in. Open the verification email it sent you, or ask your administrator to verify the address there, then try again."
         width={388}
-        height={240}
+        height={228}
         caption="Refused: Auth0 said the address is not verified."
       />
       <Table
@@ -244,7 +244,7 @@ function IamAuth0Page() {
         height={246}
         caption="Auth0: Edit → Set email as verified."
       />
-      <Callout kind="danger" title="If you used Auth0 with version 2.2 or earlier">
+      <Callout kind="warn" title="If you used Auth0 with version 2.2 or earlier">
         Those versions did not read what Auth0 says about the address: someone who signed themselves
         up at your Auth0 with a colleague&apos;s address, on one of your domains, was signed in to
         that colleague&apos;s account. Upgrade, apply the migrations, and look in Auth0 for people
@@ -253,7 +253,7 @@ function IamAuth0Page() {
         unban it.
       </Callout>
 
-      <H2 id="what-happens">What happens here when something changes at Auth0</H2>
+      <H2 id="auth0-what-happens">What happens here when something changes at Auth0</H2>
       <Table
         headers={["At Auth0", "Here"]}
         rows={[
@@ -277,7 +277,7 @@ function IamAuth0Page() {
         ]}
       />
 
-      <H2 id="troubleshooting">When something does not work</H2>
+      <H2 id="auth0-troubleshooting">When something does not work</H2>
       <Table
         headers={["What you see", "What to change"]}
         rows={[
@@ -285,9 +285,9 @@ function IamAuth0Page() {
             "“Your sign-in provider says your email address is not verified”",
             <>
               Auth0: verify the address, or the connection&apos;s Email Verification setting. See{" "}
-              <a key="v" href="#verified">
+              <DocLink key="v" to="/docs/iam/auth0" hash="auth0-verified">
                 above
-              </a>
+              </DocLink>
               .
             </>,
           ],
@@ -318,7 +318,7 @@ function IamAuth0Page() {
         ]}
       />
       <P>
-        Auth0 keeps its side in <strong>Monitoring → Logs</strong>. Ours is in{" "}
+        Auth0 keeps its side in its <strong>Logs</strong> page, under Monitoring. Ours is in{" "}
         <DocLink to="/docs/analytics">the audit log</DocLink>.
       </P>
       <UL>
