@@ -79,7 +79,7 @@ function Journey() {
   return (
     <div className="mt-12 grid gap-12 lg:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)] lg:gap-20">
       <div className="hidden lg:block">
-        <div className="sec-paper sticky top-[max(5rem,calc(50vh-18rem))]">
+        <div className="sec-paper sticky top-[max(6rem,calc(50vh-18rem))]">
           <SecurityPlan active={active} className="w-full max-w-[38rem]" />
         </div>
       </div>
@@ -119,15 +119,11 @@ function Journey() {
 function SecurityPage() {
   return (
     <div className="landing-silk min-h-screen overflow-x-clip text-foreground">
-      {/* No box of its own, so the bar still sticks to the page; it lends the
-          bar the dark ground's colours. */}
-      <div className="landing-band-ink sec-bar contents">
-        <SiteHeader />
-      </div>
+      <SiteHeader over />
       <main>
         {/* One dark ground for the opening and the walk inward, so the plan
             in the first screen is the plan the steps then follow. */}
-        <div className="landing-band-ink relative -mt-[4.1rem] overflow-x-clip pt-[4.1rem]">
+        <div className="landing-band-ink relative overflow-x-clip pt-[4.75rem] sm:pt-24">
           <div className="mx-auto grid max-w-7xl items-center gap-10 px-6 pb-12 pt-14 sm:px-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)] lg:gap-10 lg:pt-10">
             <div>
               <p className="font-semibold text-primary">Security first</p>

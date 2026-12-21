@@ -18,6 +18,12 @@
 #      members, deactivation (which ends the person's sessions at once), a
 #      revoked token, the root admin left alone, and strangers that cannot use
 #      up the provider's rate limit
+#   6. an organisation without single sign-on: signing up, in and out, a
+#      refresh, public sign-up closed; and the same with a provider set up but
+#      not required
+#   7. an account somebody signed up with under a colleague's address is not
+#      what that colleague's single sign-on opens, unless the address was
+#      proven (its mail, an admin, SCIM) or an admin says the account is theirs
 #
 #   bash deploy/ci/sso-scim/run.sh            KEEP=1 leaves it running, for a browser
 #   UPTO=20270108999999 bash …                 only the migrations up to that one:
@@ -238,6 +244,68 @@ sql "update public.license_state set grace_until = now() + interval '30 days'" >
 CY_ID=$(admin_user cy@acme.test "$PW" '{"provisioned_by":"admin"}')
 ok "root@acme.test (superadmin), cy@acme.test (added with a password)"
 
+signup() { # email, password: what the sign-up form sends
+  curl -s -m 30 -X POST "$PUB/auth/v1/signup" -H "apikey: $ANON" -H 'content-type: application/json' \
+    -d "{\"email\":\"$1\",\"password\":\"$2\",\"data\":{\"full_name\":\"${1%%@*}\",\"email_verified\":true}}"
+}
+grant() { # email, password
+  curl -s -m 30 -X POST "$PUB/auth/v1/token?grant_type=password" -H "apikey: $ANON" \
+    -H 'content-type: application/json' -d "{\"email\":\"$1\",\"password\":\"$2\"}"
+}
+refresh() {
+  curl -s -m 30 -X POST "$PUB/auth/v1/token?grant_type=refresh_token" -H "apikey: $ANON" \
+    -H 'content-type: application/json' -d "{\"refresh_token\":\"$1\"}"
+}
+reads() { # token: what the data API answers a signed-in read
+  curl -s -m 30 -o $DEVNULL -w '%{http_code}' "$PUB/rest/v1/profiles?select=user_id&limit=1" \
+    -H "apikey: $ANON" -H "Authorization: Bearer $1"
+}
+OWN="Own-$(openssl rand -hex 8)"
+
+step "0. an organisation without single sign-on"
+r=$(signup pat@plain.test "$OWN")
+PAT=$(echo "$r" | json "v.access_token"); PAT_ID=$(echo "$r" | json "v.user&&v.user.id")
+check "Pat signs up and is signed in: $(echo "$r" | json "v.msg||'ok'")" [ -n "$PAT" ]
+check "the data API takes the token" [ "$(reads "$PAT")" = 200 ]
+check "a profile, named: $(sql "select display_name from public.profiles where user_id = '$PAT_ID'")" [ "$(sql "select count(*) from public.profiles where user_id = '$PAT_ID'")" = 1 ]
+r=$(grant pat@plain.test "$OWN")
+check "Pat signs in with the password" [ "$(echo "$r" | json "v.user&&v.user.id")" = "$PAT_ID" ]
+check "and the session refreshes" [ -n "$(refresh "$(echo "$r" | json "v.refresh_token")" | json "v.access_token")" ]
+r=$(grant pat@plain.test "not-$OWN")
+check "a wrong password is refused: $(echo "$r" | json "v.msg")" [ -z "$(echo "$r" | json "v.access_token")" ]
+r=$(signup pat@plain.test "again-$OWN")
+check "the address cannot be signed up twice: $(echo "$r" | json "v.msg")" [ -z "$(echo "$r" | json "v.access_token")" ]
+sql "update public.iam_settings set allow_public_signup = false where id" >/dev/null
+r=$(signup quinn@plain.test "$OWN")
+check "public sign-up closed: a stranger is refused" [ -z "$(echo "$r" | json "v.access_token")" ]
+check "with no account left behind" [ "$(sql "select count(*) from auth.users where email = 'quinn@plain.test'")" = 0 ]
+check "and Pat still signs in" [ -n "$(grant pat@plain.test "$OWN" | json "v.access_token")" ]
+LEE_ID=$(admin_user lee@plain.test "$OWN" '{"provisioned_by":"admin"}')
+check "and an admin still adds people" [ "$(grant lee@plain.test "$OWN" | json "v.user&&v.user.id")" = "$LEE_ID" ]
+sql "update public.iam_settings set allow_public_signup = true where id" >/dev/null
+check "no single sign-on identity was made for anyone" [ "$(sql "select count(*) from auth.identities where provider like 'sso:%'")" = 0 ]
+
+# Before the providers: Hal signs up and opens the link in the mail Auth sent;
+# generate_link makes the same account and link, and hands the link over.
+r=$(curl -s -m 30 -X POST "$PUB/auth/v1/admin/generate_link" -H "Authorization: Bearer $SERVICE" -H "apikey: $SERVICE" \
+  -H 'content-type: application/json' -d "{\"type\":\"signup\",\"email\":\"hal@acme.test\",\"password\":\"$OWN\"}")
+HAL_ID=$(echo "$r" | json "v.id||(v.user&&v.user.id)")
+r=$(curl -s -m 30 -X POST "$PUB/auth/v1/verify" -H "apikey: $ANON" -H 'content-type: application/json' \
+  -d "{\"type\":\"signup\",\"token_hash\":\"$(echo "$r" | json "v.hashed_token")\"}")
+check "Hal signs up and confirms from the mail" [ "$(echo "$r" | json "v.user&&v.user.id")" = "$HAL_ID" ]
+
+invite() { # email: the invitation, as its link's token
+  curl -s -m 30 -X POST "$PUB/auth/v1/admin/generate_link" -H "Authorization: Bearer $SERVICE" -H "apikey: $SERVICE" \
+    -H 'content-type: application/json' -d "{\"type\":\"invite\",\"email\":\"$1\"}"
+}
+r=$(invite jon@acme.test); JON_ID=$(echo "$r" | json "v.id||(v.user&&v.user.id)")
+r=$(curl -s -m 30 -X POST "$PUB/auth/v1/verify" -H "apikey: $ANON" -H 'content-type: application/json' \
+  -d "{\"type\":\"invite\",\"token_hash\":\"$(echo "$r" | json "v.hashed_token")\"}")
+check "Jon, invited by an admin, opens the invitation" [ "$(echo "$r" | json "v.user&&v.user.id")" = "$JON_ID" ]
+KIT_ID=$(invite kit@acme.test | json "v.id||(v.user&&v.user.id)")
+r=$(signup kit@acme.test "$OWN")
+echo "  (somebody signs up with Kit's invited address: $(echo "$r" | json "v.access_token?'let in':(v.msg||'refused')"))"
+
 step "the providers, as Admin → IAM → SSO adds them"
 provider() { # realm, domain
   local xml; xml=$(curl -s -m 30 "$IDP_URL/realms/$1/protocol/saml/descriptor")
@@ -370,6 +438,67 @@ check "a revoked token: $c" [ "$c" = 401 ]
 for _ in $(seq 1 60); do curl -s -m 10 -o $DEVNULL "$PUB/api/scim/v2/Users" -H "Authorization: Bearer nonsense"; done
 r=$(scim GET '/Users?count=1')
 check "60 calls from a stranger leave the provider's own working: $(code "$r")" [ "$(code "$r")" = 200 ]
+
+step "10. a provider is set up but not required: passwords still work"
+check "Pat, on another domain, signs in with the password" [ "$(grant pat@plain.test "$OWN" | json "v.user&&v.user.id")" = "$PAT_ID" ]
+check "a new person signs up" [ -n "$(signup rob@plain.test "$OWN" | json "v.access_token")" ]
+check "Cy still has both ways in" [ -n "$(password_grant cy@acme.test | json "v.access_token")" ]
+
+step "11. an address somebody else signed up with"
+r=$(signup fay@acme.test "$OWN")
+FAY_ID=$(echo "$r" | json "v.user&&v.user.id")
+check "somebody signs up as fay@acme.test, and no mail proves it" [ -n "$FAY_ID" ]
+r=$(sso acme.test fay@acme.test)
+FAY=$(echo "$r" | json "v.access_token"); signed=""
+[ -n "$FAY" ] && signed=$(claims "$FAY" | json "v.sub")
+check "Fay's single sign-on does not open that account ($(echo "$r" | json "v.error||'signed in'" | cut -c1-60))" [ "$signed" != "$FAY_ID" ]
+sql "select public.sso_vouch_accounts(array['$FAY_ID']::uuid[])" >/dev/null 2>&1
+r=$(sso acme.test fay@acme.test); FAY=$(echo "$r" | json "v.access_token"); signed=""
+[ -n "$FAY" ] && signed=$(claims "$FAY" | json "v.sub")
+check "once an admin says the account is hers, it does" [ "$signed" = "$FAY_ID" ]
+
+GUS_ID=$(curl -s -m 30 -X POST "$PUB/auth/v1/admin/users" -H "Authorization: Bearer $SERVICE" -H "apikey: $SERVICE" \
+  -H 'content-type: application/json' -d "{\"email\":\"gus@acme.test\",\"password\":\"$OWN\"}" | json "v&&v.id")
+check "somebody signs up as gus@acme.test and never confirms it" [ "$(sql "select email_confirmed_at is null from auth.users where id = '$GUS_ID'")" = t ]
+r=$(sso acme.test gus@acme.test)
+check "Gus signs in: $(echo "$r" | json "v.error||'ok'")" [ -n "$(echo "$r" | json "v.access_token")" ]
+check "and the other person's password opens nothing" [ -z "$(grant gus@acme.test "$OWN" | json "v.access_token")" ]
+check "Gus signs in a second time" [ -n "$(sso acme.test gus@acme.test | json "v.access_token")" ]
+
+r=$(sso acme.test hal@acme.test); HAL=$(echo "$r" | json "v.access_token"); signed=""
+[ -n "$HAL" ] && signed=$(claims "$HAL" | json "v.sub")
+check "Hal, who confirmed from the mail, signs into his own account" [ "$signed" = "$HAL_ID" ]
+
+r=$(sso acme.test jon@acme.test); JON=$(echo "$r" | json "v.access_token"); signed=""
+[ -n "$JON" ] && signed=$(claims "$JON" | json "v.sub")
+check "Jon, who opened his invitation, signs into his own account" [ "$signed" = "$JON_ID" ]
+r=$(sso acme.test kit@acme.test); KIT=$(echo "$r" | json "v.access_token"); signed=""
+[ -n "$KIT" ] && signed=$(claims "$KIT" | json "v.sub")
+check "Kit's does not open the account somebody else confirmed ($(echo "$r" | json "v.error||'signed in'" | cut -c1-60))" [ "$signed" != "$KIT_ID" ]
+
+r=$(grant pat@plain.test "$OWN")
+curl -s -m 30 -o $DEVNULL -X PUT "$PUB/auth/v1/user" -H "apikey: $ANON" -H "Authorization: Bearer $(echo "$r" | json "v.access_token")" \
+  -H 'content-type: application/json' -d '{"email":"ivy@acme.test"}'
+check "Pat cannot move his account to Ivy's address without its mail" [ "$(users_with ivy@acme.test)" = 0 ]
+r=$(curl -s -m 30 -X POST "$PUB/auth/v1/admin/generate_link" -H "Authorization: Bearer $SERVICE" -H "apikey: $SERVICE" \
+  -H 'content-type: application/json' -d '{"type":"email_change_new","email":"lee@plain.test","new_email":"ivy@acme.test"}')
+curl -s -m 30 -o $DEVNULL -X POST "$PUB/auth/v1/verify" -H "apikey: $ANON" -H 'content-type: application/json' \
+  -d "{\"type\":\"email_change\",\"email\":\"ivy@acme.test\",\"token\":\"$(echo "$r" | json "v.email_otp")\"}"
+check "an account moves to ivy@acme.test, confirmed from its mail" [ "$(sql "select id from auth.users where email = 'ivy@acme.test'")" = "$LEE_ID" ]
+r=$(sso acme.test ivy@acme.test); IVY=$(echo "$r" | json "v.access_token"); signed=""
+[ -n "$IVY" ] && signed=$(claims "$IVY" | json "v.sub")
+check "Ivy's single sign-on opens it ($(echo "$r" | json "v.error||'signed in'" | cut -c1-60))" [ "$signed" = "$LEE_ID" ]
+
+r=$(scim POST /Users '{"schemas":["urn:ietf:params:scim:schemas:core:2.0:User"],"userName":"louise@acme.test","emails":[{"value":"louise@acme.test","primary":true}],"active":true}')
+LOU_ID=$(body "$r" | json "v&&v.id")
+r=$(scim PUT "/Users/$LOU_ID" '{"schemas":["urn:ietf:params:scim:schemas:core:2.0:User"],"userName":"lou@acme.test","emails":[{"value":"lou@acme.test","primary":true}],"active":true}')
+check "SCIM renames an account to lou@acme.test: $(code "$r")" [ "$(code "$r")" = 200 ]
+r=$(sso acme.test lou@acme.test); LOU=$(echo "$r" | json "v.access_token"); signed=""
+[ -n "$LOU" ] && signed=$(claims "$LOU" | json "v.sub")
+check "and Lou signs into it ($(echo "$r" | json "v.error||'signed in'" | cut -c1-60))" [ "$signed" = "$LOU_ID" ]
+check "nothing still signs in under its old address" [ "$(sql "select count(*) from auth.identities where provider like 'sso:%' and provider_id = 'louise@acme.test'")" = 0 ]
+check "only Kit is left for an admin to look at, Fay being linked: $(sql "select string_agg(email, ' ') from public.sso_unlinked_accounts('$ACME')")" \
+  [ "$(sql "select string_agg(email, ' ') from public.sso_unlinked_accounts('$ACME')")" = "kit@acme.test" ]
 
 echo
 if [ "$failed" = 0 ]; then echo "Organisation sign-in and SCIM work end to end."; else echo "$failed check(s) failed"; exit 1; fi

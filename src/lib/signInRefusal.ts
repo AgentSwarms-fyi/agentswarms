@@ -3,7 +3,7 @@
 // single sign-on would make (20270109000000_sso_one_account.sql), as a code.
 const SENTENCES: Record<string, string> = {
   sso_account_exists:
-    "An account with this email address already exists here, and it does not sign in through your organisation's single sign-on. Ask your administrator.",
+    "An account with this email address already exists here, and nobody has confirmed that it is yours, so single sign-on does not open it. Ask your administrator to link it, in Admin → IAM → SSO.",
   sso_domain_not_allowed:
     "Your organisation's single sign-on is not set up for your email address's domain here. Ask your administrator.",
   signups_disabled:

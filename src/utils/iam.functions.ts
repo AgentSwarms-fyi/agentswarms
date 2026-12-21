@@ -1629,12 +1629,23 @@ export const iamUpdateSettings = createServerFn({ method: "POST" })
 // Supabase, SAML SSO must be enabled on the project (Pro plan feature) or
 // these endpoints return 404 — surfaced to the UI as `saml_disabled`.
 
+/** An account on a provider's domains that a single sign-on does not open. */
+export type IamUnlinkedAccount = {
+  id: string;
+  email: string;
+  created_at: string | null;
+  last_sign_in_at: string | null;
+};
+
 export type IamSsoProvider = {
   id: string;
   entity_id: string | null;
   metadata_url: string | null;
   domains: string[];
   created_at: string | null;
+  /** Accounts nobody has proven the address of (at most 200 of them), and how many there are. */
+  unlinked: IamUnlinkedAccount[];
+  unlinked_total: number;
 };
 
 type GotrueSsoProvider = {
@@ -1689,10 +1700,11 @@ async function gotrueAdminSso(
 }
 
 /**
- * After a provider is saved: every account on its domains signs in through it
- * into that account, not a second one (20270109000000; the database also does
- * it by itself where it may put a trigger on Auth's table). How many accounts
- * sign in through it then, for the admin to read; null when it could not be said.
+ * After a provider is saved: every account on its domains whose address was
+ * proven signs in through it into that account, not a second one
+ * (20270109000000, 20270110000000; the database also does it by itself where it
+ * may put a trigger on Auth's table). How many accounts sign in through it
+ * then, for the admin to read; null when it could not be said.
  */
 async function linkSsoAccounts(providerId: string): Promise<number | null> {
   const { data, error } = await supabaseAdmin.rpc("sso_link_accounts", { p_provider: providerId });
@@ -1703,6 +1715,33 @@ async function linkSsoAccounts(providerId: string): Promise<number | null> {
   return typeof data === "number" ? data : 0;
 }
 
+/**
+ * The accounts on a provider's domains that signed themselves up with an
+ * address nothing proves is theirs: a single sign-on does not open them until
+ * an admin says so (iamLinkSsoAccounts).
+ */
+async function unlinkedAccounts(
+  providerId: string,
+): Promise<Pick<IamSsoProvider, "unlinked" | "unlinked_total">> {
+  const { data, error } = await supabaseAdmin.rpc("sso_unlinked_accounts", {
+    p_provider: providerId,
+  });
+  if (error) {
+    console.warn(`[sso] unlinked accounts of ${providerId} not read: ${error.message}`);
+    return { unlinked: [], unlinked_total: 0 };
+  }
+  const rows = data ?? [];
+  return {
+    unlinked: rows.map((r) => ({
+      id: r.id,
+      email: r.email,
+      created_at: r.created_at,
+      last_sign_in_at: r.last_sign_in_at,
+    })),
+    unlinked_total: Number(rows[0]?.total ?? 0),
+  };
+}
+
 function mapSsoProvider(p: GotrueSsoProvider): IamSsoProvider {
   return {
     id: p.id,
@@ -1710,6 +1749,8 @@ function mapSsoProvider(p: GotrueSsoProvider): IamSsoProvider {
     metadata_url: p.saml?.metadata_url ?? null,
     domains: (p.domains ?? []).map((d) => d.domain),
     created_at: p.created_at ?? null,
+    unlinked: [],
+    unlinked_total: 0,
   };
 }
 
@@ -1726,9 +1767,40 @@ export const iamListSsoProviders = createServerFn({ method: "POST" })
       const res = await gotrueAdminSso("");
       if (!res.ok) return res;
       const items = ((res.body as { items?: GotrueSsoProvider[] }).items ?? []).map(mapSsoProvider);
-      return { ok: true, providers: items };
+      const providers = await Promise.all(
+        items.map(async (p) => ({ ...p, ...(await unlinkedAccounts(p.id)) })),
+      );
+      return { ok: true, providers };
     },
   );
+
+/** An admin says these accounts belong to the people their addresses name. */
+export const iamLinkSsoAccounts = createServerFn({ method: "POST" })
+  .validator((input: unknown) =>
+    z
+      .object({
+        access_token: z.string().min(1),
+        provider_id: z.string().uuid(),
+        user_ids: z.array(z.string().uuid()).min(1).max(1000),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data }): Promise<IamError | { ok: true; linked: number }> => {
+    const guard = await requireSuperadmin(data.access_token);
+    if (!guard.ok) return guard;
+    const { data: linked, error } = await supabaseAdmin.rpc("sso_vouch_accounts", {
+      p_users: data.user_ids,
+    });
+    if (error) return { ok: false, error: error.message };
+    auditEvent({
+      userId: guard.userId,
+      action: "iam.sso.link",
+      resourceType: "sso_provider",
+      resourceId: data.provider_id,
+      detail: { user_ids: data.user_ids, linked },
+    });
+    return { ok: true, linked: linked ?? 0 };
+  });
 
 export const iamCreateSsoProvider = createServerFn({ method: "POST" })
   .validator((input: unknown) =>

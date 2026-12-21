@@ -10279,6 +10279,19 @@ export type Database = {
       };
       // 20270109000000: give accounts on a provider's domains its identity. Service role only.
       sso_link_accounts: { Args: { p_provider: string }; Returns: number };
+      // 20270110000000: an account is opened by single sign-on only when its
+      // address was proven, or an admin says it is theirs. Service role only.
+      sso_vouch_accounts: { Args: { p_users: string[] }; Returns: number };
+      sso_unlinked_accounts: {
+        Args: { p_provider: string; p_limit?: number };
+        Returns: {
+          id: string;
+          email: string;
+          created_at: string | null;
+          last_sign_in_at: string | null;
+          total: number;
+        }[];
+      };
       // 20270109020000: SCIM's user lookups, a page at a time. Service role only.
       scim_users_page: {
         Args: {

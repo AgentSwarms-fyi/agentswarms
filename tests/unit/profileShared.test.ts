@@ -216,7 +216,7 @@ describe("every avatar in the app reads it", () => {
   const hook = read("src/hooks/use-profile.ts");
 
   it("the home page has no account menu; signed in, the way in is the dashboard", () => {
-    expect(home).toContain("<SiteActions />");
+    expect(home).toContain("<SiteHeader over />");
     const nav = read("src/components/SiteBar.tsx");
     expect(nav).not.toContain("Account menu");
     expect(home).not.toMatch(/user\?\.email\?\.\[0\]/);

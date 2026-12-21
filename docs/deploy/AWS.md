@@ -381,6 +381,11 @@ Whichever the provider:
 - An account that already exists on one of its domains, made by an admin or by
   SCIM, signs in through it **into that account**, with its groups, seat and
   work. Auth on its own would have made a second, empty one.
+- An account somebody **signed up themselves** is opened only if its address was
+  confirmed from the mail. A deployment that sends no mail cannot confirm any, so
+  the ones already there are listed under the provider (_N accounts not linked →
+  Review_): link those you know. Until then their single sign-on is refused and
+  their password still works. See [IAM](../IAM.md).
 - The **root admin** keeps its password and is never signed in by single
   sign-on: if the provider is down, or vouches for the wrong person, the
   workspace stays yours. An SSO sign-in with its address is refused.

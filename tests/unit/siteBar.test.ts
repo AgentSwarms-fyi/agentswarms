@@ -9,9 +9,11 @@ const bar = read("src/components/SiteBar.tsx");
 
 describe("the bar on the public pages", () => {
   it("is the same set of links on the front page, the others and the handbook", () => {
-    expect(read("src/routes/index.tsx")).toContain("<SiteActions />");
-    expect(read("src/components/SiteChrome.tsx")).toContain("<SiteActions inDocs={docs} />");
+    const chrome = read("src/components/SiteChrome.tsx");
+    expect(chrome).toContain("<SiteActions />");
+    expect(chrome).toContain("<SiteActions inDocs />");
     for (const page of [
+      "index",
       "about",
       "architecture",
       "contact",
@@ -21,7 +23,11 @@ describe("the bar on the public pages", () => {
       "security",
       "terms",
     ])
-      expect(read(`src/routes/${page}.tsx`), page).toMatch(/<SiteHeader( variant="docs")? \/>/);
+      expect(read(`src/routes/${page}.tsx`), page).toMatch(
+        /<SiteHeader( variant="docs"| over)? \/>/,
+      );
+    // Nobody draws a bar of its own: the front page's differed from the others'.
+    expect(read("src/routes/index.tsx")).not.toContain("<nav");
   });
 
   it("says Sign in, or Open dashboard once you are, and nothing while it is not known", () => {
@@ -52,6 +58,8 @@ describe("the bar on the public pages", () => {
     const lightness = (token: string) =>
       Number(new RegExp(`${token}: oklch\\(([\\d.]+)`).exec(rule)?.[1]);
     expect(lightness("--popover")).toBeLessThan(0.35);
+    // And the bar stands out from the page: they were the same navy (2026-12-21).
+    expect(lightness("--background") - lightness("--bar")).toBeGreaterThan(0.06);
     expect(lightness("--popover-foreground")).toBeGreaterThan(0.9);
   });
 });

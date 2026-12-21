@@ -118,6 +118,7 @@ import {
   iamDeleteGrant,
   iamDeleteGroup,
   iamDeleteSsoProvider,
+  iamLinkSsoAccounts,
   iamListScimTokens,
   iamCreateScimToken,
   iamRevokeScimToken,
@@ -2466,8 +2467,13 @@ function SsoTab({
   const createProvider = useServerFn(iamCreateSsoProvider);
   const updateProvider = useServerFn(iamUpdateSsoProvider);
   const deleteProvider = useServerFn(iamDeleteSsoProvider);
+  const linkAccounts = useServerFn(iamLinkSsoAccounts);
 
   const [addOpen, setAddOpen] = useState(false);
+  // Accounts that signed themselves up with an address nothing proves is
+  // theirs: single sign-on opens one only when an admin says so (2026-12-21).
+  const [reviewTarget, setReviewTarget] = useState<IamSsoProvider | null>(null);
+  const [reviewPicks, setReviewPicks] = useState<Set<string>>(new Set());
   // AWS IAM Identity Center has steps of its own; any other SAML 2.0 provider
   // gives a metadata URL or XML (2026-12-20).
   const [kind, setKind] = useState<"aws" | "other">("aws");
@@ -2564,6 +2570,30 @@ function SsoTab({
     }
   };
 
+  const submitReview = async () => {
+    if (!reviewTarget || reviewPicks.size === 0) return;
+    setBusy(true);
+    try {
+      const res = await linkAccounts({
+        data: {
+          access_token: token,
+          provider_id: reviewTarget.id,
+          user_ids: [...reviewPicks],
+        },
+      });
+      if (!res.ok) return toast.error(res.error);
+      toast.success(
+        `${res.linked} ${res.linked === 1 ? "account" : "accounts"} linked to single sign-on`,
+      );
+      setReviewTarget(null);
+      reload();
+    } catch (e) {
+      reportFailure("link the accounts", e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const readMetadataFile = async (file: File | undefined, into: (xml: string) => void) => {
     if (!file) return;
     if (file.size > 1_000_000) return toast.error("That file is too large to be SAML metadata");
@@ -2589,8 +2619,9 @@ function SsoTab({
           <CardDescription>
             Let people sign in through your identity provider: AWS IAM Identity Center, Okta,
             Microsoft Entra ID, Google Workspace or any SAML 2.0 provider. Each provider signs in
-            the email domains you give it. An account that already exists on those domains signs in
-            through it into that account; the root admin keeps its password.
+            the email domains you give it. An account that already exists on those domains, and
+            whose address was confirmed, signs in through it into that account; the root admin keeps
+            its password.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -2701,6 +2732,25 @@ function SsoTab({
                           </Badge>
                         ))}
                       </div>
+                      {p.unlinked_total > 0 ? (
+                        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                          {p.unlinked_total === 1
+                            ? "1 account not linked"
+                            : `${p.unlinked_total} accounts not linked`}
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-6 px-2 text-xs"
+                            aria-label={`Review the accounts not linked for ${p.domains.join(", ")}`}
+                            onClick={() => {
+                              setReviewTarget(p);
+                              setReviewPicks(new Set());
+                            }}
+                          >
+                            Review
+                          </Button>
+                        </div>
+                      ) : null}
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground">
                       {p.created_at ? format(new Date(p.created_at), "d MMM yyyy") : "—"}
@@ -2746,6 +2796,71 @@ function SsoTab({
           )}
         </CardContent>
       </Card>
+
+      {/* Accounts whose address nobody has proven */}
+      <Dialog open={!!reviewTarget} onOpenChange={(open) => !open && setReviewTarget(null)}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Accounts not linked to single sign-on</DialogTitle>
+            <DialogDescription>
+              These accounts signed themselves up with an address on{" "}
+              {reviewTarget?.domains.join(", ")}, and nothing shows the address is theirs. Until you
+              link one, single sign-on with its address is refused.
+            </DialogDescription>
+          </DialogHeader>
+          <ul className="max-h-[45vh] divide-y overflow-y-auto rounded-md border">
+            {(reviewTarget?.unlinked ?? []).map((u) => (
+              <li key={u.id}>
+                <label className="flex cursor-pointer items-start gap-3 px-3 py-2.5 text-sm">
+                  <Checkbox
+                    className="mt-0.5"
+                    checked={reviewPicks.has(u.id)}
+                    onCheckedChange={(on) =>
+                      setReviewPicks((prev) => {
+                        const next = new Set(prev);
+                        if (on === true) next.add(u.id);
+                        else next.delete(u.id);
+                        return next;
+                      })
+                    }
+                  />
+                  <span className="min-w-0">
+                    <span className="block truncate">{u.email}</span>
+                    <span className="block text-xs text-muted-foreground">
+                      {u.created_at
+                        ? `Signed up ${format(new Date(u.created_at), "d MMM yyyy")}`
+                        : "Signed up"}
+                      {u.last_sign_in_at
+                        ? `, last signed in ${format(new Date(u.last_sign_in_at), "d MMM yyyy")}`
+                        : ", never signed in"}
+                    </span>
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
+          {reviewTarget && reviewTarget.unlinked_total > reviewTarget.unlinked.length ? (
+            <p className="text-xs text-muted-foreground">
+              The first {reviewTarget.unlinked.length} of {reviewTarget.unlinked_total}. Link these
+              to see the rest.
+            </p>
+          ) : null}
+          <p className="text-xs text-muted-foreground">
+            Link only an account you know belongs to that person: whoever signed it up keeps its
+            password. Delete any other in the Users tab, then permanently: a deleted account holds
+            its address until then, and only after that can the address&apos;s owner sign in.
+          </p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setReviewTarget(null)}>
+              Cancel
+            </Button>
+            <Button onClick={submitReview} disabled={busy || reviewPicks.size === 0}>
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              {reviewPicks.size > 1 ? `Link ${reviewPicks.size} accounts` : "Link account"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Add provider dialog */}
       <Dialog open={addOpen} onOpenChange={setAddOpen}>

@@ -108,6 +108,18 @@ const realms = {
       user("root@acme.test", "Root", "Admin"),
       // An address on a domain the provider was not given.
       user("eve@elsewhere.test", "Eve", "Stone"),
+      // Addresses that already have an account here: Fay's confirmed itself (no
+      // mail), Gus's never was, Hal's was from its mail, Ivy's account had
+      // another address and moved to this one, and SCIM renamed Lou's.
+      user("fay@acme.test", "Fay", "Reid"),
+      user("gus@acme.test", "Gus", "Moss"),
+      user("hal@acme.test", "Hal", "Voss"),
+      user("ivy@acme.test", "Ivy", "Chan"),
+      user("lou@acme.test", "Lou", "Webb"),
+      // Invited by an admin: one opened the invitation, for the other somebody
+      // signed up with the invited address first.
+      user("jon@acme.test", "Jon", "Hale"),
+      user("kit@acme.test", "Kit", "Lund"),
     ],
     ["Engineering", "Finance"],
   ),

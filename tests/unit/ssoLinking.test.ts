@@ -16,6 +16,7 @@ const read = (p: string) => readFileSync(p, "utf8");
 const linking = read("supabase/migrations/20270109000000_sso_one_account.sql");
 const enforce = read("supabase/migrations/20270109010000_require_sso_and_end_sessions.sql");
 const lookup = read("supabase/migrations/20270109020000_scim_user_lookup.sql");
+const proven = read("supabase/migrations/20270110000000_sso_proven_addresses.sql");
 const body = (sql: string, fn: string) => {
   const at = sql.indexOf(`CREATE OR REPLACE FUNCTION public.${fn}(`);
   expect(at, fn).toBeGreaterThan(-1);
@@ -67,6 +68,68 @@ describe("one account per person", () => {
       expect(names).toContain(`'${key}'`);
     // After the trigger that makes the profile: triggers fire by name.
     expect("on_auth_user_created_sso_name" > "on_auth_user_created").toBe(true);
+  });
+});
+
+describe("an address somebody else signed up with", () => {
+  it("links an account only when its address was proven, or it was never confirmed", () => {
+    const link = body(proven, "sso_link_user");
+    expect(link).toMatch(/p_user = public\.license_root_id\(\)/);
+    const refusal = link.indexOf("IF u.email_confirmed_at IS NOT NULL\n     AND NOT EXISTS");
+    expect(refusal).toBeGreaterThan(-1);
+    expect(refusal).toBeLessThan(link.indexOf("INSERT INTO auth.identities"));
+    // The proof is of the address the account has now, not of one it had.
+    expect(link).toMatch(/f\.user_id = u\.id AND f\.email = u\.email/);
+  });
+
+  it("takes a confirmation for proof only when a mail was sent and its link opened", () => {
+    const how = body(proven, "sso_proof_of");
+    expect(how).toContain(
+      "coalesce(u.confirmation_sent_at, u.invited_at, u.email_change_sent_at) IS NOT NULL",
+    );
+    // An invitation by itself is no proof: its link has to be opened.
+    expect(how).not.toMatch(/invited_at IS NOT NULL\s+OR/);
+    expect(how).toContain("i.identity_data ->> 'email_verified' = 'true'");
+    expect(how).toContain("IN ('admin', 'scim') THEN 'admin'");
+    // An identity this database made says nothing about whose address it is.
+    expect(how).toContain("i.identity_data ->> 'linked_by' IS NULL");
+  });
+
+  it("drops the proof when the email changes, unless its mail confirmed the change", () => {
+    const change = body(proven, "sso_link_on_user_change");
+    expect(change).toMatch(/DELETE FROM public\.sso_email_proofs f/);
+    expect(change).toMatch(/lower\(OLD\.email_change\) = lower\(NEW\.email\)/);
+    // SCIM changing it says so itself.
+    expect(read("src/utils/scim.server.ts")).toContain(
+      'supabaseAdmin.rpc("sso_vouch_accounts", { p_users: [u.id] })',
+    );
+  });
+
+  it("never stops a sign-up or sign-in, and reads the account as Auth left it", () => {
+    expect(body(proven, "sso_link_on_user_change")).toContain("EXCEPTION WHEN OTHERS THEN");
+    expect(proven).toMatch(
+      /CREATE CONSTRAINT TRIGGER on_auth_user_sso_link\s+AFTER INSERT OR UPDATE OF email, email_confirmed_at ON auth\.users\s+DEFERRABLE INITIALLY DEFERRED/,
+    );
+  });
+
+  it("keeps the proofs, the list and the link to the service role", () => {
+    expect(proven).toContain("ALTER TABLE public.sso_email_proofs ENABLE ROW LEVEL SECURITY");
+    expect(proven).toContain(
+      "REVOKE ALL ON public.sso_email_proofs FROM PUBLIC, anon, authenticated",
+    );
+    for (const fn of [...proven.matchAll(/CREATE OR REPLACE FUNCTION public\.(\w+)\(/g)].map(
+      (m) => m[1],
+    ))
+      expect(proven, fn).toMatch(
+        new RegExp(
+          `REVOKE EXECUTE ON FUNCTION public\\.${fn}\\([^)]*\\) FROM PUBLIC, anon, authenticated`,
+        ),
+      );
+    // An admin's word, and only a superadmin's.
+    const fns = read("src/utils/iam.functions.ts");
+    const at = fns.indexOf("export const iamLinkSsoAccounts");
+    const link = fns.slice(at, fns.indexOf("export const", at + 10));
+    expect(link.indexOf("requireSuperadmin")).toBeLessThan(link.indexOf("sso_vouch_accounts"));
   });
 });
 

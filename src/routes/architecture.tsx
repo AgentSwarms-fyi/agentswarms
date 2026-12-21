@@ -103,7 +103,7 @@ function Walk() {
   return (
     <div className="mt-12 grid gap-12 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-20">
       <div className="hidden lg:block">
-        <div className="sec-paper sticky top-[max(5rem,calc(50vh-17rem))]">
+        <div className="sec-paper sticky top-[max(6rem,calc(50vh-17rem))]">
           <ZonesPlan focus={PARTS[current].id} className="w-full max-w-[40rem]" />
         </div>
       </div>
@@ -150,11 +150,9 @@ function Register({ title, line, items }: { title: string; line: string; items: 
 function ArchitecturePage() {
   return (
     <div className="landing-silk min-h-screen overflow-x-clip text-foreground">
-      <div className="landing-band-ink sec-bar contents">
-        <SiteHeader />
-      </div>
+      <SiteHeader over />
       <main>
-        <div className="landing-band-ink relative -mt-[4.1rem] overflow-x-clip pt-[4.1rem]">
+        <div className="landing-band-ink relative overflow-x-clip pt-[4.75rem] sm:pt-24">
           <Opening />
           <Band id="parts">
             <BandTitle title="What each part is for">

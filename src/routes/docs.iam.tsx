@@ -451,7 +451,7 @@ function IamPage() {
           },
           {
             name: "SSO",
-            body: "Connect a SAML identity provider (AWS IAM Identity Center, Okta, Entra ID, Google Workspace or another) so people sign in with your corporate directory. An account that already exists on its domains signs in through it into that account. Can be made the only way in, held on the server; the root admin keeps its password.",
+            body: "Connect a SAML identity provider (AWS IAM Identity Center, Okta, Entra ID, Google Workspace or another) so people sign in with your corporate directory. An account that already exists on its domains, and whose address was proven, signs in through it into that account. Can be made the only way in, held on the server; the root admin keeps its password.",
           },
         ]}
       />
@@ -587,7 +587,11 @@ function IamPage() {
           },
           {
             title: "SSO → Add provider, and list the email domains",
-            body: "AWS IAM Identity Center has its console steps in the dialog: the two addresses with copy buttons, the attribute mappings, and an upload for its metadata file. Any other provider: copy the ACS URL and Entity ID into its SAML application, then give its metadata URL or XML. The login page gains Continue with single sign-on. Accounts already on those domains sign in through it into their own accounts.",
+            body: "AWS IAM Identity Center has its console steps in the dialog: the two addresses with copy buttons, the attribute mappings, and an upload for its metadata file. Any other provider: copy the ACS URL and Entity ID into its SAML application, then give its metadata URL or XML. The login page gains Continue with single sign-on. Accounts already on those domains sign in through it into their own accounts, when an admin or SCIM made them or their address was confirmed from the mail.",
+          },
+          {
+            title: "Review the accounts that were not linked",
+            body: "Anyone can type a colleague's address into the sign-up form, and an install that sends no mail confirms it unasked, so an account like that is not opened by single sign-on. The provider's row says how many there are; Review lists them. Link the ones you know belong to the person the address names (whoever signed one up keeps its password). Delete the others in the Users tab, then permanently: a deleted account holds its address while it can be recovered. Their holders keep signing in with their passwords meanwhile, but not once SSO is required.",
           },
           {
             title: "After one successful sign-in through it, turn on Require SSO",
@@ -603,6 +607,10 @@ function IamPage() {
           },
         ]}
       />
+      <Callout kind="info" title="Without single sign-on, nothing changes">
+        With no identity provider, sign-up, sign-in, invitations, password resets and closed public
+        sign-up work as they always have. With one that is not required, passwords work beside it.
+      </Callout>
       <H3 id="use-case-scim">Joiners and leavers from the directory (SCIM)</H3>
       <P>
         SSO lets people sign in; it does not create them before they do or deactivate them when they

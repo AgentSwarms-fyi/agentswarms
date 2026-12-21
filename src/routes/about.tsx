@@ -138,12 +138,10 @@ const WRAP = "relative mx-auto max-w-7xl px-6 sm:px-10";
 export default function AboutPage() {
   return (
     <div className="landing-silk min-h-screen overflow-x-clip text-foreground">
-      <div className="landing-band-ink sec-bar contents">
-        <SiteHeader />
-      </div>
+      <SiteHeader over />
 
       <main id="main-content">
-        <div className="landing-band-ink relative -mt-[4.1rem] overflow-x-clip pt-[4.1rem]">
+        <div className="landing-band-ink relative overflow-x-clip pt-[4.75rem] sm:pt-24">
           <div
             className={`${WRAP} grid items-center gap-10 pb-20 pt-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:gap-12 lg:pb-24 lg:pt-12`}
           >

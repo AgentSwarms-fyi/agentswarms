@@ -15,6 +15,36 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-21 — An organisation without single sign-on, and whose account SSO may open
+
+The question that found it: does ordinary sign-up and sign-in still work for an
+organisation that does not use SSO? It does. What it led to was a fault in the
+linking added the day before: single sign-on opened any account with the same
+address, and where no mail is sent an address is only what somebody typed.
+
+On the rig (`deploy/ci/sso-scim/run.sh`, steps 0, 10 and 11), first with the
+migrations up to `20270109020000`, then with `20270110000000`:
+
+| Check | Before | With the fix |
+| --- | --- | --- |
+| No provider: sign up, sign in, refresh, a wrong password, an address twice, public sign-up closed, an admin's own user | As expected (13 checks) | The same |
+| A provider set up but not required: password sign-in and sign-up | As expected | The same |
+| Somebody signs up as fay@acme.test with their own password; Fay then uses SSO | **Opened the stranger's account**, whose password still worked | Refused until an admin links it |
+| An invited address somebody else confirmed by signing up with it | **The same** | Refused until an admin links it |
+| An address signed up with and never confirmed | Opens it; the other password is gone | The same |
+| Confirmed from its mail; an opened invitation; an address changed from its mail; one renamed by SCIM | Opens the person's own account | The same |
+
+In the Browser pane, on the rig's copy of the app, with visible clicks:
+
+| Step | Expected | Result |
+| --- | --- | --- |
+| SSO off: the sign-in page | Email and password, no SSO button | As expected |
+| Sign up as zoe@plain.test | The dashboard, asked for a name | The dashboard. **The first name was filled in with the email address**: fixed |
+| Sign out, sign in with a wrong password, then the right one | Refused, then the dashboard | As expected ("Invalid login credentials") |
+| Admin → IAM → SSO as the root admin | acme.test says 1 account not linked | As expected |
+| Review → tick kit@acme.test → Link account | Linked, and off the list | As expected; Kit's SSO then opened that account |
+| The dialog's advice to remove an account that is not theirs | Its owner can then sign in | **Only once it is deleted permanently**, since a deleted account holds its address while it can be recovered: the dialog and the guide now say so |
+
 ## 2026-12-21 — Organisation sign-in and SCIM, on a real install with an identity provider
 
 `deploy/ci/sso-scim/run.sh` stands an install up as the AWS deployments make it:

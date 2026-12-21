@@ -586,6 +586,10 @@ terraform apply ... -var 'external_secrets={OPENROUTER_API_KEY="<the secret's AR
             body: "Made by an admin or by SCIM, on one of the provider's domains: it signs in through the provider into that account, with its groups, seat and work.",
           },
           {
+            name: "An account somebody signed up",
+            body: "Opened only if its address was confirmed from the mail. A deployment that sends no mail cannot confirm any, so those are listed under the provider (N accounts not linked → Review): link the ones you know. Until then their single sign-on is refused and their password still works.",
+          },
+          {
             name: "The root admin",
             body: "Keeps its password and is never signed in by single sign-on, so a provider that is down, or vouches for the wrong person, cannot lock the workspace or take it.",
           },

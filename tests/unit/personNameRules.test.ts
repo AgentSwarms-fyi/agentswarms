@@ -235,6 +235,16 @@ describe("both forms use the rules", () => {
   });
 });
 
+describe("the welcome dialog's first name", () => {
+  it("is never the email address an account was signed up with", () => {
+    // FOUND FROM THE UI (2026-12-21): somebody who signs up with an email and a
+    // password has that email as a display name, and it was offered as a first name.
+    expect(readFileSync("src/components/OnboardingDialog.tsx", "utf8")).toContain(
+      'if (metaFull && !metaFull.includes("@")) {',
+    );
+  });
+});
+
 describe("names from the identity provider (SCIM)", () => {
   const long = "Wolfeschlegelsteinhausenbergerdorff Hubert Blaine Senior";
   const user = (name: Record<string, unknown>) =>

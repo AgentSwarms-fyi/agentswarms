@@ -2,8 +2,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { createFileRoute, Link, type LinkProps } from "@tanstack/react-router";
 import { ArrowRight, BookOpen, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Discord, DISCORD_URL, Github, GITHUB_URL, SiteActions } from "@/components/SiteBar";
-import { SiteFooter } from "@/components/SiteChrome";
+import { Discord, DISCORD_URL, Github, GITHUB_URL } from "@/components/SiteBar";
+import { SiteFooter, SiteHeader } from "@/components/SiteChrome";
 import { GroundPlan } from "@/components/marketing/GroundPlan";
 import { ROOM_NAMES } from "@/components/marketing/planRooms";
 import {
@@ -20,7 +20,6 @@ import { Segmented } from "@/components/marketing/Segmented";
 import { SilkBackdrop } from "@/components/marketing/SilkBackdrop";
 import { useCurrentStep } from "@/components/marketing/useCurrentStep";
 import { AWS_BASE } from "@/lib/awsPrices";
-import agentSwarmsLogo from "@/assets/agentswarms-logo.jpg";
 import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
 
@@ -588,36 +587,7 @@ function LandingPage() {
   return (
     <div className="landing-silk relative min-h-screen overflow-x-clip text-foreground">
       <SilkBackdrop />
-      {/* Nav */}
-      <div className="landing-band-ink contents">
-        {/* A bar floating over the page, as the public site's has: the same
-          pill, heights and type, so the two read as one product. */}
-        <nav className="fixed inset-x-0 top-0 z-50 px-3 pt-3 sm:px-6 sm:pt-4">
-          <div className="mx-auto grid h-14 max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-full border border-foreground/10 bg-background/90 px-3 shadow-[0_8px_32px_-12px_rgba(0,0,0,0.45)] backdrop-blur-2xl sm:flex sm:h-16 sm:justify-between sm:px-6">
-            <div className="flex min-w-0 items-center gap-2">
-              <Link to="/" className="flex min-w-0 items-center gap-2">
-                <img
-                  src={agentSwarmsLogo}
-                  alt="AgentSwarms logo"
-                  width={36}
-                  height={36}
-                  fetchPriority="high"
-                  className="h-9 w-9 shrink-0 rounded-lg object-cover"
-                />
-                <span className="flex min-w-0 flex-col leading-none">
-                  <span className="truncate text-base font-bold tracking-normal sm:text-lg">
-                    AgentSwarms
-                  </span>
-                  <span className="mt-0.5 hidden truncate text-[10px] font-medium uppercase tracking-wider text-muted-foreground sm:inline">
-                    Unified Agentic AI and Data Platform
-                  </span>
-                </span>
-              </Link>
-            </div>
-            <SiteActions />
-          </div>
-        </nav>
-      </div>
+      <SiteHeader over />
 
       <main id="main-content" className="relative z-10">
         {/* One dark ground for the opening and the walk, so the plan in the

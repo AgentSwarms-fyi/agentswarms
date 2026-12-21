@@ -523,6 +523,12 @@ async function applyState(
   if (Object.keys(authPatch).length) {
     const { error } = await supabaseAdmin.auth.admin.updateUserById(u.id, authPatch);
     if (error) throw new ScimError(500, error.message);
+    if (authPatch.email) {
+      // The provider says whose address this is, so its single sign-on opens
+      // this account under it (20270110000000). Said again on the next save.
+      const { error: linkErr } = await supabaseAdmin.rpc("sso_vouch_accounts", { p_users: [u.id] });
+      if (linkErr) console.warn(`[scim] ${u.id} not linked to single sign-on: ${linkErr.message}`);
+    }
   }
   if (
     after.givenName !== before.givenName ||

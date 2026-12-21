@@ -736,28 +736,34 @@ html {
 /* Landing page bands: each section has its own ground, so the page reads as
    a sequence of distinct places rather than one card repeated. A band
    rebinds the theme's tokens for everything inside it, so cards, borders and
-   muted text follow without per-element colours, in light and dark alike. */
+   muted text follow without per-element colours, in light and dark alike.
+   The ink is a deep blue, not near-black, and the page's bar (--bar) is a good
+   deal darker than it: with both at the same navy the bar was lost in the page
+   (2026-12-21). */
 .landing-band-ink {
-  --background: oklch(0.205 0.03 255);
+  --bar: oklch(0.22 0.036 252);
+  --background: oklch(0.3 0.05 248);
   --foreground: oklch(0.975 0.004 250);
-  --card: oklch(0.25 0.032 255);
+  --card: oklch(0.355 0.05 248);
   --card-foreground: oklch(0.975 0.004 250);
-  --popover: oklch(0.25 0.032 255);
+  --popover: oklch(0.265 0.04 251);
   --popover-foreground: oklch(0.975 0.004 250);
-  --muted-foreground: oklch(0.78 0.018 250);
-  --border: oklch(1 0 0 / 13%);
+  --muted-foreground: oklch(0.84 0.02 245);
+  --border: oklch(1 0 0 / 17%);
   --primary: oklch(0.8 0.11 192);
   --primary-foreground: oklch(0.2 0.03 255);
   --accent: oklch(1 0 0 / 8%);
   --accent-foreground: oklch(0.975 0.004 250);
   background:
-    radial-gradient(70% 120% at 85% 0%, oklch(0.52 0.12 205 / 0.28), transparent 60%),
+    radial-gradient(90% 130% at 92% 0%, oklch(0.58 0.105 205 / 0.42), transparent 70%),
     var(--background);
   color: var(--foreground);
 }
 .dark .landing-band-ink {
-  --background: oklch(0.19 0.022 255);
-  --card: oklch(0.235 0.024 255);
+  --bar: oklch(0.19 0.028 252);
+  --background: oklch(0.27 0.042 250);
+  --card: oklch(0.325 0.042 250);
+  --popover: oklch(0.235 0.032 251);
 }
 .landing-band-plain {
   background: var(--background);
@@ -803,11 +809,6 @@ html {
 /* The security page's floor plan (SecurityPlan.tsx): six walls with a door
    each, the route through them, and the request walking it. Colours come from
    the band it stands on. */
-/* The page's header, dark over every section: at the shared bar's 80% a light
-   section behind it turned it grey. */
-.sec-bar > nav {
-  background: color-mix(in oklch, var(--background) 94%, transparent);
-}
 .sec-plan {
   position: relative;
   z-index: 1;

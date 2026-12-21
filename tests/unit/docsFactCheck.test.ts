@@ -342,7 +342,7 @@ describe("the trust pages describe the software that exists", () => {
       ["security", security],
       ["license", licensePage],
     ] as const) {
-      expect(text, `${name} page lost the site header`).toContain("<SiteHeader />");
+      expect(text, `${name} page lost the site header`).toMatch(/<SiteHeader( over)? \/>/);
       expect(text, `${name} page lost the site footer`).toContain("<SiteFooter />");
     }
   });

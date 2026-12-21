@@ -5,7 +5,6 @@
 import { Link } from "@tanstack/react-router";
 import { Mail } from "lucide-react";
 import { SiteActions } from "@/components/SiteBar";
-import { cn } from "@/lib/utils";
 import agentSwarmsLogo from "@/assets/agentswarms-logo.jpg";
 
 function XIcon({ className }: { className?: string }) {
@@ -164,29 +163,66 @@ export function SiteFooter() {
   );
 }
 
-// The bar of every public page but the front page, whose own floats over it.
-// What is on its right is shared with that one (SiteBar.tsx).
-export function SiteHeader({ variant = "site" }: { variant?: "site" | "docs" }) {
-  // The handbook's bar is the app's own chrome — near-black, full width —
-  // so the docs read as part of the product rather than a marketing page,
-  // and the page under it can use the whole window.
-  const docs = variant === "docs";
+// The bar of every public page (2026-12-21): the front page's, floating over
+// the page on a dark ground of its own. The others had a flat strip across the
+// window instead, which over their dark openings was a box in a band. The
+// handbook keeps the app's own chrome.
+//
+//   over   the page's opening runs up behind the bar and leaves it room;
+//          without it the header leaves that room itself.
+export function SiteHeader({
+  variant = "site",
+  over = false,
+}: {
+  variant?: "site" | "docs";
+  over?: boolean;
+}) {
+  if (variant === "docs") return <DocsHeader />;
+  return (
+    <>
+      {/* No box of its own: it lends the bar the dark ground's colours. */}
+      <div className="landing-band-ink contents">
+        {/* The standard spacing step whatever density the reader picked for the
+            app: compact left the bar too short for its two lines. */}
+        <nav className="pointer-events-none fixed inset-x-0 top-0 z-50 px-3 pt-3 [--spacing:0.25rem] sm:px-6 sm:pt-4">
+          <div className="pointer-events-auto mx-auto grid h-14 max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-full border border-foreground/20 bg-[color-mix(in_oklch,var(--bar)_95%,transparent)] px-3 text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_14px_40px_-14px_rgba(0,0,0,0.6)] backdrop-blur-2xl sm:flex sm:h-16 sm:justify-between sm:px-6">
+            <Link to="/" className="flex min-w-0 items-center gap-2">
+              <img
+                src={agentSwarmsLogo}
+                alt="AgentSwarms logo"
+                width={36}
+                height={36}
+                fetchPriority="high"
+                className="h-9 w-9 shrink-0 rounded-lg object-cover"
+              />
+              <span className="flex min-w-0 flex-col leading-none">
+                <span className="truncate text-base font-bold tracking-normal sm:text-lg">
+                  AgentSwarms
+                </span>
+                <span className="mt-0.5 hidden truncate text-[10px] font-medium uppercase tracking-wider text-muted-foreground sm:inline">
+                  Unified Agentic AI and Data Platform
+                </span>
+              </span>
+            </Link>
+            <SiteActions />
+          </div>
+        </nav>
+      </div>
+      {over ? null : <div aria-hidden className="h-[4.75rem] sm:h-24" />}
+    </>
+  );
+}
+
+// The handbook's bar is the app's own chrome (near-black, full width), so the
+// docs read as part of the product rather than a marketing page, and the page
+// under it can use the whole window.
+function DocsHeader() {
   return (
     <nav
-      data-docs-chrome={docs ? "" : undefined}
-      className={
-        docs
-          ? "sticky top-0 z-50 border-b border-white/10 bg-docs-chrome text-docs-chrome-foreground"
-          : "sticky top-0 z-50 border-b border-border/40 bg-background/80 backdrop-blur-md"
-      }
+      data-docs-chrome=""
+      className="sticky top-0 z-50 border-b border-white/10 bg-docs-chrome text-docs-chrome-foreground"
     >
-      <div
-        className={
-          docs
-            ? "flex h-14 items-center justify-between px-4 sm:px-6"
-            : "mx-auto flex h-16 max-w-7xl items-center justify-between px-6"
-        }
-      >
+      <div className="flex h-14 items-center justify-between px-4 sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
           <Link to="/" className="inline-flex items-center gap-2 font-semibold">
             <img
@@ -194,23 +230,19 @@ export function SiteHeader({ variant = "site" }: { variant?: "site" | "docs" }) 
               alt="AgentSwarms logo"
               width={32}
               height={32}
-              className={cn("shrink-0 rounded-lg object-cover", docs ? "h-7 w-7" : "h-8 w-8")}
+              className="h-7 w-7 shrink-0 rounded-lg object-cover"
             />
             <span>AgentSwarms</span>
           </Link>
-          {docs ? (
-            <>
-              <span aria-hidden className="h-5 w-px bg-white/20" />
-              <Link
-                to="/docs"
-                className="truncate text-sm font-medium text-docs-chrome-muted hover:text-docs-chrome-foreground"
-              >
-                Documentation
-              </Link>
-            </>
-          ) : null}
+          <span aria-hidden className="h-5 w-px bg-white/20" />
+          <Link
+            to="/docs"
+            className="truncate text-sm font-medium text-docs-chrome-muted hover:text-docs-chrome-foreground"
+          >
+            Documentation
+          </Link>
         </div>
-        <SiteActions inDocs={docs} />
+        <SiteActions inDocs />
       </div>
     </nav>
   );

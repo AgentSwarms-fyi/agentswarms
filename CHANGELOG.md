@@ -17,9 +17,17 @@ development branch and may be ahead of the latest tag.
 ### Upgrading
 
 - Migrations `20270109000000_sso_one_account.sql`,
-  `20270109010000_require_sso_and_end_sessions.sql` and
-  `20270109020000_scim_user_lookup.sql`. Until they are applied, single sign-on
-  and SCIM behave as in 2.1.0 (below).
+  `20270109010000_require_sso_and_end_sessions.sql`,
+  `20270109020000_scim_user_lookup.sql` and
+  `20270110000000_sso_proven_addresses.sql`. Apply them together: the first
+  links accounts to single sign-on, the last says which may be. Until then,
+  single sign-on and SCIM behave as in 2.1.0 (below).
+- Nothing changes for an install without single sign-on: sign-up, sign-in,
+  invitations and closed public sign-up work as before, and passwords work
+  beside a provider that is not required.
+- Accounts people signed up themselves on an install that sends no mail are not
+  linked by themselves. Review them under Admin → IAM → SSO before turning
+  **Require SSO** on.
 - With **Require SSO** on, password sessions of everyone but the root admin end
   at their next refresh once the second is applied, as the switch always said.
 - A self-hosted install made by `scripts/setup-selfhosted.sh` gets SAML at its
@@ -36,9 +44,19 @@ development branch and may be ahead of the latest tag.
   sign-in; the docs say how leavers are handled.
 - **An identity provider can be edited**: its domains, or new metadata when its
   certificate is renewed.
+- **Accounts single sign-on does not open are listed, and linked by an admin.**
+  Single sign-on opens an existing account only when its address was proven: by
+  its mail, by the admin or SCIM that made it, or by a social provider. One that
+  signed itself up where no mail is sent is listed under its provider (_Review_)
+  until an admin links it, so nobody can sign up as a colleague and share the
+  account that colleague's single sign-on would open.
 - **Names from the identity provider**: a person made at their first sign-in
   gets their name, not their email address, from Identity Center, Okta, Entra,
   Google or any provider that sends one.
+- **One bar on every public page.** About, Architecture, Security, Licensing and
+  the legal pages have the front page's floating bar instead of a strip of their
+  own, and the dark openings are a lighter blue, so the bar stands out from the
+  page.
 
 ### Fixed
 
@@ -62,6 +80,7 @@ development branch and may be ahead of the latest tag.
   per address.
 - The IAM guide said SCIM could filter on `displayName`; it never could, and no
   longer says so.
+- The welcome form offered a person's email address as their first name.
 - **A refused single sign-on said nothing.** The sign-in service sends it back to
   the site's front page, which ignored the reason, so the person just saw the
   front page (a licence without a free seat, too). It now goes on to the

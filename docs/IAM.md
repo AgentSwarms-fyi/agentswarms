@@ -309,6 +309,32 @@ instead, with the person told to ask an administrator: one with the **root
 admin's** address, which never signs in by single sign-on, and one with an
 address that is not on a domain the provider was given, whatever it says.
 
+**Only when the address was proven.** With public sign-up open, anyone can type
+a colleague's address into the sign-up form, and an install that sends no mail
+confirms it unasked. Single sign-on therefore opens an account that already
+exists only when somebody other than its holder stands behind the address it has
+now (`20270110000000_sso_proven_addresses.sql`):
+
+| The account                                                                  | A single sign-on with its address                                                               |
+| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Added by an admin, or made by SCIM                                           | Opens it                                                                                        |
+| Signed up or invited, and confirmed from the mail (a changed email: its own) | Opens it                                                                                        |
+| Signed in with a social provider that verified the address                   | Opens it                                                                                        |
+| Signed up and never confirmed                                                | Opens it, and removes the password it was made with                                             |
+| Signed up where no mail is sent, so nothing proves it                        | Refused, until an admin links it. Its holder keeps signing in with the password in the meantime |
+
+The last kind is listed under **Admin → IAM → SSO → Identity providers**: _N
+accounts not linked → Review_. Link the ones you know belong to the person the
+address names; whoever signed one up keeps its password. Delete any other in the
+Users tab, then **permanently**: a deleted account holds its address while it can
+be recovered, and only after that can the address's owner sign in. Review them
+before turning **Require SSO** on: with it, an account that is not linked has no
+way in.
+
+**Without single sign-on nothing changes.** With no identity provider, sign-up,
+sign-in, invitations, password resets and closed public sign-up work as they
+always have, and with one that is not required, passwords work beside it.
+
 ### Users and groups pushed from the IdP (SCIM)
 
 SSO lets people sign in; it does not create them before they do, deactivate

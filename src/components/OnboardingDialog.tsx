@@ -93,14 +93,15 @@ export function OnboardingDialog() {
           setChecking(false);
           return;
         }
-        // Pre-fill from OAuth metadata when available
+        // Pre-fill from OAuth metadata when available. An account signed up with
+        // only an email has that as its display name: not a first name to offer.
         const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
         const metaFull =
           (typeof meta.full_name === "string" && meta.full_name.trim()) ||
           (typeof meta.name === "string" && meta.name.trim()) ||
           row?.display_name?.trim() ||
           "";
-        if (metaFull) {
+        if (metaFull && !metaFull.includes("@")) {
           const parts = tidyName(metaFull).split(" ");
           setFirst(clipName(parts[0] ?? "", PERSON_NAME_MAX_LENGTH));
           setLast(clipName(parts.slice(1).join(" "), PERSON_NAME_MAX_LENGTH));
