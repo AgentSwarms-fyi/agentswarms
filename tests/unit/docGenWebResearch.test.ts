@@ -91,9 +91,10 @@ describe("the reason the search failed reaches the reader", () => {
     expect(GATHER).toMatch(/note\?:\s*string \| null;/);
     expect(GATHER).toMatch(/error\?:\s*string \| null;/);
     // Whitespace-tolerant: prettier wraps this expression.
-    // The search's own error is said in words (2026-12-20).
+    // The search's own error is said in words, by the service's status
+    // (webToolFailureText; what it says is driven in docGenResearchNote.test.ts).
     expect(GATHER).toMatch(
-      /\(parsed\.error \? userErrorMessage\(parsed\.error, "The search failed\."\) : null\)\s*\|\|\s*parsed\.note/,
+      /\(parsed\.error\s*\?\s*webToolFailureText\(parsed\.error, parsed\.provider, "The search failed\."\)\s*:\s*null\)\s*\|\|\s*parsed\.note/,
     );
     expect(GATHER).toContain("webNote");
   });

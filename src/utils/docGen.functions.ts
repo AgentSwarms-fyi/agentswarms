@@ -19,6 +19,7 @@ import {
 import { callerFailure } from "@/utils/callerLookup.server";
 import { withNulSafeFetch } from "@/integrations/supabase/nulSafeFetch";
 import { userErrorMessage } from "@/lib/userError";
+import { webToolFailureText } from "@/lib/chatFailure";
 
 function userClient(accessToken: string) {
   const url = process.env.SUPABASE_URL;
@@ -128,7 +129,7 @@ type StoredToolConfigs = {
  * with nothing but a custom key therefore searched via the DuckDuckGo fallback
  * and found nothing — see the note handling below.
  */
-async function gatherWebResearch(
+export async function gatherWebResearch(
   ctx: AgentToolContext,
   prompt: string,
   cfg?: { search?: ToolConfigs["web_search"]; browse?: ToolConfigs["web_browse"] },
@@ -175,12 +176,14 @@ async function gatherWebResearch(
     // browse tool degrades to a JSON error we simply skip.
     const toScrape = out.filter((r) => r.url).slice(0, WEB_PAGES);
     let scrapeError: string | undefined;
+    let scrapeProvider: string | undefined;
     for (const r of toScrape) {
       try {
         const page = JSON.parse(await runWebBrowse(ctx, { url: r.url! }, cfg?.browse)) as {
           markdown?: string;
           text?: string;
           error?: string;
+          provider?: string;
         };
         const body = (page.markdown || page.text || "").trim();
         // Keep the passage that answers the question, not the first N
@@ -191,7 +194,10 @@ async function gatherWebResearch(
         // Keep the FIRST scrape failure. Search snippets rarely carry the
         // figures a priced document needs, so falling back to them silently is
         // how a BoQ ends up sourced from a page nobody actually read.
-        else if (page.error && !scrapeError) scrapeError = page.error;
+        else if (page.error && !scrapeError) {
+          scrapeError = page.error;
+          scrapeProvider = page.provider ?? cfg?.browse?.provider;
+        }
       } catch {
         /* keep the snippet */
       }
@@ -205,11 +211,14 @@ async function gatherWebResearch(
     if (scrapeError) console.warn("gatherDocContext: a page scrape failed:", scrapeError);
     const note =
       items.length === 0
-        ? (parsed.error ? userErrorMessage(parsed.error, "The search failed.") : null) ||
+        ? // A service's refusal by its status, never its response (webToolFailureText).
+          (parsed.error
+            ? webToolFailureText(parsed.error, parsed.provider, "The search failed.")
+            : null) ||
           parsed.note ||
           `No results from ${parsed.provider ?? "the search provider"}.`
         : scrapeError
-          ? `Search returned ${items.length} result(s) but the pages could not be read. ${userErrorMessage(scrapeError, "The scrape failed.")}`
+          ? `Search returned ${items.length} result(s) but the pages could not be read. ${webToolFailureText(scrapeError, scrapeProvider, "The scrape failed.")}`
           : undefined;
     return { items, note: note ?? undefined };
   } catch (e) {

@@ -64,8 +64,33 @@ export function classifyChatFailure(
 // console (and the developer inspector keeps the whole response); the toast
 // says what it means.
 
-/** "<provider> [<status>]: <body>" or "<provider> <status>: <body>", as a provider's refusal is thrown. */
-const PROVIDER_STATUS = /^([\w./-]{1,40}) \[?(\d{3})\]?:(?:\s|$)/;
+/**
+ * A provider's refusal as the code throws it, and the provider's name in it:
+ *
+ *   openrouter [400]: <body>             the chat route (src/routes/api/chat.ts)
+ *   Gemini error [401]: <body>           the provider adapters, names of up to
+ *                                        five words ("Azure OpenAI error",
+ *                                        "Claude Platform on AWS error")
+ *   Vertex auth failed [401]: <body>     Vertex's token exchange
+ *   Gateway error 401: <body>            the document gateway (llmJson.server.ts)
+ *   Gateway 401: <body>                  one word and a bare status
+ *
+ * FOUND IN REVIEW (PR 214): this knew only the first and the last, so the
+ * adapters' "<Name> error [401]: …" reached the page as it was thrown. A bare
+ * status needs "error" or a one-word name before it, so a sentence with a
+ * number in it is not read as a refusal.
+ */
+const PROVIDER_STATUS =
+  /^(?:([\w./-]+(?: [\w./-]+){0,4}?)(?: error| auth failed)? \[(\d{3})\]|([\w./-]+(?: [\w./-]+){0,4}?) error (\d{3})|([\w./-]{1,40}) (\d{3})):(?:\s|$)/;
+
+/** The provider's name and the status in a thrown refusal, or null. */
+export function providerStatus(text: string): { name: string; status: number } | null {
+  const m = PROVIDER_STATUS.exec(text.trim());
+  if (!m) return null;
+  const name = (m[1] ?? m[3] ?? m[5])!;
+  if (name.length > 40) return null;
+  return { name, status: Number(m[2] ?? m[4] ?? m[6]) };
+}
 
 /** What a provider's HTTP status means for the person chatting. */
 function providerStatusWords(name: string, status: number): string {
@@ -96,9 +121,9 @@ function providerStatusWords(name: string, status: number): string {
  */
 export function chatFailureText(status: number, message: string, provider: string): string {
   const text = message.trim();
-  const named = PROVIDER_STATUS.exec(text);
-  const name = provider || named?.[1] || "The model provider";
-  if (named) return providerStatusWords(name, Number(named[2]));
+  const named = providerStatus(text);
+  const name = provider || named?.name || "The model provider";
+  if (named) return providerStatusWords(name, named.status);
   if (/^(the )?request failed \((http )?\d{3}\)$/i.test(text)) {
     return providerStatusWords(name, status || 500);
   }
@@ -134,7 +159,54 @@ export function modelStepFailureText(err: unknown, fallback: string): string {
   if (err instanceof TypeError || err instanceof ReferenceError || err instanceof RangeError) {
     return fallback;
   }
-  const named = PROVIDER_STATUS.exec(text);
-  if (named) return providerStatusWords(named[1]!, Number(named[2]));
+  const named = providerStatus(text);
+  if (named) return providerStatusWords(named.name, named.status);
   return userErrorMessage(text, fallback);
+}
+
+// ── Web search and page reads ───────────────────────────────────────────
+//
+// FOUND IN REVIEW (PR 214). Brave, Tavily, SerpAPI and ScrapingBee return a
+// refusal as "<status>: <their response>" (src/utils/tools/registry.server.ts),
+// DuckDuckGo as "DuckDuckGo <status>". userErrorMessage keeps text that is not
+// JSON, so "401: {"error":"invalid key"}" was the document's research warning.
+
+const WEB_TOOL_NAMES: Readonly<Record<string, string>> = {
+  brave: "Brave Search",
+  tavily: "Tavily",
+  serpapi: "SerpAPI",
+  duckduckgo: "DuckDuckGo",
+  firecrawl: "Firecrawl",
+  firecrawl_builtin: "Firecrawl",
+  firecrawl_custom: "Firecrawl",
+  scrapingbee: "ScrapingBee",
+};
+
+/** "<status>: <body>", or "<Name> <status>" with nothing after it. */
+const WEB_TOOL_STATUS = /^(?:(\d{3}):(?:\s|$)|[\w ]{1,30} (\d{3})$)/;
+
+/**
+ * A web search or page read that failed, in words: a refusal by its status,
+ * named after the service the agent uses, and never the service's response.
+ * Anything else goes to userErrorMessage, which keeps the app's own sentences
+ * ("The brave key could not be read: …").
+ */
+export function webToolFailureText(
+  error: string,
+  provider: string | null | undefined,
+  fallback: string,
+): string {
+  const text = error.trim();
+  const m = WEB_TOOL_STATUS.exec(text);
+  if (!m) return userErrorMessage(text, fallback);
+  const status = Number(m[1] ?? m[2]);
+  const name = WEB_TOOL_NAMES[(provider ?? "").toLowerCase()] ?? "The search service";
+  const where = "the agent's tool settings in the Agent Builder";
+  if (status === 401) return `${name} did not accept the API key. Check it in ${where}.`;
+  if (status === 403)
+    return `${name} refused the request. Check the API key and its plan in ${where}.`;
+  if (status === 402) return `${name} says the account has no credit left.`;
+  if (status === 429) return `${name} is limiting requests right now. Try again in a minute.`;
+  if (status >= 500) return `${name} had a problem on its side. Try again in a moment.`;
+  return `${name} did not accept the request. Try again in a moment.`;
 }

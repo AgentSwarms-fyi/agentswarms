@@ -71,10 +71,16 @@ vi.mock("@/utils/chat/sealedChat.server", () => ({
 }));
 
 import { KIND_TEXT } from "@/lib/userError";
-import { chatFailureText, modelStepFailureText } from "@/lib/chatFailure";
+import {
+  chatFailureText,
+  modelStepFailureText,
+  providerStatus,
+  webToolFailureText,
+} from "@/lib/chatFailure";
 import { readableFailure } from "@/lib/docGen/biData";
 import { withToken } from "@/lib/chatHistory";
 import {
+  failureForLog,
   listConversations,
   listMessages,
   saveMessage,
@@ -178,6 +184,89 @@ describe("chatFailureText: a provider's refusal", () => {
   });
 });
 
+describe("a provider's refusal in every form the code throws it", () => {
+  // FOUND IN REVIEW (PR 214). The pattern knew "<name> [<status>]:" and
+  // "<name> <status>:", and the adapters throw "<Name> error [<status>]:"
+  // (src/utils/providers/adapters/*.server.ts), some with names of several
+  // words, and the document gateway "Gateway error <status>:"
+  // (src/utils/bi/llmJson.server.ts). Each reached the page as thrown.
+  const forms: [string, string, number][] = [
+    ['openrouter [400]: {"error":{"message":"bad"}}', "openrouter", 400],
+    ['Gemini error [401]: {"error":"invalid key"}', "Gemini", 401],
+    ["Anthropic error [529]: overloaded", "Anthropic", 529],
+    ["Azure OpenAI error [429]: Requests to the ChatCompletions_Create…", "Azure OpenAI", 429],
+    ["OCI Generative AI error [500]: {}", "OCI Generative AI", 500],
+    ['Claude Platform on AWS error [403]: {"message":"denied"}', "Claude Platform on AWS", 403],
+    ["Vertex auth failed [401]: invalid_grant", "Vertex", 401],
+    ['Gateway error 401: {"error":"bad key"}', "Gateway", 401],
+    ["Gateway 402: credits", "Gateway", 402],
+  ];
+  for (const [text, name, status] of forms) {
+    it(JSON.stringify(text.slice(0, 32)), () => {
+      expect(providerStatus(text)).toEqual({ name, status });
+    });
+  }
+
+  it("does not read a sentence with a number in it as a refusal", () => {
+    for (const text of [
+      "Found 12 rows: none matched",
+      "The model said 500: nothing more",
+      "This model's maximum context length is 8192 tokens.",
+      "Request failed (500)",
+    ]) {
+      expect(providerStatus(text), text).toBeNull();
+    }
+  });
+
+  it("says Gemini's and the gateway's refusals in words, not as thrown", () => {
+    const gemini = chatFailureText(502, 'Gemini error [401]: {"error":"invalid key"}', "gemini");
+    expect(gemini).toBe("gemini did not accept the saved key. Check it under Integrations.");
+    expect(chatFailureText(502, "Azure OpenAI error [429]: slow down", "")).toBe(
+      "Azure OpenAI is limiting requests right now. Try again in a minute.",
+    );
+    const gateway = modelStepFailureText(
+      new Error('Gateway error 401: {"error":"bad key"}'),
+      "Try again in a moment.",
+    );
+    expect(gateway).toBe("Gateway did not accept the saved key. Check it under Integrations.");
+    for (const out of [gemini, gateway]) expect(out).not.toMatch(RAW);
+  });
+});
+
+describe("a web search or page read that failed", () => {
+  // FOUND IN REVIEW (PR 214). Brave, Tavily, SerpAPI and ScrapingBee answer
+  // "<status>: <their response>", DuckDuckGo "DuckDuckGo <status>"
+  // (src/utils/tools/registry.server.ts); the research warning showed it.
+  it("names the service and says the status, never the service's response", () => {
+    expect(webToolFailureText('401: {"error":"invalid key"}', "brave", "x")).toBe(
+      "Brave Search did not accept the API key. Check it in the agent's tool settings in the Agent Builder.",
+    );
+    expect(webToolFailureText("429: Too Many Requests", "tavily", "x")).toBe(
+      "Tavily is limiting requests right now. Try again in a minute.",
+    );
+    expect(webToolFailureText("500: <html><body>Bad gateway</body></html>", "serpapi", "x")).toBe(
+      "SerpAPI had a problem on its side. Try again in a moment.",
+    );
+    expect(webToolFailureText("DuckDuckGo 503", "duckduckgo", "x")).toBe(
+      "DuckDuckGo had a problem on its side. Try again in a moment.",
+    );
+    expect(webToolFailureText('402: {"error":"plan"}', "scrapingbee", "x")).toBe(
+      "ScrapingBee says the account has no credit left.",
+    );
+    expect(webToolFailureText('403: {"x":1}', undefined, "x")).toMatch(
+      /^The search service refused/,
+    );
+  });
+
+  it("keeps the app's own sentence, and hides anything else raw", () => {
+    const own = "The brave key could not be read: no secret named BRAVE_KEY";
+    expect(webToolFailureText(own, "brave", "The search failed.")).toBe(own);
+    expect(webToolFailureText('{"error":"boom"}', "brave", "The search failed.")).toBe(
+      "The search failed.",
+    );
+  });
+});
+
 describe("modelStepFailureText and readableFailure", () => {
   it("says a planner's provider refusal by its status, keeps the app's sentence, hides a crash", () => {
     expect(
@@ -222,9 +311,18 @@ describe("chat history on the server", () => {
       data: { access_token: "t", id: CONVO, title: "x" },
     });
     expect(renamed).toEqual({ ok: false, error: KIND_TEXT.permission });
-    expect(error).toHaveBeenCalledWith("chatHistory: listing conversations failed:", raw);
-    expect(error).toHaveBeenCalledWith("chatHistory: starting a conversation failed:", raw);
-    expect(error).toHaveBeenCalledWith("chatHistory: renaming a conversation failed:", raw);
+    expect(error).toHaveBeenCalledWith("chatHistory: listing conversations failed:", {
+      code: "42501",
+      message: raw.message,
+    });
+    expect(error).toHaveBeenCalledWith("chatHistory: starting a conversation failed:", {
+      code: "42501",
+      message: raw.message,
+    });
+    expect(error).toHaveBeenCalledWith("chatHistory: renaming a conversation failed:", {
+      code: "42501",
+      message: raw.message,
+    });
 
     const crash = { message: "internal error: could not read block 7", code: "XX000" };
     answers.set("messages", { data: null, error: crash });
@@ -247,7 +345,10 @@ describe("chat history on the server", () => {
       ok: false,
       error: "Try again in a moment.",
     });
-    expect(error).toHaveBeenCalledWith("chatHistory: sealing a message failed:", seal.fail);
+    expect(error).toHaveBeenCalledWith("chatHistory: sealing a message failed:", {
+      code: "TypeError",
+      message: "Cannot read properties of undefined (reading 'wrap')",
+    });
 
     const refusal =
       "Your data key is not available on this server, so new messages cannot be kept.";
@@ -258,7 +359,38 @@ describe("chat history on the server", () => {
     const raw = { message: 'new row violates row-level security policy for table "messages"' };
     answers.set("messages", { data: null, error: raw });
     expect(await saveMessage({ data: args })).toEqual({ ok: false, error: KIND_TEXT.permission });
-    expect(error).toHaveBeenCalledWith("chatHistory: saving a message failed:", raw);
+    expect(error).toHaveBeenCalledWith("chatHistory: saving a message failed:", {
+      message: raw.message,
+    });
+  });
+});
+
+describe("what the server log keeps of a chat history failure", () => {
+  // FOUND IN REVIEW (PR 214): the whole database error was logged, and its
+  // details and hint can carry the row's own values.
+  it("the code and the message, never the details or the hint", async () => {
+    const raw = {
+      code: "23503",
+      message: 'insert or update on table "conversations" violates foreign key constraint',
+      details: `Key (agent_id)=(${AGENT}) is not present in table "agents".`,
+      hint: "Check the agent id.",
+    };
+    expect(failureForLog(raw)).toEqual({ code: "23503", message: raw.message });
+    answers.set("conversations", { data: null, error: raw });
+    await startConversation({ data: { access_token: "t", agent_id: AGENT } });
+    const logged = JSON.stringify(error.mock.calls);
+    expect(logged).toContain("23503");
+    expect(logged).not.toContain(AGENT);
+    expect(logged).not.toContain("Check the agent id");
+  });
+
+  it("a thrown error's name and message; anything else as text", () => {
+    expect(failureForLog(new RangeError("too big"))).toEqual({
+      code: "RangeError",
+      message: "too big",
+    });
+    expect(failureForLog({})).toEqual({ message: "(no message)" });
+    expect(failureForLog("down")).toEqual({ message: "down" });
   });
 });
 

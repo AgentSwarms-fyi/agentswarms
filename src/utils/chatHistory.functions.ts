@@ -23,12 +23,33 @@ import { userErrorMessage } from "@/lib/userError";
 type Fail = { ok: false; error: string };
 
 /**
+ * What the server log keeps of a failure: the database's code and message
+ * (a SQLSTATE such as 42501, or PostgREST's PGRST…), or a thrown error's name
+ * and message. Never the whole error. FOUND IN REVIEW (PR 214): a database
+ * error's `details` and `hint` can carry the row's own values (a failed
+ * foreign key names the agent id it refused), and the log needs only which
+ * operation failed and how.
+ */
+export function failureForLog(error: unknown): { code?: string; message: string } {
+  if (error instanceof Error) return { code: error.name, message: error.message };
+  if (error && typeof error === "object") {
+    const e = error as { code?: unknown; message?: unknown };
+    return {
+      ...(typeof e.code === "string" && e.code ? { code: e.code } : {}),
+      message: typeof e.message === "string" ? e.message : "(no message)",
+    };
+  }
+  return { message: String(error) };
+}
+
+/**
  * A failed read, write or seal, for the chat page. The database's or the
  * sealing code's own text was what the page showed; it goes to the server
- * log, and the page gets words. The app's own sentences are kept.
+ * log (failureForLog), and the page gets words. The app's own sentences are
+ * kept.
  */
 function failed(where: string, error: unknown): Fail {
-  console.error(`chatHistory: ${where} failed:`, error);
+  console.error(`chatHistory: ${where} failed:`, failureForLog(error));
   return { ok: false, error: userErrorMessage(error, "Try again in a moment.") };
 }
 
