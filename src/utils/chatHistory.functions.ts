@@ -18,8 +18,21 @@ import {
   sealTitle,
 } from "@/utils/chat/sealedChat.server";
 import { askOf } from "@/lib/askUser";
+import { userErrorMessage } from "@/lib/userError";
+import { failureForLog } from "@/lib/failureForLog";
 
 type Fail = { ok: false; error: string };
+
+/**
+ * A failed read, write or seal, for the chat page. The database's or the
+ * sealing code's own text was what the page showed; it goes to the server
+ * log (failureForLog), and the page gets words. The app's own sentences are
+ * kept.
+ */
+function failed(where: string, error: unknown): Fail {
+  console.error(`chatHistory: ${where} failed:`, failureForLog(error));
+  return { ok: false, error: userErrorMessage(error, "Try again in a moment.") };
+}
 
 async function callerId(accessToken: string): Promise<string | Fail> {
   const { data, error } = await supabaseAdmin.auth.getUser(accessToken);
@@ -108,7 +121,7 @@ export const listConversations = createServerFn({ method: "POST" })
     };
     let { rows, error } = await read(`${LISTED}, waiting_on_user`);
     if (lacksWaiting(error)) ({ rows, error } = await read(LISTED));
-    if (error) return { ok: false, error: error.message };
+    if (error) return failed("listing conversations", error);
     return { ok: true, conversations: await Promise.all((rows ?? []).map(openConversation)) };
   });
 
@@ -123,7 +136,8 @@ export const startConversation = createServerFn({ method: "POST" })
       .insert({ user_id: user, agent_id: data.agent_id, title: DEFAULT_TITLE })
       .select(LISTED)
       .single();
-    if (error || !row) return { ok: false, error: error?.message ?? "no conversation came back" };
+    if (error) return failed("starting a conversation", error);
+    if (!row) return { ok: false, error: "No conversation came back. Try again in a moment." };
     return { ok: true, conversation: await openConversation(row) };
   });
 
@@ -139,7 +153,7 @@ export const setConversationTitle = createServerFn({ method: "POST" })
     try {
       title = await sealTitle(user, data.id, data.title);
     } catch (e) {
-      return { ok: false, error: (e as Error).message };
+      return failed("sealing a title", e);
     }
     const { data: moved, error } = await supabaseAdmin
       .from("conversations")
@@ -147,7 +161,7 @@ export const setConversationTitle = createServerFn({ method: "POST" })
       .eq("id", data.id)
       .eq("user_id", user)
       .select("id");
-    if (error) return { ok: false, error: error.message };
+    if (error) return failed("renaming a conversation", error);
     if (!moved?.length) return { ok: false, error: "There is no such conversation of yours" };
     return { ok: true };
   });
@@ -170,7 +184,7 @@ export const setConversationWaiting = createServerFn({ method: "POST" })
       .select("id");
     // Before migration 20261230000000 there is no mark to put right.
     if (lacksWaiting(error)) return { ok: true };
-    if (error) return { ok: false, error: error.message };
+    if (error) return failed("marking a conversation", error);
     if (!moved?.length) return { ok: false, error: "There is no such conversation of yours" };
     return { ok: true };
   });
@@ -187,7 +201,7 @@ export const listMessages = createServerFn({ method: "POST" })
       .eq("conversation_id", data.conversation_id)
       .eq("user_id", user)
       .order("created_at", { ascending: true });
-    if (error) return { ok: false, error: error.message };
+    if (error) return failed("listing messages", error);
     const messages = await Promise.all(
       (rows ?? []).map(async (row): Promise<MessageView> => {
         const opened = await openMessage(row);
@@ -227,14 +241,14 @@ export const saveMessage = createServerFn({ method: "POST" })
       .eq("id", data.conversation_id)
       .eq("user_id", user)
       .maybeSingle();
-    if (convoErr) return { ok: false, error: convoErr.message };
+    if (convoErr) return failed("finding the conversation", convoErr);
     if (!convo) return { ok: false, error: "There is no such conversation of yours" };
     const messageId = crypto.randomUUID();
     let sealed: Awaited<ReturnType<typeof sealMessage>>;
     try {
       sealed = await sealMessage(user, messageId, data.content, data.metadata ?? null);
     } catch (e) {
-      return { ok: false, error: (e as Error).message };
+      return failed("sealing a message", e);
     }
     const { error } = await supabaseAdmin.from("messages").insert({
       id: messageId,
@@ -244,7 +258,7 @@ export const saveMessage = createServerFn({ method: "POST" })
       content: sealed.content,
       metadata: (sealed.metadata ?? {}) as never,
     });
-    if (error) return { ok: false, error: error.message };
+    if (error) return failed("saving a message", error);
     // The chat list is ordered and grouped by when a chat was last used
     // (src/lib/chatList.ts), so a new message marks its conversation used now.
     // It also says whether the conversation now waits on its person: a reply

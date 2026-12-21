@@ -138,12 +138,21 @@ import {
   ModelFallbackDialog,
   type FallbackChoice,
 } from "@/components/playground/ModelFallbackDialog";
-import { classifyChatFailure, type ChatFailureReason } from "@/lib/chatFailure";
+import {
+  chatFailureText,
+  classifyChatFailure,
+  modelStepFailureText,
+  type ChatFailureReason,
+} from "@/lib/chatFailure";
+import { userErrorMessage } from "@/lib/userError";
 import { TemplateTour, type TourSignals } from "@/components/playground/TemplateTour";
 import { SkillSampleTour } from "@/components/playground/SkillSampleTour";
 import { InspectorResponse, JsonBlock, JsonValue } from "@/components/playground/InspectorJson";
 import { prettyJson } from "@/lib/inspectorStream";
 import { ensureSampleAgentsForUser } from "@/lib/sampleAgentsWithSkills";
+
+/** What follows "what failed" when the reason is not one we can name. */
+const TRY_AGAIN = "Try again in a moment.";
 
 // Shown as clickable chips on the empty chat state to get people started.
 const STARTER_PROMPTS = [
@@ -293,8 +302,9 @@ type ToolUiEvent =
 // token budget — Gemini image models are especially prone to this. When that
 // happens, surface a richer toast that points the user at the dedicated
 // /image-playground (no history, fresh prompt every run).
-function showChatError(message: string) {
-  const lower = message.toLowerCase();
+function showChatError(message: string, raw: string = message) {
+  // Judged on what the provider said; the toast shows it in words.
+  const lower = raw.toLowerCase();
   const looksLikeImageError =
     lower.includes("image model returned no image") ||
     lower.includes("max_tokens") ||
@@ -433,10 +443,11 @@ function PlaygroundPage() {
     // Through the server, which seals it under the user's key (R446).
     const { data, error } = await chatHistory.saveMessage(row);
     if (error || !data?.id) {
-      const why = error?.message ?? "no id came back from the insert";
+      if (error) console.warn("A message was not saved", error);
+      const why = error ? userErrorMessage(error, TRY_AGAIN) : "No id came back from the save.";
       setMessages((prev) => prev.map((m) => (m.id === localId ? { ...m, unsaved: why } : m)));
       toast.warning("This message was not saved to the conversation", {
-        description: `${why}. It will not be here after a reload.`,
+        description: `${why} It will not be here after a reload.`,
       });
       return null;
     }
@@ -553,7 +564,8 @@ function PlaygroundPage() {
       if (cancelled) return;
       // FOUND IN R191: a failed read left an empty picker under a pulsing
       // "Pick an agent to begin", pointing at a list with nothing in it.
-      setAgentsError(error ? error.message : null);
+      if (error) console.warn("The agents could not be read", error);
+      setAgentsError(error ? userErrorMessage(error, TRY_AGAIN) : null);
       if (error || !data) return;
       setAgents(data as Agent[]);
       if (agentId && data.find((a) => a.id === agentId)) {
@@ -640,7 +652,10 @@ function PlaygroundPage() {
     // fresh "New Chat", so a network blip could bury the real conversations
     // under a new one. A read that fails is said, and creates nothing.
     if (error) {
-      toast.error("Could not load this agent's conversations", { description: error.message });
+      console.warn("This agent's conversations could not be loaded", error);
+      toast.error("Could not load this agent's conversations", {
+        description: userErrorMessage(error, TRY_AGAIN),
+      });
       setConvosLoaded(true);
       return;
     }
@@ -656,7 +671,10 @@ function PlaygroundPage() {
         const { data: newConvo, error: insertError } =
           await chatHistory.startConversation(selectedAgent);
         if (insertError || !newConvo) {
-          const why = insertError?.message ?? "no conversation came back";
+          if (insertError) console.warn("A conversation was not started", insertError);
+          const why = insertError
+            ? userErrorMessage(insertError, TRY_AGAIN)
+            : "No conversation came back.";
           setConvoError(why);
           toast.error("Could not start a conversation", { description: why });
           return;
@@ -677,7 +695,10 @@ function PlaygroundPage() {
     // A failed read used to leave whatever was on screen, or nothing, with
     // no word — an empty conversation that is not empty.
     if (error) {
-      toast.error("Could not load this conversation's messages", { description: error.message });
+      console.warn("This conversation's messages could not be loaded", error);
+      toast.error("Could not load this conversation's messages", {
+        description: userErrorMessage(error, TRY_AGAIN),
+      });
       setMessagesLoaded(true);
       return;
     }
@@ -699,7 +720,8 @@ function PlaygroundPage() {
     // FOUND IN R206: New Chat read `error` and never looked at it, so a failed
     // insert did nothing at all.
     if (error || !data) {
-      const why = error?.message ?? "no conversation came back";
+      if (error) console.warn("A new chat was not started", error);
+      const why = error ? userErrorMessage(error, TRY_AGAIN) : "No conversation came back.";
       setConvoError(why);
       toast.error("Could not start a new chat", { description: why });
       // Back to the chat that was on screen, which reloads its messages.
@@ -717,7 +739,8 @@ function PlaygroundPage() {
     if (!t) return;
     const { error } = await chatHistory.setTitle(id, t);
     if (error) {
-      toast.error(`Could not rename chat: ${error.message}`);
+      console.warn("The chat was not renamed", error);
+      toast.error(`The chat was not renamed. ${userErrorMessage(error, TRY_AGAIN)}`);
       return;
     }
     // The database moves updated_at on every update of the row, a rename too,
@@ -754,8 +777,9 @@ function PlaygroundPage() {
     // undone on screen and said.
     const { error } = await supabase.from("conversations").delete().eq("id", id);
     if (error) {
+      console.warn("The chat was not deleted", error);
       toast.error("Could not delete the chat", {
-        description: `${error.message}. It is still here.`,
+        description: `${userErrorMessage(error, TRY_AGAIN)} It is still here.`,
       });
       return;
     }
@@ -782,7 +806,10 @@ function PlaygroundPage() {
     | {
         ok: false;
         status: number;
+        /** What the person is told. */
         errorMessage: string;
+        /** What the route or provider said, for judging the failure. */
+        rawMessage?: string;
         reason: ChatFailureReason;
       }
   > {
@@ -1085,10 +1112,13 @@ function PlaygroundPage() {
         // A budget cap or a model rule is the platform's refusal, not the
         // provider's: no fallback model helps, and the provider did not say it.
         const reason = classifyChatFailure(resp.status, errBody, errMsg);
-        if (reason === "error") {
-          errMsg = `${provider}: ${errMsg}`;
-        }
-        return { ok: false, status: resp.status, errorMessage: errMsg, reason };
+        // The route's own refusals are its sentences; anything else is the
+        // provider's or the server's text, said in words (the inspector keeps
+        // the whole response).
+        console.warn(`The chat turn failed (${resp.status})`, errText);
+        const rawMessage = errMsg;
+        if (reason !== "platform") errMsg = chatFailureText(resp.status, errMsg, provider);
+        return { ok: false, status: resp.status, errorMessage: errMsg, rawMessage, reason };
       }
 
       const reader = resp.body.getReader();
@@ -1259,10 +1289,12 @@ function PlaygroundPage() {
       });
 
       if (streamError) {
+        console.warn(`The chat turn failed (${streamError.status})`, streamError.message);
         return {
           ok: false,
           status: streamError.status,
-          errorMessage: streamError.message,
+          errorMessage: chatFailureText(streamError.status, streamError.message, provider),
+          rawMessage: streamError.message,
           reason: "error",
         };
       }
@@ -1270,7 +1302,7 @@ function PlaygroundPage() {
         return {
           ok: false,
           status: 502,
-          errorMessage: "Empty response from model",
+          errorMessage: chatFailureText(502, "Empty response from model", provider),
           reason: "error",
         };
       }
@@ -1357,7 +1389,14 @@ function PlaygroundPage() {
       });
       // Drop the streamed assistant placeholder so we don't leave a half message.
       setMessages((prev) => prev.filter((m) => m.id !== assistantId));
-      return { ok: false, status: 0, errorMessage: message, reason: "error" };
+      console.error("The chat turn failed", err);
+      return {
+        ok: false,
+        status: 0,
+        errorMessage: chatFailureText(0, message, provider),
+        rawMessage: message,
+        reason: "error",
+      };
     } finally {
       setThinking(false);
       if (abortControllerRef.current === controller) {
@@ -1426,7 +1465,10 @@ function PlaygroundPage() {
           next.push({ kind: "doc", name: f.name, text });
         }
       } catch (err) {
-        toast.error(`${f.name}: ${err instanceof Error ? err.message : "parse failed"}`);
+        console.warn(`${f.name} could not be read`, err);
+        toast.error(
+          `${f.name} could not be read. ${userErrorMessage(err, "It may be damaged, or in a format this page cannot read.")}`,
+        );
       }
     }
     if (next.length > 0) setAttachments((prev) => [...prev, ...next]);
@@ -1458,7 +1500,7 @@ function PlaygroundPage() {
           failedModel: opts.modelOverride || overrideModel?.model || agent?.llm_model || "",
         });
       } else {
-        showChatError(result.errorMessage);
+        showChatError(result.errorMessage, result.rawMessage);
       }
     }
   }
@@ -1597,8 +1639,9 @@ function PlaygroundPage() {
           else {
             // Said, not swallowed: without it the Download button would stop
             // working after a reload with no word why.
+            if (out.error) console.warn("The document was not stored", out.error);
             toast.warning("Document built, but not kept for later", {
-              description: `${out.error ?? `The server answered ${res.status}.`} Download it now — it won't be here after a reload.`,
+              description: `${out.error ? userErrorMessage(out.error, TRY_AGAIN) : TRY_AGAIN} Download it now — it won't be here after a reload.`,
               duration: 12000,
             });
           }
@@ -1638,8 +1681,9 @@ function PlaygroundPage() {
           noteChatUsed(activeConvo);
         }
         if (saveErr) {
+          console.warn("The document message was not saved", saveErr);
           toast.warning("Document built, but not saved to this conversation", {
-            description: `${saveErr.message}. Download it now — it won't be here after a reload.`,
+            description: `${userErrorMessage(saveErr, TRY_AGAIN)} Download it now — it won't be here after a reload.`,
             duration: 12000,
           });
         }
@@ -1650,8 +1694,13 @@ function PlaygroundPage() {
         });
       }
     } catch (e) {
-      const reason = (e as Error).message || "Generation failed";
-      toast.error(reason, { duration: 10000 });
+      // The planner's, the builder's or the server's own text was the toast
+      // and the message. It goes to the console; both say it in words.
+      console.error("The document was not built", e);
+      const reason = modelStepFailureText(e, TRY_AGAIN);
+      toast.error(`The ${DOC_FORMAT_LABEL[format]} file was not built. ${reason}`, {
+        duration: 10000,
+      });
       // Also leave it in the conversation. A toast disappears, and a failed
       // generation that only toasted read as "it showed planning, then nothing
       // happened" — the prompt was still sitting there with no reply next to it.
@@ -1801,8 +1850,9 @@ function PlaygroundPage() {
       // The old reply is still stored; a fresh one on top would leave both
       // after a reload. Put the old one back and stop.
       setMessages(before);
+      console.warn("The reply was not regenerated", error);
       toast.error("Could not regenerate the reply", {
-        description: `${error.message}. The previous reply could not be removed, so it stands.`,
+        description: `${userErrorMessage(error, TRY_AGAIN)} The previous reply could not be removed, so it stands.`,
       });
       return;
     }
@@ -1844,8 +1894,9 @@ function PlaygroundPage() {
         // The messages after the edit are still stored; resending on top of
         // them would leave both threads after a reload. Restore and stop.
         setMessages(before);
+        console.warn("The edited message was not resent", error);
         toast.error("Could not resend the edited message", {
-          description: `${error.message}. The conversation is unchanged.`,
+          description: `${userErrorMessage(error, TRY_AGAIN)} The conversation is unchanged.`,
         });
         return;
       }
@@ -1867,8 +1918,9 @@ function PlaygroundPage() {
     const { error } = await supabase.from("messages").delete().eq("id", dbId);
     if (error) {
       setMessages(before);
+      console.warn("The message was not deleted", error);
       toast.error("Could not delete the message", {
-        description: `${error.message}. It is still in the conversation.`,
+        description: `${userErrorMessage(error, TRY_AGAIN)} It is still in the conversation.`,
       });
       return;
     }
@@ -3137,7 +3189,8 @@ function RealExecutionTrace({
       // FOUND IN R191: eight refused reads ended in "Trace not recorded · The
       // request may have failed before the trace row was written." for a
       // request that had answered and whose trace was in the table.
-      setReadError(error ? error.message : null);
+      if (error) console.warn("The trace could not be read", error);
+      setReadError(error ? userErrorMessage(error, TRY_AGAIN) : null);
       if (attempts < 8) {
         setTimeout(tick, 750);
       } else {
@@ -4031,7 +4084,12 @@ function DocResultCard({ doc }: { doc: DocResultMeta }) {
     );
     if (!res.ok) {
       const out = (await res.json().catch(() => ({}))) as { error?: string };
-      throw new Error(out.error ?? "This document has expired or is no longer available.");
+      if (out.error) console.warn("The stored document could not be read", out.error);
+      throw new Error(
+        out.error
+          ? userErrorMessage(out.error, "This document could not be read. Try again in a moment.")
+          : "This document has expired or is no longer available.",
+      );
     }
     return await res.blob();
   };
@@ -4047,9 +4105,11 @@ function DocResultCard({ doc }: { doc: DocResultMeta }) {
       trigger(href);
       setTimeout(() => URL.revokeObjectURL(href), 60_000);
     } catch (e) {
-      toast.error((e as Error).message || "This document has expired or is no longer available.", {
-        duration: 10000,
-      });
+      console.warn("The document was not downloaded", e);
+      toast.error(
+        userErrorMessage(e, "This document could not be downloaded. Try again in a moment."),
+        { duration: 10000 },
+      );
     } finally {
       setBusy(false);
     }

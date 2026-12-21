@@ -40,14 +40,15 @@ const PLAN = {
 
 describe("materializePptxWithBI, when the datasets cannot be read", () => {
   it("reports the visuals it was asked for and the reason none were filled", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     engine.hydrate.mockRejectedValueOnce(new Error("injected: user_data_tables unreachable"));
     const { materializePptxWithBI } = await import("@/lib/docGen/biData");
     const report = await materializePptxWithBI(PLAN, {});
     expect(report.visuals, "the two charts the plan asked for").toBe(2);
     expect(report.filled).toBe(0);
-    expect(report.error).toMatch(
-      /could not read your datasets: injected: user_data_tables unreachable/,
-    );
+    // The read's own text goes to the console, not onto the card (2026-12-20).
+    expect(report.error).toBe("could not read your datasets");
+    expect(warn).toHaveBeenCalledWith("The datasets could not be listed", expect.any(Error));
   });
 
   it("says nothing of an error when there genuinely are no datasets", async () => {
