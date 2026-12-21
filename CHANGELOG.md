@@ -14,6 +14,19 @@ development branch and may be ahead of the latest tag.
 
 ## Unreleased
 
+Nothing yet.
+
+## 2.2.0 — 2026-12-21
+
+AgentSwarms 2.2.0 makes signing in through an organisation's own directory work end to end.
+SAML single sign-on and SCIM were tested against a real identity provider for the first
+time, on an install shaped like the AWS one: 18 of the first 40 checks failed on 2.1.0, and
+all pass now. A person has one account however they arrive, Require SSO holds on the server,
+someone deactivated is out at once, and AWS IAM Identity Center is a choice of its own, with
+its steps in the app and its addresses in every AWS deployment's outputs. An install that
+does not use single sign-on signs up and signs in as before. Read Upgrading before you move:
+4 migrations, to apply together.
+
 ### Upgrading
 
 - Migrations `20270109000000_sso_one_account.sql`,
@@ -53,10 +66,10 @@ development branch and may be ahead of the latest tag.
 - **Names from the identity provider**: a person made at their first sign-in
   gets their name, not their email address, from Identity Center, Okta, Entra,
   Google or any provider that sends one.
-- **One bar on every public page.** About, Architecture, Security, Licensing and
-  the legal pages have the front page's floating bar instead of a strip of their
-  own, and the dark openings are a lighter blue, so the bar stands out from the
-  page.
+- **One look on every public page, in light and dark.** The front page, About,
+  Architecture, Security, Licensing, Contact and the legal pages share a floating
+  bar over a still picture of silk, and follow the theme; the openings were a
+  navy band in both, and the bar was lost in it.
 
 ### Fixed
 

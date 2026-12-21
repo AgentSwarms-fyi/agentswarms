@@ -2,9 +2,9 @@ apiVersion: v2
 name: agentswarms
 description: AgentSwarms on Kubernetes - the app, Supabase's services against an external PostgreSQL, and sandboxes in their own namespace.
 type: application
-# Released with the app: chart 2.1.0 runs app 2.1.0 by default.
-version: 2.1.0
-appVersion: "2.1.0"
+# Released with the app: chart 2.2.0 runs app 2.2.0 by default.
+version: 2.2.0
+appVersion: "2.2.0"
 kubeVersion: ">=1.29.0-0"
 home: https://github.com/AgentSwarms-fyi/agentswarms
 sources:
