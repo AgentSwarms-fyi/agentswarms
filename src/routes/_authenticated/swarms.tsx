@@ -154,16 +154,26 @@ import { StarButton } from "@/components/StarButton";
 import { useRecordOpened } from "@/hooks/use-object-marks";
 import { moveToTrash } from "@/hooks/use-trash";
 import { RESTORE_HINT } from "@/lib/trash";
+import {
+  forgetLastSwarm,
+  lastOpenedRedirect,
+  readLastSwarm,
+  rememberLastSwarm,
+} from "@/lib/swarmLanding";
 import { EDGE_LABEL_MAX_LENGTH, edgeLabelLength, edgeLabelProblem } from "@/lib/edgeLabel";
 
 export const Route = createFileRoute("/_authenticated/swarms")({
   component: SwarmsPage,
   head: () => ({ meta: [{ title: "Agent Swarms — AgentSwarms" }] }),
   validateSearch: (s: Record<string, unknown>) => {
-    const out: { template?: string; swarm?: string; view?: "canvas"; new?: 1 } = {};
+    const out: { template?: string; swarm?: string; view?: "canvas" | "gallery"; new?: 1 } = {};
     if (typeof s.template === "string") out.template = s.template;
     if (typeof s.swarm === "string") out.swarm = s.swarm;
     if (s.view === "canvas") out.view = "canvas";
+    // The gallery, asked for by name: it wins over Settings → Layout → "Last
+    // opened", which otherwise sends a bare /swarms to the canvas
+    // (src/lib/swarmLanding.ts).
+    else if (s.view === "gallery") out.view = "gallery";
     // `?new=1` starts a new swarm — how the "New" menu links here, read the
     // way every page reads it (src/lib/pageIntent.ts). A swarm is opened by
     // `swarm`, so the `open` half of that is not taken.
@@ -1171,6 +1181,15 @@ function SwarmsCanvas({
     })();
   }, [userId, initialTemplate, initialSwarmId, setNodes, setEdges, applySwarmRow, loadAttempt]);
 
+  // "Last opened" returns to the swarm the canvas actually has open: the one
+  // asked for, the one opened in its place when that one is gone, the one
+  // opened after a swarm is moved to the trash, or one just made. Only the
+  // address was remembered before, so none of those but the first were, and a
+  // missing one stayed bookmarked.
+  useEffect(() => {
+    if (swarmId) rememberLastSwarm(swarmId);
+  }, [swarmId]);
+
   const handleSwitchSwarm = async (id: string) => {
     if (id === swarmId) return;
     const { data, error } = await supabase.from("swarms").select("*").eq("id", id).maybeSingle();
@@ -1235,6 +1254,9 @@ function SwarmsCanvas({
       // The swarm is still there; the list and the canvas stay as they are.
       return;
     }
+    // In the trash: "Last opened" must not open it again, even if no other
+    // swarm can be opened or made below.
+    forgetLastSwarm(trashed.id);
     const remaining = swarmList.filter((s) => s.id !== swarmId);
     setSwarmList(remaining);
     if (remaining.length > 0) {
@@ -2670,10 +2692,6 @@ function SwarmsCanvas({
   );
 }
 
-// Settings → Layout → "Default Swarms view" reads/writes this key directly
-// (see LayoutSettingsPanel) and this route is the only consumer.
-const LAST_SWARM_ID_KEY = "agentswarms.lastSwarmId";
-
 function SwarmsPage() {
   const { template, swarm, view, new: newParam } = Route.useSearch();
   const navigate = useNavigate();
@@ -2682,6 +2700,7 @@ function SwarmsPage() {
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   const showCanvas = view === "canvas" || !!template || !!swarm;
+  const showGallery = view === "gallery" && !template && !swarm;
   // The swarm asked for by id, not whichever one the canvas falls back to.
   useRecordOpened("swarm", showCanvas ? (swarm ?? null) : null);
   // A new swarm was asked for. A swarm or a template named beside it already
@@ -2745,42 +2764,32 @@ function SwarmsPage() {
     })();
   }, [startNew, view, userId, navigate]);
 
-  // Remember whichever swarm was actually opened, so "last opened" has
-  // something to return to. Only a plain id — no snapshot of its state,
-  // this is purely a bookmark for the redirect below.
-  useEffect(() => {
-    if (!swarm) return;
-    try {
-      window.localStorage.setItem(LAST_SWARM_ID_KEY, swarm);
-    } catch {
-      // Storage disabled — the preference still works this session, it just
-      // won't have anything to jump back to on the next fresh load.
-    }
-  }, [swarm]);
-
   // "Last opened" as a default only matters on a bare /swarms visit — any
   // explicit template/swarm/view in the URL already says what to show and
-  // must win (e.g. a link shared from elsewhere in the app).
+  // must win (e.g. a link shared from elsewhere in the app). The swarm it
+  // returns to is the one the canvas last had open (SwarmsCanvas bookmarks it).
   useEffect(() => {
     // A request for a new swarm says what to show as well: without this a
     // bare `?new=1` went back to the last swarm opened instead.
-    if (showCanvas || startNew || defaultSwarmView !== "last-opened") return;
-    let lastId: string | null = null;
-    try {
-      lastId = window.localStorage.getItem(LAST_SWARM_ID_KEY);
-    } catch {
-      // Ignore — falls through to the gallery below, same as "never opened one."
-    }
+    const lastId = lastOpenedRedirect({
+      showCanvas,
+      startNew,
+      gallery: showGallery,
+      defaultSwarmView,
+      lastId: readLastSwarm(),
+    });
     if (lastId) {
       void navigate({ to: "/swarms", search: { swarm: lastId, view: "canvas" }, replace: true });
     }
-  }, [showCanvas, startNew, defaultSwarmView, navigate]);
+  }, [showCanvas, startNew, showGallery, defaultSwarmView, navigate]);
 
+  // The gallery by name. A bare /swarms here was sent straight back to the
+  // canvas under "Last opened", so the gallery could not be reached at all.
   const goToGallery = () => {
     setIsFullscreen(false);
     navigate({
       to: "/swarms",
-      search: { template: undefined, swarm: undefined, view: undefined },
+      search: { template: undefined, swarm: undefined, view: "gallery" },
     });
   };
 
