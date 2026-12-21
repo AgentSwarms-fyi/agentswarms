@@ -29,6 +29,7 @@ import { auditEvent } from "@/utils/audit.server";
 import { isProtectedAccount } from "@/utils/iam.server";
 import { groupMembershipChanged } from "@/utils/kms/membershipChanged.server";
 import { envInt, rateLimitedGlobal } from "@/utils/rateLimit.server";
+import { trustedClientIp } from "@/utils/requestMeta.server";
 
 const BAN_DURATION = "87600h"; // the same ~10 years the IAM page uses
 const MAX_BODY_BYTES = 256 * 1024;
@@ -100,16 +101,22 @@ export type ScimAuth = { ok: true; actor: ScimActor } | { ok: false; response: R
 export async function authenticateScim(request: Request): Promise<ScimAuth> {
   const raw = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
   const limit = envInt("SCIM_RATE_LIMIT_PER_MIN", 300);
-  if (await rateLimitedGlobal("scim", limit)) {
-    return { ok: false, response: scimFail(429, "Too many requests", "tooMany") };
-  }
+  // Two allowances (2026-12-20). The provider's own token has the shared one;
+  // calls without a token that works have one of their own, per address, which
+  // they cannot spend for it. Before, strangers' calls were counted first, and
+  // enough of them refused the provider's. A malformed token costs no lookup.
+  const refused = async (response: Response): Promise<ScimAuth> => {
+    if (await rateLimitedGlobal(`scim:refused:${trustedClientIp(request) || "direct"}`, limit)) {
+      return { ok: false, response: scimFail(429, "Too many requests", "tooMany") };
+    }
+    return { ok: false, response };
+  };
   if (!looksLikeScimToken(raw)) {
-    return {
-      ok: false,
-      response: scimJson(scimErrorBody(401, "A provisioning token is required"), 401, {
+    return refused(
+      scimJson(scimErrorBody(401, "A provisioning token is required"), 401, {
         "WWW-Authenticate": 'Bearer realm="scim"',
       }),
-    };
+    );
   }
   const hash = await hashScimToken(raw);
   const { data: row, error: tokenErr } = await supabaseAdmin
@@ -137,12 +144,14 @@ export async function authenticateScim(request: Request): Promise<ScimAuth> {
         detail: { reason: "revoked" },
       });
     }
-    return {
-      ok: false,
-      response: scimJson(scimErrorBody(401, "Invalid or revoked provisioning token"), 401, {
+    return refused(
+      scimJson(scimErrorBody(401, "Invalid or revoked provisioning token"), 401, {
         "WWW-Authenticate": 'Bearer realm="scim"',
       }),
-    };
+    );
+  }
+  if (await rateLimitedGlobal("scim", limit)) {
+    return { ok: false, response: scimFail(429, "Too many requests", "tooMany") };
   }
   void supabaseAdmin
     .from("iam_scim_tokens")
@@ -189,15 +198,70 @@ type AdminUser = {
   user_metadata?: Record<string, unknown>;
 };
 
-async function listAllAuthUsers(): Promise<AdminUser[]> {
-  const users: AdminUser[] = [];
+/** The lookup before 20270109020000: every account through Auth's admin API, up to 10,000. */
+async function usersPageBefore(
+  attribute: "email" | "externalid" | "id" | null,
+  value: string | null,
+  offset: number,
+  limit: number,
+): Promise<{ users: AdminUser[]; total: number }> {
+  const all: AdminUser[] = [];
   for (let page = 1; page <= 20; page++) {
     const { data, error } = await supabaseAdmin.auth.admin.listUsers({ page, perPage: 500 });
     if (error) throw new ScimError(500, error.message);
-    users.push(...(data.users as unknown as AdminUser[]));
+    all.push(...(data.users as unknown as AdminUser[]));
     if (data.users.length < 500) break;
   }
-  return users;
+  const want = (value ?? "").toLowerCase();
+  const matching = all
+    .filter((u) =>
+      attribute === "email"
+        ? (u.email ?? "").toLowerCase() === want ||
+          String(u.app_metadata?.scim_user_name ?? "").toLowerCase() === want
+        : attribute === "externalid"
+          ? String(u.app_metadata?.scim_external_id ?? "") === value
+          : attribute === "id"
+            ? u.id === value
+            : true,
+    )
+    .sort((a, b) => (a.created_at ?? "").localeCompare(b.created_at ?? ""));
+  return { users: matching.slice(offset, offset + limit), total: matching.length };
+}
+
+/**
+ * Accounts matching a lookup, a page at a time, and how many match
+ * (20270109020000). It listed every account through Auth's admin API and
+ * stopped at 10,000, past which a person was not found and made again.
+ */
+async function usersPage(
+  attribute: "email" | "externalid" | "id" | null,
+  value: string | null,
+  offset: number,
+  limit: number,
+): Promise<{ users: AdminUser[]; total: number }> {
+  const { data, error } = await supabaseAdmin.rpc("scim_users_page", {
+    p_attribute: attribute,
+    p_value: value,
+    p_offset: offset,
+    p_limit: limit,
+  });
+  // A database the migration has not reached yet answers as before.
+  if (error && (error.code === "PGRST202" || /scim_users_page/.test(error.message)))
+    return usersPageBefore(attribute, value, offset, limit);
+  if (error) throw unreadable("the accounts", error);
+  const rows = data ?? [];
+  return {
+    users: rows.map((r) => ({
+      id: r.id,
+      email: r.email ?? undefined,
+      created_at: r.created_at,
+      updated_at: r.updated_at,
+      banned_until: r.banned_until ?? undefined,
+      app_metadata: (r.app_metadata ?? {}) as Record<string, unknown>,
+      user_metadata: (r.user_metadata ?? {}) as Record<string, unknown>,
+    })),
+    total: rows.length ? Number(rows[0].total) : 0,
+  };
 }
 
 function isBanned(u: AdminUser): boolean {
@@ -290,29 +354,27 @@ async function resourcesForUsers(users: AdminUser[], baseUrl: string) {
   return users.map((u) => userResource(u, profiles.get(u.id), groups.get(u.id) ?? [], baseUrl));
 }
 
-/** Users matching a lookup filter, or every user when there is none. */
-export async function listScimUsers(filter: string | null, baseUrl: string) {
+/** One page of the users matching a lookup filter, or of every user, and how many match. */
+export async function listScimUsers(
+  filter: string | null,
+  page: { startIndex: number; count: number },
+  baseUrl: string,
+) {
   const parsed = parseScimFilter(filter);
-  const all = await listAllAuthUsers();
-  let users = all;
+  let attribute: "email" | "externalid" | "id" | null = null;
   if (parsed) {
-    const want = parsed.value.toLowerCase();
     switch (parsed.attribute) {
       case "username":
       case "emails.value":
       case 'emails[type eq "work"].value':
       case "emails[primary eq true].value":
-        users = all.filter(
-          (u) =>
-            (u.email ?? "").toLowerCase() === want ||
-            String(u.app_metadata?.scim_user_name ?? "").toLowerCase() === want,
-        );
+        attribute = "email";
         break;
       case "externalid":
-        users = all.filter((u) => String(u.app_metadata?.scim_external_id ?? "") === parsed.value);
+        attribute = "externalid";
         break;
       case "id":
-        users = all.filter((u) => u.id === parsed.value);
+        attribute = "id";
         break;
       default:
         throw new ScimError(
@@ -322,8 +384,13 @@ export async function listScimUsers(filter: string | null, baseUrl: string) {
         );
     }
   }
-  users.sort((a, b) => (a.created_at ?? "").localeCompare(b.created_at ?? ""));
-  return resourcesForUsers(users, baseUrl);
+  const { users, total } = await usersPage(
+    attribute,
+    parsed?.value ?? null,
+    page.startIndex - 1,
+    page.count,
+  );
+  return { resources: await resourcesForUsers(users, baseUrl), total };
 }
 
 async function getAuthUser(id: string): Promise<AdminUser> {
@@ -486,8 +553,8 @@ async function applyState(
 
 export async function createScimUser(body: unknown, actor: ScimActor, baseUrl: string) {
   const input = readScimUser(body);
-  const all = await listAllAuthUsers();
-  const clash = all.find((u) => (u.email ?? "").toLowerCase() === input.email);
+  const { users: clashes } = await usersPage("email", input.email, 0, 1);
+  const clash = clashes.find((u) => (u.email ?? "").toLowerCase() === input.email);
   if (clash) {
     throw new ScimError(409, `A user with userName ${input.email} already exists`, "uniqueness");
   }

@@ -14,7 +14,58 @@ development branch and may be ahead of the latest tag.
 
 ## Unreleased
 
-Nothing yet.
+### Upgrading
+
+- Migrations `20270109000000_sso_one_account.sql`,
+  `20270109010000_require_sso_and_end_sessions.sql` and
+  `20270109020000_scim_user_lookup.sql`. Until they are applied, single sign-on
+  and SCIM behave as in 2.1.0 (below).
+- With **Require SSO** on, password sessions of everyone but the root admin end
+  at their next refresh once the second is applied, as the switch always said.
+- A self-hosted install made by `scripts/setup-selfhosted.sh` gets SAML at its
+  next run, with a key it makes once.
+
+### Added
+
+- **AWS IAM Identity Center as the identity provider.** Admin → IAM → SSO → Add
+  provider offers it beside any other SAML 2.0 provider, with its console steps,
+  the two addresses to paste, the attribute mappings to set and an upload for
+  its metadata file. Every AWS target has a `single_sign_on` output with those
+  addresses, and `tiny` and any install made by `scripts/setup-selfhosted.sh`
+  have SAML on. Identity Center sends no SCIM, so people are made at their first
+  sign-in; the docs say how leavers are handled.
+- **An identity provider can be edited**: its domains, or new metadata when its
+  certificate is renewed.
+- **Names from the identity provider**: a person made at their first sign-in
+  gets their name, not their email address, from Identity Center, Okta, Entra,
+  Google or any provider that sends one.
+
+### Fixed
+
+- **One person had two accounts.** Someone made by SCIM or added by an admin who
+  then signed in through the identity provider got a second, empty account:
+  their groups, seat and work stayed on the first, and deactivating them reached
+  the first while they carried on in the second. They now sign in to their own
+  account. Single sign-on also may no longer sign in as the root admin, nor as an
+  address outside the provider's domains.
+- **"Require SSO" only hid the password form.** A password still got a token
+  from the sign-in service, and `/login?native=1` brought the form back for
+  anyone. It is now held on the server, for everyone but the root admin.
+- **Deactivating someone left them signed in** for up to an hour: their token
+  kept reading data. Deactivation, by SCIM or in Admin → IAM, now ends their
+  sessions at once.
+- **SCIM stopped finding people past 10,000 accounts**, and made them again; a
+  list's total was wrong past that too. Lookups are now one query on the
+  accounts table.
+- **Strangers could use up the identity provider's SCIM allowance**: calls with
+  no working token were counted against it. They have an allowance of their own
+  per address.
+- The IAM guide said SCIM could filter on `displayName`; it never could, and no
+  longer says so.
+- **A refused single sign-on said nothing.** The sign-in service sends it back to
+  the site's front page, which ignored the reason, so the person just saw the
+  front page (a licence without a free seat, too). It now goes on to the
+  sign-in page, which says why in words.
 
 ## 2.1.0 — 2026-12-20
 

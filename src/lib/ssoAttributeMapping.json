@@ -1,0 +1,51 @@
+{
+  "keys": {
+    "email": {
+      "names": [
+        "email",
+        "mail",
+        "emailAddress",
+        "Email",
+        "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress",
+        "urn:oid:0.9.2342.19200300.100.1.3"
+      ]
+    },
+    "full_name": {
+      "names": [
+        "name",
+        "displayName",
+        "fullName",
+        "http://schemas.microsoft.com/identity/claims/displayname",
+        "urn:oid:2.16.840.1.113730.3.1.241"
+      ]
+    },
+    "given_name": {
+      "names": [
+        "given_name",
+        "givenName",
+        "firstName",
+        "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/givenname",
+        "urn:oid:2.5.4.42"
+      ]
+    },
+    "family_name": {
+      "names": [
+        "family_name",
+        "familyName",
+        "sn",
+        "surname",
+        "lastName",
+        "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/surname",
+        "urn:oid:2.5.4.4"
+      ]
+    },
+    "groups": {
+      "names": [
+        "groups",
+        "memberOf",
+        "http://schemas.microsoft.com/ws/2008/06/identity/claims/groups"
+      ],
+      "array": true
+    }
+  }
+}

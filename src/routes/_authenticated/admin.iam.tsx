@@ -24,6 +24,7 @@ import {
   Fingerprint,
   KeyRound,
   Loader2,
+  Pencil,
   Plus,
   RefreshCw,
   Settings2,
@@ -112,6 +113,7 @@ import {
   iamCreateGrant,
   iamCreateGroup,
   iamCreateSsoProvider,
+  iamUpdateSsoProvider,
   iamCreateUser,
   iamDeleteGrant,
   iamDeleteGroup,
@@ -156,6 +158,7 @@ import {
 } from "@/utils/providers/keyRotation.functions";
 import { reportFailure } from "@/lib/silentFailureNet";
 import { publicConfig } from "@/lib/publicConfig";
+import { IDENTITY_CENTER_ATTRIBUTES, identityCenterSteps } from "@/lib/identityCenterSaml";
 
 export const Route = createFileRoute("/_authenticated/admin/iam")({
   // The tab is in the address so that another page can link to one of them
@@ -2461,9 +2464,16 @@ function SsoTab({
 }) {
   const updateSettings = useServerFn(iamUpdateSettings);
   const createProvider = useServerFn(iamCreateSsoProvider);
+  const updateProvider = useServerFn(iamUpdateSsoProvider);
   const deleteProvider = useServerFn(iamDeleteSsoProvider);
 
   const [addOpen, setAddOpen] = useState(false);
+  // AWS IAM Identity Center has steps of its own; any other SAML 2.0 provider
+  // gives a metadata URL or XML (2026-12-20).
+  const [kind, setKind] = useState<"aws" | "other">("aws");
+  const [editTarget, setEditTarget] = useState<IamSsoProvider | null>(null);
+  const [editDomains, setEditDomains] = useState("");
+  const [editXml, setEditXml] = useState("");
   const [metaMode, setMetaMode] = useState<"url" | "xml">("url");
   const [metadataUrl, setMetadataUrl] = useState("");
   const [metadataXml, setMetadataXml] = useState("");
@@ -2490,20 +2500,30 @@ function SsoTab({
       .map((d) => d.trim().toLowerCase())
       .filter(Boolean);
     if (domains.length === 0) return toast.error("Enter at least one email domain");
-    if (metaMode === "url" && !metadataUrl.trim()) return toast.error("Metadata URL is required");
-    if (metaMode === "xml" && !metadataXml.trim()) return toast.error("Metadata XML is required");
+    const byUrl = kind === "other" && metaMode === "url";
+    if (byUrl && !metadataUrl.trim()) return toast.error("Metadata URL is required");
+    if (!byUrl && !metadataXml.trim())
+      return toast.error(
+        kind === "aws"
+          ? "Upload the metadata file Identity Center gave you"
+          : "Metadata XML is required",
+      );
     setBusy(true);
     try {
       const res = await createProvider({
         data: {
           access_token: token,
-          metadata_url: metaMode === "url" ? metadataUrl.trim() : undefined,
-          metadata_xml: metaMode === "xml" ? metadataXml.trim() : undefined,
+          metadata_url: byUrl ? metadataUrl.trim() : undefined,
+          metadata_xml: byUrl ? undefined : metadataXml.trim(),
           domains,
         },
       });
       if (!res.ok) return toast.error(res.error);
-      toast.success("Identity provider added");
+      toast.success(
+        res.linked
+          ? `Identity provider added. ${res.linked} ${res.linked === 1 ? "account already here signs" : "accounts already here sign"} in through it, into ${res.linked === 1 ? "its own account" : "their own accounts"}.`
+          : "Identity provider added",
+      );
       setAddOpen(false);
       setMetadataUrl("");
       setMetadataXml("");
@@ -2514,6 +2534,43 @@ function SsoTab({
     } finally {
       setBusy(false);
     }
+  };
+
+  const submitEdit = async () => {
+    if (!editTarget) return;
+    const domains = editDomains
+      .split(",")
+      .map((d) => d.trim().toLowerCase())
+      .filter(Boolean);
+    if (domains.length === 0) return toast.error("Enter at least one email domain");
+    setBusy(true);
+    try {
+      const res = await updateProvider({
+        data: {
+          access_token: token,
+          provider_id: editTarget.id,
+          metadata_xml: editXml.trim() || undefined,
+          domains,
+        },
+      });
+      if (!res.ok) return toast.error(res.error);
+      toast.success("Identity provider saved");
+      setEditTarget(null);
+      reload();
+    } catch (e) {
+      reportFailure("save the identity provider", e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const readMetadataFile = async (file: File | undefined, into: (xml: string) => void) => {
+    if (!file) return;
+    if (file.size > 1_000_000) return toast.error("That file is too large to be SAML metadata");
+    const text = await file.text();
+    if (!/<(\w+:)?EntityDescriptor[\s>]/.test(text))
+      return toast.error("That file is not SAML metadata: it has no EntityDescriptor");
+    into(text);
   };
 
   return (
@@ -2530,8 +2587,10 @@ function SsoTab({
         <CardHeader>
           <CardTitle className="text-base">Single sign-on</CardTitle>
           <CardDescription>
-            Let users sign in through your identity provider — Okta, Auth0, Microsoft Entra ID, or
-            any SAML 2.0 IdP. Users are matched by the email domains you assign to each provider.
+            Let people sign in through your identity provider: AWS IAM Identity Center, Okta,
+            Microsoft Entra ID, Google Workspace or any SAML 2.0 provider. Each provider signs in
+            the email domains you give it. An account that already exists on those domains signs in
+            through it into that account; the root admin keeps its password.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -2560,9 +2619,11 @@ function SsoTab({
               }
             />
             <span>
-              Require SSO — hide email/password and social sign-in
+              Require SSO: only single sign-on signs anyone in
               <span className="block text-xs text-muted-foreground">
-                Superadmins can always reach native login at <code>/login?native=1</code>.
+                Password and social sign-in are refused, and sessions begun with them end at their
+                next refresh, within the hour. The root admin keeps a password way in, at{" "}
+                <code>/login?native=1</code>, for when the identity provider is down.
               </span>
             </span>
           </label>
@@ -2618,7 +2679,7 @@ function SsoTab({
                   <TableHead>Provider</TableHead>
                   <TableHead>Email domains</TableHead>
                   <TableHead>Added</TableHead>
-                  <TableHead className="w-10" />
+                  <TableHead className="w-20" />
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -2644,7 +2705,25 @@ function SsoTab({
                     <TableCell className="text-xs text-muted-foreground">
                       {p.created_at ? format(new Date(p.created_at), "d MMM yyyy") : "—"}
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="flex gap-1">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 w-7 p-0 text-muted-foreground"
+                        aria-label={
+                          p.domains.length
+                            ? `Edit the identity provider for ${p.domains.join(", ")}`
+                            : "Edit this identity provider"
+                        }
+                        title="Edit"
+                        onClick={() => {
+                          setEditTarget(p);
+                          setEditDomains(p.domains.join(", "));
+                          setEditXml("");
+                        }}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
                       <Button
                         variant="ghost"
                         size="sm"
@@ -2674,16 +2753,96 @@ function SsoTab({
           <DialogHeader>
             <DialogTitle>Add identity provider</DialogTitle>
             <DialogDescription>
-              Create a SAML 2.0 app in your IdP using the service provider details above, then paste
-              its metadata here. Okta: the app's "Identity Provider metadata" link. Auth0:{" "}
-              <code className="text-xs">
-                https://&lt;tenant&gt;.auth0.com/samlp/metadata/&lt;client-id&gt;
-              </code>
-              . Entra ID: the "App Federation Metadata Url".
+              Make a SAML 2.0 application for this install in your identity provider, then give its
+              metadata here.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4">
-            <div className="flex gap-2">
+          <div className="max-h-[65vh] space-y-4 overflow-y-auto pr-1">
+            <div
+              className="grid grid-cols-2 gap-2"
+              role="radiogroup"
+              aria-label="Identity provider"
+            >
+              {(
+                [
+                  ["aws", "AWS IAM Identity Center"],
+                  ["other", "Okta, Entra ID, Google or another"],
+                ] as const
+              ).map(([id, name]) => (
+                <Button
+                  key={id}
+                  type="button"
+                  size="sm"
+                  role="radio"
+                  aria-checked={kind === id}
+                  variant={kind === id ? "default" : "outline"}
+                  className="h-auto whitespace-normal py-2"
+                  onClick={() => setKind(id)}
+                >
+                  {name}
+                </Button>
+              ))}
+            </div>
+            {kind === "aws" ? (
+              <div className="space-y-3 text-sm">
+                <ol className="list-decimal space-y-1.5 pl-5 text-muted-foreground">
+                  {identityCenterSteps(acsUrl, entityId).map((step) => (
+                    <li key={step}>{step}</li>
+                  ))}
+                </ol>
+                <CopyField label="Application ACS URL" value={acsUrl} />
+                <CopyField label="Application SAML audience" value={entityId} />
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>User attribute in the application</TableHead>
+                      <TableHead>Maps to this value</TableHead>
+                      <TableHead>Format</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {IDENTITY_CENTER_ATTRIBUTES.map((a) => (
+                      <TableRow key={a.attribute}>
+                        <TableCell className="font-mono text-xs">{a.attribute}</TableCell>
+                        <TableCell className="font-mono text-xs">{a.value}</TableCell>
+                        <TableCell className="font-mono text-xs">{a.format}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+                <p className="text-xs text-muted-foreground">
+                  Identity Center sends no SCIM to applications: people are made here the first time
+                  they sign in, and someone who leaves is deactivated here (Users), as well as
+                  unassigned there. Seats are taken at first sign-in.
+                </p>
+                <div className="space-y-2">
+                  <Label htmlFor="sso-aws-metadata">IAM Identity Center SAML metadata file</Label>
+                  <Input
+                    id="sso-aws-metadata"
+                    type="file"
+                    accept=".xml,application/xml,text/xml"
+                    onChange={(e) => void readMetadataFile(e.target.files?.[0], setMetadataXml)}
+                  />
+                  {metadataXml ? (
+                    <p className="text-xs text-muted-foreground">
+                      Read: {metadataXml.length.toLocaleString()} characters of metadata.
+                    </p>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
+            {kind === "other" ? (
+              <p className="text-sm text-muted-foreground">
+                Use the service provider details above. Okta: the application's "Identity Provider
+                metadata" link. Entra ID: the "App Federation Metadata Url". Google Workspace:
+                download the IdP metadata and paste it. Auth0:{" "}
+                <code className="text-xs">
+                  https://&lt;tenant&gt;.auth0.com/samlp/metadata/&lt;client-id&gt;
+                </code>
+                .
+              </p>
+            ) : null}
+            <div className={kind === "other" ? "flex gap-2" : "hidden"}>
               <Button
                 type="button"
                 size="sm"
@@ -2703,7 +2862,7 @@ function SsoTab({
                 Paste metadata XML
               </Button>
             </div>
-            {metaMode === "url" ? (
+            {kind === "aws" ? null : metaMode === "url" ? (
               <div className="space-y-2">
                 <Label>Metadata URL</Label>
                 <Input
@@ -2746,6 +2905,52 @@ function SsoTab({
             </Button>
             <Button onClick={submitProvider} disabled={busy}>
               Add provider
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit provider */}
+      <Dialog open={!!editTarget} onOpenChange={(o) => !o && setEditTarget(null)}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Edit identity provider</DialogTitle>
+            <DialogDescription>
+              Change the email domains it signs in, or give it new metadata when its signing
+              certificate changes. Accounts already on a new domain sign in through it into their
+              own accounts.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="sso-edit-domains">Email domains (comma-separated)</Label>
+              <Input
+                id="sso-edit-domains"
+                value={editDomains}
+                onChange={(e) => setEditDomains(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="sso-edit-metadata">New metadata file (optional)</Label>
+              <Input
+                id="sso-edit-metadata"
+                type="file"
+                accept=".xml,application/xml,text/xml"
+                onChange={(e) => void readMetadataFile(e.target.files?.[0], setEditXml)}
+              />
+              {editXml ? (
+                <p className="text-xs text-muted-foreground">
+                  Read: {editXml.length.toLocaleString()} characters of metadata.
+                </p>
+              ) : null}
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setEditTarget(null)}>
+              Cancel
+            </Button>
+            <Button onClick={submitEdit} disabled={busy}>
+              Save
             </Button>
           </DialogFooter>
         </DialogContent>

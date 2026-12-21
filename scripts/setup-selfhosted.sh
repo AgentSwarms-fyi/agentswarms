@@ -213,6 +213,21 @@ fi
 # issues passes the seat-licensing hook (license_access_token_hook, from
 # migration 20261231000000): free for one user, a licence adds more. Terraform
 # and Helm set the same.
+#
+# Single sign-on (2026-12-20): SAML on, with the key Auth signs its requests to
+# an identity provider with, an RSA key as base64 PKCS#1 DER (what Auth reads),
+# made once and kept in the stack's .env with its other secrets: it is part of
+# this install's identity at every provider it is registered with. Nothing
+# happens until an admin adds a provider under Admin → IAM → SSO.
+saml_key() {
+  { openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 2>/dev/null |
+      openssl rsa -outform DER -traditional 2>/dev/null ||
+      openssl genrsa 2048 2>/dev/null | openssl rsa -outform DER 2>/dev/null; } | base64 | tr -d '\n\r'
+}
+if [ -z "$(sb_get GOTRUE_SAML_PRIVATE_KEY)" ] && command -v openssl >/dev/null 2>&1; then
+  key="$(saml_key)"
+  [ -n "$key" ] && printf 'GOTRUE_SAML_PRIVATE_KEY=%s\n' "$key" >> "$SB_DIR/docker/.env"
+fi
 APP_COMPOSE="$SB_DIR/docker/docker-compose.agentswarms.yml"
 cat > "$APP_COMPOSE" <<'YAML'
 # Written by scripts/setup-selfhosted.sh on every run: edits here are replaced.
@@ -222,6 +237,8 @@ services:
       GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_CURRENT_PASSWORD: "true"
       GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_ENABLED: "true"
       GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_URI: "pg-functions://postgres/public/license_access_token_hook"
+      GOTRUE_SAML_ENABLED: "${GOTRUE_SAML_PRIVATE_KEY:+true}"
+      GOTRUE_SAML_PRIVATE_KEY: "${GOTRUE_SAML_PRIVATE_KEY:-}"
 YAML
 compose_files="$(sb_get COMPOSE_FILE)"
 case ":$compose_files:" in

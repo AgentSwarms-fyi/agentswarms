@@ -394,6 +394,21 @@ export function readPage(url: URL): { startIndex: number; count: number } {
   };
 }
 
+/** A page the database already cut, and how many there are in all. */
+export function pagedListResponse<T>(
+  resources: T[],
+  total: number,
+  page: { startIndex: number; count: number },
+) {
+  return {
+    schemas: [SCIM_SCHEMA.list],
+    totalResults: total,
+    startIndex: page.startIndex,
+    itemsPerPage: resources.length,
+    Resources: resources,
+  };
+}
+
 export function listResponse<T>(all: T[], page: { startIndex: number; count: number }) {
   const slice = all.slice(page.startIndex - 1, page.startIndex - 1 + page.count);
   return {

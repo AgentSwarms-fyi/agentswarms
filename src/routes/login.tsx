@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { signInRefusalText } from "@/lib/signInRefusal";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -141,7 +142,7 @@ function LoginPage() {
       `${window.location.search.slice(1)}&${window.location.hash.replace(/^#/, "")}`,
     );
     const refused = params.get("error_description");
-    if (refused) setSignedOutNotice(refused.replace(/\+/g, " "));
+    if (refused) setSignedOutNotice(signInRefusalText(refused));
   }, []);
   const [ssoOpen, setSsoOpen] = useState(false);
   const [ssoEmail, setSsoEmail] = useState("");
@@ -517,6 +518,12 @@ function LoginPage() {
                   </>
                 )}
 
+              {showNative && ssoConfig?.enforced && (
+                <p className="mb-3 rounded-md border border-border bg-muted/40 p-2 text-xs text-muted-foreground">
+                  Single sign-on is required here. Only the root admin signs in with a password, for
+                  when the identity provider is down.
+                </p>
+              )}
               {showNative && (
                 <form onSubmit={handleSubmit} className="space-y-4">
                   <div className="space-y-2">

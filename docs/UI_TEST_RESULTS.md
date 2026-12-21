@@ -15,6 +15,48 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-21 — Organisation sign-in and SCIM, on a real install with an identity provider
+
+`deploy/ci/sso-scim/run.sh` stands an install up as the AWS deployments make it:
+PostgreSQL whose admin is not a superuser, GoTrue v2.197.0 with SAML and the
+token hook, PostgREST, storage-api, and the app behind one origin, with Keycloak
+26.8.2 as the identity provider (one realm sending the email as the NameID, as
+Identity Center does; one sending a persistent NameID). Run first with the
+migrations up to 2.1.0 and the 2.1.0 app, then with the fixes.
+
+| Check | 2.1.0 | With the fixes |
+| --- | --- | --- |
+| A first sign-in through the provider | Signs in; name is the email | Signs in; name from the provider (Ben Okafor) |
+| A person SCIM made signs in by SSO | **A second, empty account** | Their own account, one account |
+| A person an admin added with a password | **A second account** | Their own account |
+| A provider sending a persistent NameID | **A second account** | Their own account, linked by email |
+| SSO as the root admin's address | **Signed in, into a new account** | Refused |
+| An address off the provider's domains | **Signed in** | Refused |
+| Require SSO: a password sign-in, and its refresh | **Both got tokens** | Both refused, with the sentence; the root admin's password still works |
+| SCIM: a filter for one person | **Two results** | One |
+| SCIM deactivation while signed in | **The token kept reading data**; the second account still signed in | 403 at once; SSO refused until reactivated |
+| 60 calls without a working token, then the provider's | **429 for the provider** | 200 |
+
+18 of the 40 checks failed on 2.1.0; all 40 pass with the fixes.
+
+Then in the Browser pane, on the rig's own copy of the app (8080 was not
+touched), with visible clicks:
+
+| Step | Expected | Result |
+| --- | --- | --- |
+| Sign-in page → Continue with single sign-on → ben@acme.test | Keycloak's sign-in, then the dashboard | As expected; "Welcome back, Ben", the sidebar says Ben Okafor, and no name dialog |
+| Admin → IAM → SSO, as the root admin | Both providers, each with edit and remove | As expected |
+| Add provider → AWS IAM Identity Center | The console steps with this install's two addresses, copy buttons, the five mappings, the note on SCIM, the file upload | As expected; the copy button says copied |
+| A file that is not metadata | Refused | "That file is not SAML metadata: it has no EntityDescriptor" |
+| Remove beta.test's provider, add it back from its metadata file | Removed; added, and says who signs in through it | **The confirmation said nothing of Dee** (the database had linked her before the app counted). Fixed: "1 account already here signs in through it, into its own account"; she then signs in to her own account |
+| The list after a remove | Without it | Without it, once the reload ends (4.5 s on this machine) |
+| Require SSO on; the sign-in page | Single sign-on only; `?native=1` shows the password form with a note | As expected |
+| Cy's password there | Refused | "This workspace signs in through your organisation's single sign-on…" (the button it named was renamed to match) |
+| SSO through acme.test, signed in at the provider as eve@elsewhere.test | Refused, said in words | **The browser landed on the front page with the code in the address, and nothing said.** Fixed: the front page hands a refusal to the sign-in page, which says "Your organisation's single sign-on is not set up for your email address's domain here" |
+
+Not tried: a real AWS IAM Identity Center, Okta or Entra. Keycloak was set to
+send what Identity Center sends.
+
 ## 2026-12-20 — The public pages, web search and mail, before 2.1.0
 
 Driven on 8080 in the Browser pane after two hot deploys, signed in as the

@@ -319,27 +319,81 @@ reader does it, or Firecrawl where there is a key.
 The `tiny` size does not have it. Its containers cannot use the machine's AWS
 role, on purpose; connect Firecrawl or Tavily there.
 
-### Single sign-on
+### Single sign-on, with IAM Identity Center or another provider
 
-GoTrue's SAML is on, with a signing key the secrets Lambda makes once and keeps in
-the app's secret. Nothing changes until you add a provider under **Admin → IAM →
-SSO**. Give the identity provider these two addresses:
+SAML is on in every target, `tiny` included, with a signing key made once and
+kept with the install's other secrets. Nothing changes until you add a provider
+under **Admin → IAM → SSO**. Use your own domain first: the addresses below are
+part of what the provider trusts, and a CloudFront or load balancer name changes
+when a stack is made again. More than one user needs a licence.
 
-| It asks for                  | Give it                                  |
-| ---------------------------- | ---------------------------------------- |
-| ACS (assertion consumer) URL | `<public URL>/auth/v1/sso/saml/acs`      |
-| Audience, or entity ID       | `<public URL>/auth/v1/sso/saml/metadata` |
+`terraform output single_sign_on` gives the two addresses every provider asks
+for:
 
-With **AWS IAM Identity Center** as the provider: Applications → Customer managed
-→ Add application → _I have an application I want to set up_ → SAML 2.0. Download
-its metadata file, enter the two addresses, map `Subject` to `${user:email}` in
-the email format, and assign people or groups. Then add the metadata and your
-email domains in the app. It must be an **organization** instance: an account
-instance does not offer customer managed SAML applications.
+| It asks for                                                                             | Give it    |
+| --------------------------------------------------------------------------------------- | ---------- |
+| Identity Center: _Application ACS URL_. Okta: _Single sign-on URL_. Entra: _Reply URL_  | `acs_url`  |
+| Identity Center: _Application SAML audience_. Okta: _Audience URI_. Entra: _Identifier_ | `audience` |
 
-Use your own domain before setting this up. The addresses are part of what the
-provider trusts, and a CloudFront or load balancer name changes when a stack is
-made again. More than one user needs a licence.
+**With AWS IAM Identity Center.** It must be an **organization** instance: an
+account instance does not offer customer managed SAML applications. AWS lets
+such an application be made in the console only (not by API, CloudFormation or
+Terraform), so this part is by hand:
+
+1. In IAM Identity Center: **Applications → Customer managed → Add
+   application**, _I have an application I want to set up_, **SAML 2.0**.
+2. Under _Application metadata_, _Manually type your metadata values_: the two
+   addresses above. Download the **IAM Identity Center SAML metadata file**, then
+   **Submit**.
+3. **Actions → Edit attribute mappings**:
+
+   | User attribute in the application | Maps to this value   | Format       |
+   | --------------------------------- | -------------------- | ------------ |
+   | `Subject`                         | `${user:email}`      | emailAddress |
+   | `email`                           | `${user:email}`      | unspecified  |
+   | `name`                            | `${user:name}`       | unspecified  |
+   | `given_name`                      | `${user:givenName}`  | unspecified  |
+   | `family_name`                     | `${user:familyName}` | unspecified  |
+
+4. **Assign users and groups**: only they can sign in.
+5. In AgentSwarms, **Admin → IAM → SSO → Add provider → AWS IAM Identity
+   Center**: upload the metadata file and name your email domains. The dialog
+   shows the same steps, the two addresses with copy buttons, and the mappings.
+6. Sign in once through it (_Continue with single sign-on_ on the sign-in page),
+   then turn on **Require SSO** if you want.
+
+Identity Center sends no SCIM to applications: SCIM goes into it, from another
+directory, not out of it. So people are made here the first time they sign in,
+and take a seat then. Someone who leaves is unassigned in Identity Center, which
+stops new sign-ins, and deactivated in **Admin → IAM → Users**, which ends their
+sessions at once and frees their seat. Groups are not sent either: put people in
+groups in the app. When Identity Center's certificate is renewed, edit the
+provider and upload the new metadata file.
+
+**With Okta, Microsoft Entra ID or Google Workspace**: the same two addresses,
+and the provider's metadata URL or file under _Okta, Entra ID, Google or
+another_. Okta and Entra can also push people and groups by SCIM, which makes
+and deactivates accounts before anyone signs in (Admin → IAM → SSO →
+Provisioning).
+
+Whichever the provider:
+
+- An account that already exists on one of its domains, made by an admin or by
+  SCIM, signs in through it **into that account**, with its groups, seat and
+  work. Auth on its own would have made a second, empty one.
+- The **root admin** keeps its password and is never signed in by single
+  sign-on: if the provider is down, or vouches for the wrong person, the
+  workspace stays yours. An SSO sign-in with its address is refused.
+- An address that is not on one of the provider's domains is refused, whatever
+  the provider says.
+- **Require SSO** refuses every other way in on the server, not only on the
+  sign-in page: password and social sign-ins get no token, and a session begun
+  with one ends at its next refresh, within the hour. The root admin is not held
+  to it (`/login?native=1`).
+
+`deploy/ci/sso-scim/run.sh` shows all of it on a real GoTrue with Keycloak as
+the provider, set to send what Identity Center sends. It has not been tried
+against a real Identity Center.
 
 ### Mail
 

@@ -31,6 +31,23 @@ export function clientIp(request: Request): string | null {
   return null;
 }
 
+/**
+ * The caller's address as our own proxies saw it, for a limit or a rule: the
+ * X-Forwarded-For entry TRUSTED_PROXY_HOPS from the right, since only those
+ * our proxies appended are not the caller's own (the rule and its reasons:
+ * src/routes/api/mcp.s.$slug.ts). "" when no proxy said: nothing to go on.
+ */
+export function trustedClientIp(request: Request): string {
+  const parts = (request.headers.get("x-forwarded-for") ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (parts.length === 0) return "";
+  const raw = Number.parseInt(process.env.TRUSTED_PROXY_HOPS ?? "", 10);
+  const hops = Math.min(Math.max(1, Number.isFinite(raw) ? raw : 1), parts.length);
+  return (parts[parts.length - hops] ?? "").slice(0, 64);
+}
+
 /** Truncated User-Agent, for the same forensic purpose. */
 export function clientUserAgent(request: Request): string | null {
   const ua = request.headers.get("user-agent")?.trim();

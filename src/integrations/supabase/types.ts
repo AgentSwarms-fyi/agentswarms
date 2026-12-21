@@ -10277,6 +10277,27 @@ export type Database = {
         Args: { _bucket: string; _max: number; _window_seconds?: number };
         Returns: boolean;
       };
+      // 20270109000000: give accounts on a provider's domains its identity. Service role only.
+      sso_link_accounts: { Args: { p_provider: string }; Returns: number };
+      // 20270109020000: SCIM's user lookups, a page at a time. Service role only.
+      scim_users_page: {
+        Args: {
+          p_attribute: string | null;
+          p_value: string | null;
+          p_offset?: number;
+          p_limit?: number;
+        };
+        Returns: {
+          id: string;
+          email: string | null;
+          created_at: string;
+          updated_at: string;
+          banned_until: string | null;
+          app_metadata: Json;
+          user_metadata: Json;
+          total: number;
+        }[];
+      };
       merge_dataset_rows: {
         Args: { p_key: string; p_staging: string; p_target: string };
         Returns: { updated: number; inserted: number }[];

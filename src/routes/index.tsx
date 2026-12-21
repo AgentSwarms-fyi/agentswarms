@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { createFileRoute, Link, type LinkProps } from "@tanstack/react-router";
 import { ArrowRight, BookOpen, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -577,6 +577,14 @@ function AwsPrice() {
 function LandingPage() {
   const { isAuthenticated, loading } = useAuth();
   const showAuthed = isAuthenticated && !loading;
+  // A refused sign-in comes back to the site's address, not the sign-in page:
+  // Auth sends single sign-on's refusals here, such as an address off the
+  // provider's domains or no free seat (2026-12-20). The sign-in page says it.
+  useEffect(() => {
+    const { search, hash } = window.location;
+    if (/[?#&]error_description=/.test(`${search}${hash}`))
+      window.location.replace(`/login${search}${hash}`);
+  }, []);
   return (
     <div className="landing-silk relative min-h-screen overflow-x-clip text-foreground">
       <SilkBackdrop />

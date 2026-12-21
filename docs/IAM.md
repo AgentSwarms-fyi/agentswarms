@@ -148,19 +148,22 @@ It manages:
   `deploy/ci/signup-policy/run.sh` shows it on a real Auth. The sign-up page
   asks `/api/auth/signup-open` and says the instance is invite-only before
   anyone tries.
-- **SSO** — connect enterprise identity providers (Okta, Auth0, Microsoft
-  Entra ID, or any SAML 2.0 IdP) so users sign in with their work account.
-  The tab shows the two values to paste into your IdP's SAML app (ACS URL
-  and Entity ID), takes the IdP's metadata URL/XML plus the email domains it
-  covers, and adds a "Continue with single sign-on" flow to the login page.
-  Optionally **require SSO**, hiding email/password and social login
-  (`/login?native=1` remains as a superadmin escape hatch).
+- **SSO** — connect enterprise identity providers (AWS IAM Identity Center,
+  Okta, Microsoft Entra ID, Google Workspace, or any SAML 2.0 provider) so
+  people sign in with their work account. The tab shows the two values to
+  paste into the provider's SAML application (ACS URL and Entity ID), takes its
+  metadata URL, XML or file plus the email domains it covers, and adds a
+  "Continue with single sign-on" flow to the login page. Identity Center has
+  steps of its own in the Add provider dialog. A provider can be edited: its
+  domains, or new metadata when its certificate is renewed. Optionally
+  **require SSO** (below).
 
-  > SAML SSO must be enabled on your Supabase project first: hosted Supabase
-  > → **Authentication → Sign In / Up → SSO (SAML 2.0)** — a Pro-plan
-  > feature; self-hosted GoTrue → set `GOTRUE_SAML_ENABLED=true` with a
-  > `GOTRUE_SAML_PRIVATE_KEY`. The SSO tab detects and explains this if it's
-  > not enabled yet.
+  > SAML must be enabled for Auth first. The AWS deployments, the Helm chart on
+  > EKS and `scripts/setup-selfhosted.sh` (the `tiny` size too) turn it on with
+  > a key they make. Hosted Supabase → **Authentication → Sign In / Up → SSO
+  > (SAML 2.0)**, a Pro-plan feature. Any other self-hosted Auth →
+  > `GOTRUE_SAML_ENABLED=true` with a `GOTRUE_SAML_PRIVATE_KEY`. The SSO tab
+  > says so if it is not enabled yet.
 
 ### Deleting an account, and recovering it
 
@@ -284,13 +287,27 @@ Security wants every login to go through the corporate identity provider.
 2. On **SSO**, copy the ACS URL and Entity ID into the IdP's SAML app, then
    paste the IdP's metadata URL or XML and list the email domains it covers.
    The login page gains _Continue with single sign-on_.
-3. Once a superadmin has signed in through the IdP successfully, turn on
-   **Require SSO**. Email/password and social login disappear from the login
-   page; `/login?native=1` stays as the superadmin escape hatch, so a broken
-   IdP cannot lock the instance.
+3. Once someone has signed in through the provider successfully, turn on
+   **Require SSO**. It holds on the server, not only on the login page: Auth's
+   token hook refuses a token unless the session began with a SAML sign-in, so
+   a password or social sign-in gets nothing, and a session begun with one ends
+   at its next refresh, within the hour. The **root admin** is not held to it:
+   its password, at `/login?native=1`, is the way in when the provider is down
+   (`20270109010000_require_sso_and_end_sessions.sql`).
 
 SSO-provisioned users get in even when the instance is **invite-only**
 (Settings), so you can close public signup at the same time.
+
+**One account per person.** An account that already exists on one of a
+provider's domains, added by an admin or made by SCIM, signs in through the
+provider into that account, with its groups, seat and work. Auth on its own
+never links a single sign-on to an existing account, and made a second, empty
+one; the app gives such accounts the provider's identity under their own email
+when the provider is saved, and whenever an account is made or its email
+changes (`20270109000000_sso_one_account.sql`). Two sign-ins are refused
+instead, with the person told to ask an administrator: one with the **root
+admin's** address, which never signs in by single sign-on, and one with an
+address that is not on a domain the provider was given, whatever it says.
 
 ### Users and groups pushed from the IdP (SCIM)
 
@@ -313,15 +330,15 @@ minute.
 3. Assign users and groups to the application. What the IdP does from then
    on and what happens here:
 
-| The IdP sends                                   | Here                                                                                                                      |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `POST /Users`                                   | An account is created, confirmed, and passes the invite-only gate; first and last name land on the profile                |
-| `PATCH /Users/{id}` with `active: false`        | The account is banned (the same ban the IAM page applies): every session and API key stops working, and its seat is freed |
-| `PATCH /Users/{id}` with `active: true`         | The ban is lifted                                                                                                         |
-| `PUT` / `PATCH` names, `userName`, `externalId` | The profile and the sign-in email follow                                                                                  |
-| `DELETE /Users/{id}`                            | The account is deleted (Okta never sends this; Entra does for a hard delete)                                              |
-| `POST /Groups`, `PATCH` members                 | An IAM group is created or its members changed — grants and model rules on the group apply at once                        |
-| `GET /Users?filter=userName eq "…"`             | The lookup IdPs do before creating, so a user who already exists is matched, not duplicated                               |
+| The IdP sends                                   | Here                                                                                                                                                                                                                        |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /Users`                                   | An account is created, confirmed, and passes the invite-only gate; first and last name land on the profile                                                                                                                  |
+| `PATCH /Users/{id}` with `active: false`        | The account is banned (the same ban the IAM page applies): its sessions end at once, its API keys stop working, and its seat is freed. Storage and Realtime honour a token already issued until it expires, within the hour |
+| `PATCH /Users/{id}` with `active: true`         | The ban is lifted                                                                                                                                                                                                           |
+| `PUT` / `PATCH` names, `userName`, `externalId` | The profile and the sign-in email follow                                                                                                                                                                                    |
+| `DELETE /Users/{id}`                            | The account is deleted (Okta never sends this; Entra does for a hard delete)                                                                                                                                                |
+| `POST /Groups`, `PATCH` members                 | An IAM group is created or its members changed — grants and model rules on the group apply at once                                                                                                                          |
+| `GET /Users?filter=userName eq "…"`             | The lookup IdPs do before creating, so a user who already exists is matched, not duplicated                                                                                                                                 |
 
 Three rules hold whatever the IdP says. **A superadmin cannot be deactivated
 or deleted over SCIM** — the request is refused with a 403 the IdP shows its
@@ -334,10 +351,14 @@ token", so none of them is ever said about a read that did not happen. Okta
 and Entra retry a 503. Before R248 a failed member read made a group look
 empty, and a push removing someone from it removed no one and returned 200.
 
-The endpoint supports filtering by `userName`, `externalId`, `emails.value`,
-`displayName` and `id` with `eq`, PATCH in both the Okta (path-less) and
-Entra (path) dialects, and paging with `startIndex` and `count`. It declares
-bulk, sorting and ETags unsupported in `ServiceProviderConfig` rather than
-half-implementing them. Requests are rate limited across all tokens
-(`SCIM_RATE_LIMIT_PER_MIN`, default 300). Revoke a token on the same tab; the
-IdP's next request gets a 401 and the attempt is audited.
+The endpoint supports filtering by `userName`, `externalId`, `emails.value` and
+`id` with `eq`, PATCH in both the Okta (path-less) and Entra (path) dialects,
+and paging with `startIndex` and `count`; a filter and a page are one query on
+the accounts table, however many accounts there are
+(`20270109020000_scim_user_lookup.sql`). It declares bulk, sorting and ETags
+unsupported in `ServiceProviderConfig` rather than half-implementing them.
+Requests with a working token are rate limited across all tokens
+(`SCIM_RATE_LIMIT_PER_MIN`, default 300); requests without one have an
+allowance of their own per address, so strangers cannot use up the
+provider's. Revoke a token on the same tab; the IdP's next request gets a 401
+and the attempt is audited.

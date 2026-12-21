@@ -508,25 +508,102 @@ terraform apply ... -var 'external_secrets={OPENROUTER_API_KEY="<the secret's AR
         role, on purpose, so connect Firecrawl or Tavily there.
       </P>
 
-      <H3 id="sso">Single sign-on</H3>
+      <H3 id="sso">Single sign-on, with IAM Identity Center or another provider</H3>
       <P>
-        SAML is on, with a signing key made in AWS and kept in the app&apos;s secret. Nothing
-        changes until you add a provider under Admin → IAM → SSO. Give the identity provider these
-        two addresses, and use your own domain first: a CloudFront name changes when a stack is made
-        again.
+        SAML is on in every target, <C>tiny</C> included, with a signing key made once and kept with
+        the install&apos;s other secrets. Nothing changes until you add a provider under Admin → IAM
+        → SSO. Use your own domain first: a CloudFront name changes when a stack is made again.{" "}
+        <C>terraform output single_sign_on</C> gives the two addresses every provider asks for:
       </P>
       <Table
         headers={["It asks for", "Give it"]}
         rows={[
-          ["ACS (assertion consumer) URL", <C key="a">{"<public URL>/auth/v1/sso/saml/acs"}</C>],
-          ["Audience, or entity ID", <C key="b">{"<public URL>/auth/v1/sso/saml/metadata"}</C>],
+          [
+            "Identity Center: Application ACS URL. Okta: Single sign-on URL. Entra: Reply URL",
+            <C key="a">acs_url</C>,
+          ],
+          [
+            "Identity Center: Application SAML audience. Okta: Audience URI. Entra: Identifier",
+            <C key="b">audience</C>,
+          ],
         ]}
       />
       <P>
-        AWS IAM Identity Center works as the provider from an <strong>organization</strong>{" "}
-        instance: add a customer managed SAML 2.0 application with those addresses, and map{" "}
-        <C>Subject</C> to <C>{"${user:email}"}</C> in the email format. An account instance does not
-        offer customer managed SAML applications.
+        <strong>With AWS IAM Identity Center</strong>, from an organization instance (an account
+        instance does not offer customer managed SAML applications). AWS makes such an application
+        in the console only, not by API, CloudFormation or Terraform, so this part is by hand:
+      </P>
+      <Steps
+        items={[
+          {
+            title: "Add the application",
+            body: "Applications → Customer managed → Add application, “I have an application I want to set up”, SAML 2.0.",
+          },
+          {
+            title: "Give it the two addresses",
+            body: "Under Application metadata, “Manually type your metadata values”. Download the IAM Identity Center SAML metadata file, then Submit.",
+          },
+          {
+            title: "Map the attributes",
+            body: (
+              <>
+                Actions → Edit attribute mappings: <C>Subject</C> to <C>{"${user:email}"}</C> as
+                emailAddress; <C>email</C> to <C>{"${user:email}"}</C>, <C>name</C> to{" "}
+                <C>{"${user:name}"}</C>, <C>given_name</C> to <C>{"${user:givenName}"}</C> and{" "}
+                <C>family_name</C> to <C>{"${user:familyName}"}</C>, unspecified.
+              </>
+            ),
+          },
+          { title: "Assign users and groups", body: "Only they can sign in." },
+          {
+            title: "Add it in AgentSwarms",
+            body: "Admin → IAM → SSO → Add provider → AWS IAM Identity Center: upload the metadata file and name your email domains. The dialog shows the same steps, with copy buttons.",
+          },
+          {
+            title: "Sign in once through it",
+            body: "Continue with single sign-on, on the sign-in page. Then turn on Require SSO if you want.",
+          },
+        ]}
+      />
+      <Shot
+        src="/docs-shots/aws/identity-center-provider.png"
+        alt="Admin → IAM → SSO → Add provider with AWS IAM Identity Center chosen: the seven console steps, then the Application ACS URL and Application SAML audience of this install, each with a copy button"
+        width={513}
+        height={704}
+        caption="Admin → IAM → SSO → Add provider, on a test install. Below the addresses: the attribute mappings to set, the metadata file to upload and the email domains."
+      />
+      <Callout kind="info" title="Identity Center sends no SCIM">
+        SCIM goes into Identity Center, from another directory, not out of it. People are made here
+        the first time they sign in, and take a seat then. Someone who leaves is unassigned there,
+        which stops new sign-ins, and deactivated in Admin → IAM → Users, which ends their sessions
+        at once and frees the seat. Groups are not sent: put people in groups in the app. When its
+        certificate is renewed, edit the provider and upload the new metadata file.
+      </Callout>
+      <FieldList
+        items={[
+          {
+            name: "An account that already exists",
+            body: "Made by an admin or by SCIM, on one of the provider's domains: it signs in through the provider into that account, with its groups, seat and work.",
+          },
+          {
+            name: "The root admin",
+            body: "Keeps its password and is never signed in by single sign-on, so a provider that is down, or vouches for the wrong person, cannot lock the workspace or take it.",
+          },
+          {
+            name: "An address off its domains",
+            body: "Refused, whatever the provider says.",
+          },
+          {
+            name: "Require SSO",
+            body: "Refuses every other way in on the server: password and social sign-ins get no token, and a session begun with one ends at its next refresh, within the hour. Not the root admin (/login?native=1).",
+          },
+        ]}
+      />
+      <P>
+        Okta, Microsoft Entra ID and Google Workspace take the same two addresses; Okta and Entra
+        can also push people and groups by SCIM. <C>deploy/ci/sso-scim/run.sh</C> shows all of it on
+        a real GoTrue with Keycloak as the provider, set to send what Identity Center sends; it has
+        not been tried against a real Identity Center.
       </P>
 
       <H3 id="mail">Mail</H3>

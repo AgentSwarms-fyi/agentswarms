@@ -29,6 +29,7 @@ import {
 import { deleteKeepingAtLeastOne } from "@/utils/lastOneGuard";
 import { groupMembershipChanged } from "@/utils/kms/membershipChanged.server";
 import { addUserRefusal, isDatabaseRefusal } from "@/lib/addUserRefusal";
+import SSO_ATTRIBUTE_MAPPING from "@/lib/ssoAttributeMapping.json";
 
 /**
  * A row-filter value is either a plain literal or a WELL-FORMED attribute
@@ -1687,6 +1688,21 @@ async function gotrueAdminSso(
   }
 }
 
+/**
+ * After a provider is saved: every account on its domains signs in through it
+ * into that account, not a second one (20270109000000; the database also does
+ * it by itself where it may put a trigger on Auth's table). How many accounts
+ * sign in through it then, for the admin to read; null when it could not be said.
+ */
+async function linkSsoAccounts(providerId: string): Promise<number | null> {
+  const { data, error } = await supabaseAdmin.rpc("sso_link_accounts", { p_provider: providerId });
+  if (error) {
+    console.warn(`[sso] accounts not linked to ${providerId}: ${error.message}`);
+    return null;
+  }
+  return typeof data === "number" ? data : 0;
+}
+
 function mapSsoProvider(p: GotrueSsoProvider): IamSsoProvider {
   return {
     id: p.id,
@@ -1732,7 +1748,8 @@ export const iamCreateSsoProvider = createServerFn({ method: "POST" })
     async ({
       data,
     }): Promise<
-      (IamError & { saml_disabled?: boolean }) | { ok: true; provider: IamSsoProvider }
+      | (IamError & { saml_disabled?: boolean })
+      | { ok: true; provider: IamSsoProvider; linked: number | null }
     > => {
       const guard = await requireSuperadmin(data.access_token);
       if (!guard.ok) return guard;
@@ -1743,16 +1760,21 @@ export const iamCreateSsoProvider = createServerFn({ method: "POST" })
           ...(data.metadata_url ? { metadata_url: data.metadata_url } : {}),
           ...(data.metadata_xml ? { metadata_xml: data.metadata_xml } : {}),
           domains: data.domains,
+          // Names, from whichever attributes the provider sends them in.
+          attribute_mapping: SSO_ATTRIBUTE_MAPPING,
         }),
       });
       if (!res.ok) return res;
+      const provider = mapSsoProvider(res.body as GotrueSsoProvider);
+      const linked = await linkSsoAccounts(provider.id);
       auditEvent({
         userId: guard.userId,
         action: "iam.sso.create",
         resourceType: "sso_provider",
-        detail: { domains: data.domains },
+        resourceId: provider.id,
+        detail: { domains: data.domains, linked },
       });
-      return { ok: true, provider: mapSsoProvider(res.body as GotrueSsoProvider) };
+      return { ok: true, provider, linked };
     },
   );
 
@@ -1768,27 +1790,33 @@ export const iamUpdateSsoProvider = createServerFn({ method: "POST" })
       })
       .parse(input),
   )
-  .handler(async ({ data }): Promise<(IamError & { saml_disabled?: boolean }) | { ok: true }> => {
-    const guard = await requireSuperadmin(data.access_token);
-    if (!guard.ok) return guard;
-    const res = await gotrueAdminSso(`/${data.provider_id}`, {
-      method: "PUT",
-      body: JSON.stringify({
-        ...(data.metadata_url ? { metadata_url: data.metadata_url } : {}),
-        ...(data.metadata_xml ? { metadata_xml: data.metadata_xml } : {}),
-        domains: data.domains,
-      }),
-    });
-    if (!res.ok) return res;
-    auditEvent({
-      userId: guard.userId,
-      action: "iam.sso.update",
-      resourceType: "sso_provider",
-      resourceId: data.provider_id,
-      detail: { domains: data.domains },
-    });
-    return { ok: true };
-  });
+  .handler(
+    async ({
+      data,
+    }): Promise<(IamError & { saml_disabled?: boolean }) | { ok: true; linked: number | null }> => {
+      const guard = await requireSuperadmin(data.access_token);
+      if (!guard.ok) return guard;
+      const res = await gotrueAdminSso(`/${data.provider_id}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          ...(data.metadata_url ? { metadata_url: data.metadata_url } : {}),
+          ...(data.metadata_xml ? { metadata_xml: data.metadata_xml } : {}),
+          domains: data.domains,
+          attribute_mapping: SSO_ATTRIBUTE_MAPPING,
+        }),
+      });
+      if (!res.ok) return res;
+      const linked = await linkSsoAccounts(data.provider_id);
+      auditEvent({
+        userId: guard.userId,
+        action: "iam.sso.update",
+        resourceType: "sso_provider",
+        resourceId: data.provider_id,
+        detail: { domains: data.domains, linked },
+      });
+      return { ok: true, linked };
+    },
+  );
 
 export const iamDeleteSsoProvider = createServerFn({ method: "POST" })
   .validator((input: unknown) =>

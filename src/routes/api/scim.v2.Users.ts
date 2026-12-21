@@ -5,7 +5,7 @@
 // docs/IAM.md § Users and groups pushed from the IdP.
 import { createFileRoute } from "@tanstack/react-router";
 
-import { listResponse, readPage } from "@/lib/scim";
+import { pagedListResponse, readPage } from "@/lib/scim";
 import {
   authenticateScim,
   createScimUser,
@@ -24,8 +24,13 @@ export const Route = createFileRoute("/api/scim/v2/Users")({
           const auth = await authenticateScim(request);
           if (!auth.ok) return auth.response;
           const url = new URL(request.url);
-          const users = await listScimUsers(url.searchParams.get("filter"), scimBaseUrl(request));
-          return scimJson(listResponse(users, readPage(url)));
+          const page = readPage(url);
+          const { resources, total } = await listScimUsers(
+            url.searchParams.get("filter"),
+            page,
+            scimBaseUrl(request),
+          );
+          return scimJson(pagedListResponse(resources, total, page));
         }),
       POST: async ({ request }) =>
         scimHandler(async () => {

@@ -62,3 +62,12 @@ output "mail_dns_records" {
   description = "DKIM records to publish for the sender's domain, where its zone is not in Route 53."
   value       = module.mail.dns_records
 }
+
+output "single_sign_on" {
+  description = "What an identity provider asks for: AWS IAM Identity Center's Application ACS URL and Application SAML audience, Okta's Single sign-on URL and Audience URI, Entra's Reply URL and Identifier. Then Admin → IAM → SSO."
+  value = {
+    acs_url      = "${module.edge.public_url}/auth/v1/sso/saml/acs"
+    audience     = "${module.edge.public_url}/auth/v1/sso/saml/metadata"
+    metadata_url = "${module.edge.public_url}/auth/v1/sso/saml/metadata"
+  }
+}

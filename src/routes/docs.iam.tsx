@@ -451,7 +451,7 @@ function IamPage() {
           },
           {
             name: "SSO",
-            body: "Connect a SAML identity provider so people sign in with your corporate directory. Can be made the enforced path.",
+            body: "Connect a SAML identity provider (AWS IAM Identity Center, Okta, Entra ID, Google Workspace or another) so people sign in with your corporate directory. An account that already exists on its domains signs in through it into that account. Can be made the only way in, held on the server; the root admin keeps its password.",
           },
         ]}
       />
@@ -582,20 +582,22 @@ function IamPage() {
       <Steps
         items={[
           {
-            title: "Enable SAML on the Supabase project",
-            body: "Hosted: Authentication → Sign In / Up → SSO (SAML 2.0). Self-hosted GoTrue: GOTRUE_SAML_ENABLED with a private key. The SSO tab says so if this is still missing.",
+            title: "Make sure SAML is on",
+            body: "The AWS deployments, the Helm chart on EKS and scripts/setup-selfhosted.sh turn it on with a key they make. Hosted Supabase: Authentication → Sign In / Up → SSO (SAML 2.0). Any other self-hosted Auth: GOTRUE_SAML_ENABLED with a private key. The SSO tab says so if it is still missing.",
           },
           {
-            title: "SSO → exchange metadata with the IdP and list the email domains",
-            body: "Copy the ACS URL and Entity ID into the SAML app of the IdP; paste its metadata URL or XML. The login page gains Continue with single sign-on.",
+            title: "SSO → Add provider, and list the email domains",
+            body: "AWS IAM Identity Center has its console steps in the dialog: the two addresses with copy buttons, the attribute mappings, and an upload for its metadata file. Any other provider: copy the ACS URL and Entity ID into its SAML application, then give its metadata URL or XML. The login page gains Continue with single sign-on. Accounts already on those domains sign in through it into their own accounts.",
           },
           {
-            title: "After one successful superadmin login, turn on Require SSO",
+            title: "After one successful sign-in through it, turn on Require SSO",
             body: (
               <>
-                Email/password and social login disappear; <C>/login?native=1</C> stays as the
-                superadmin escape hatch. SSO-provisioned users still get in when the instance is
-                invite-only, so public signup can be closed at the same time.
+                It holds on the server: a password or social sign-in gets no token, and a session
+                begun with one ends at its next refresh, within the hour. The root admin is not held
+                to it: its password, at <C>/login?native=1</C>, is the way in when the provider is
+                down, and single sign-on never signs in as it. SSO-made users still get in when the
+                instance is invite-only, so public signup can be closed at the same time.
               </>
             ),
           },
@@ -629,10 +631,11 @@ function IamPage() {
             body: (
               <>
                 A pushed user is created and confirmed and passes the invite-only gate;{" "}
-                <C>active: false</C> bans the account the way the IAM page does; a pushed group is
-                an IAM group, so grants and model rules on it apply to whoever the IdP adds. A
-                superadmin can never be deactivated or deleted over SCIM — the request is refused
-                with a 403 — and every write is audited under the token&apos;s label.
+                <C>active: false</C> bans the account the way the IAM page does, and ends its
+                sessions at once; a pushed group is an IAM group, so grants and model rules on it
+                apply to whoever the IdP adds. A superadmin can never be deactivated or deleted over
+                SCIM — the request is refused with a 403 — and every write is audited under the
+                token&apos;s label.
               </>
             ),
           },
