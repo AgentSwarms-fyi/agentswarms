@@ -526,7 +526,8 @@ export const SWARM_TEMPLATES: SwarmTemplate[] = [
         title: "Step 3 — Retrieve (no LLM)",
         what: "A standalone knowledge-base search pulls the top passages for the question from the bundled sample KB.",
         why: "Retrieving before generating is the core of RAG — the model answers from grounded source text, not memory.",
-        watchFor: "Retrieved snippets appear as the node's output, stored in `context`.",
+        watchFor:
+          "Retrieved snippets appear as the node's output, stored in `context`. To use your own documents, choose your knowledge base here, in Grounded answerer and in Draft for approval.",
       },
       {
         nodeId: "answerer",

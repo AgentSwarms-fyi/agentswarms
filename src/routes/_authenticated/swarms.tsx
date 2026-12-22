@@ -1139,7 +1139,7 @@ function SwarmsCanvas({
           idCounter.current = tpl.nodes.length + 1;
           setLoading(false);
           toast.success(`Loaded template: ${tpl.title}`, {
-            description: "Click Save to keep this as your own swarm.",
+            description: "Save my copy keeps it as your own swarm.",
           });
           return;
         }

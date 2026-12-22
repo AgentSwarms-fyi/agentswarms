@@ -1129,6 +1129,18 @@ export function AgentForm({
   function updateGuardrail<K extends keyof Guardrails>(key: K, value: Guardrails[K]) {
     setGuardrails((prev) => ({ ...prev, [key]: value }));
   }
+  /**
+   * Tick or untick one kind of personal data, on the list as it stands. FOUND BY
+   * THE TEST TEAM (2026-12-22): e-mail and phone reached the model though both
+   * had been ticked. Each tick was added to the list as last drawn, so of
+   * several made before the next draw only the last one was kept.
+   */
+  function togglePiiEntity(entity: PiiEntity, on: boolean) {
+    setGuardrails((prev) => {
+      const others = prev.piiEntities.filter((x) => x !== entity);
+      return { ...prev, piiEntities: on ? [...others, entity] : others };
+    });
+  }
   function toggleTool(id: string, value: boolean) {
     setEnabledTools((prev) => ({ ...prev, [id]: value }));
   }
@@ -2499,12 +2511,7 @@ export function AgentForm({
                               <Checkbox
                                 checked={on}
                                 onCheckedChange={(v: boolean | "indeterminate") =>
-                                  updateGuardrail(
-                                    "piiEntities",
-                                    v === true
-                                      ? [...guardrails.piiEntities, e]
-                                      : guardrails.piiEntities.filter((x) => x !== e),
-                                  )
+                                  togglePiiEntity(e, v === true)
                                 }
                               />
                               {PII_ENTITY_LABELS[e]}

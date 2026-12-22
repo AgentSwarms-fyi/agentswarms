@@ -1126,6 +1126,34 @@ export function addsUpCheckNote(a: StepsAddUp, self: number): string {
   return `${sum}, checked from the rows; the self-review's concern that they disagree does not hold.`;
 }
 
+/**
+ * A self-check note that says the step came back with nothing. "No rows for
+ * APJ" is about a part of the result and may well be right, so it is not one.
+ */
+export function claimsNoRows(note: string | undefined): boolean {
+  return /\b(?:results?|output|table|step|query)\b[^.;]{0,60}\b(?:is|are|was|were|came back)\s+(?:an?\s+)?empty\b|\bempty\s+(?:results?|output|table|set)\b|\breturn(?:s|ed)?\s+(?:no|zero|0)\s+(?:rows?|results?|records?|data)\b(?!\s+(?:for|in|where|with|from|on|about)\b)/i.test(
+    note ?? "",
+  );
+}
+
+/**
+ * What a step says when its rows disprove that note; null when they do not (no
+ * rows, or nothing but blanks). FOUND ON THE PAGE (2026-12-22): the review
+ * called 2,788 rows empty, and the findings said the customers "could not be
+ * identified due to an empty result". Why they are doubted still stands.
+ */
+export function notEmptyNote(res: QueryResult | null | undefined, rowCount?: number) {
+  const holds = (res?.rows ?? []).some((r) =>
+    Object.values(r).some((v) => v !== null && v !== undefined && v !== ""),
+  );
+  if (!res || !holds) return null;
+  const n = Math.max(rowCount ?? 0, res.rows.length);
+  return (
+    `The self-review was not satisfied with this step and called it empty, but it holds ` +
+    `${n.toLocaleString("en-US")} row${n === 1 ? "" : "s"}. Check that they are what the step asked for.`
+  );
+}
+
 /** How the note a governed step gets when the compiler cut its result begins. */
 export const GOVERNED_PARTIAL_NOTE_START = "Partial: the governed model returned the first ";
 
@@ -2314,7 +2342,7 @@ export async function runAnalystTurn(args: {
     } catch (e) {
       step.check = {
         verdict: "suspect",
-        note: `Could not score with ${step.score.model}: ${(e as Error).message}. The rows below are unscored.`,
+        note: `Could not score with ${step.score.model}: ${(e as Error).message.replace(/[.\s]+$/, "")}. The rows below are unscored.`,
       };
       delete step.score;
     }
@@ -2892,12 +2920,18 @@ export async function runAnalystTurn(args: {
             note: pre ? `${pre.note} ${UNREVIEWED_NOTE}` : UNREVIEWED_NOTE,
           };
         } else {
-          step.check = pre
-            ? {
-                verdict: "suspect",
-                note: `${pre.note} Self-check: ${c.verdict}${c.note ? ` — ${c.note}` : ""}.`,
-              }
-            : { verdict: c.verdict, note: c.note };
+          const holds =
+            c.verdict === "suspect" && claimsNoRows(c.note)
+              ? notEmptyNote(results[i], step.rowCount)
+              : null;
+          step.check = holds
+            ? { verdict: "suspect", note: pre ? `${pre.note} ${holds}` : holds }
+            : pre
+              ? {
+                  verdict: "suspect",
+                  note: `${pre.note} Self-check: ${c.verdict}${c.note ? ` — ${c.note.replace(/[.\s]+$/, "")}` : ""}.`,
+                }
+              : { verdict: c.verdict, note: c.note };
         }
         step.status = "done";
       }

@@ -132,7 +132,8 @@ function QuickstartPage() {
       <P>
         It needs no setup: its retrieval node points at <em>Sample · Notebook RAG Lab</em>, a
         read-only knowledge base bundled with the platform and readable by every user. So the
-        template answers real questions on a brand-new instance.
+        template answers real questions on a brand-new instance. To use your own documents, choose
+        your knowledge base in three steps: KB retrieval, Grounded answerer and Draft for approval.
       </P>
       <P>Run it with the question it ships with, which that sample base genuinely covers:</P>
       <Shot

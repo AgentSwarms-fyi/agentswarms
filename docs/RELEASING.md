@@ -2,8 +2,9 @@
 
 A release is a version tag. Pushing `v1.7.0` runs
 [`.github/workflows/release.yml`](../.github/workflows/release.yml), which
-builds, tests, scans, publishes and signs every image, then writes the GitHub
-Release from the CHANGELOG. This page is for maintainers. Operators upgrading
+builds, tests, scans, publishes and signs every image, then drafts the GitHub
+Release from the CHANGELOG. A maintainer tries that version and publishes the
+draft. This page is for maintainers. Operators upgrading
 an install want [Upgrades](./DEPLOYMENT.md#upgrades).
 
 ## What a release publishes
@@ -22,10 +23,12 @@ each for `linux/amd64` and `linux/arm64`:
 | `ghcr.io/agentswarms-fyi/object-store` | The lakehouse's S3 store on Compose and Kubernetes (SeaweedFS behind a TCP forwarder) |
 | `ghcr.io/agentswarms-fyi/egress-proxy` | The sandboxes' egress proxy for ECS and EKS, which pulls its allow-list |
 
-Tags: `1.7.0`, `1.7` and `latest` for a release. `latest` moves only to the
-newest release, and `1.7` to the newest of its line. A prerelease
-(`v1.7.0-rc.1`) gets only its own tag and is marked as a prerelease on
-GitHub.
+Tags: `1.7.0` as soon as the workflow finishes; `1.7` and `latest` when the
+draft is published
+([`release-published.yml`](../.github/workflows/release-published.yml)), at the
+same digests. `latest` moves only to the newest release, and `1.7` to the
+newest of its line. A prerelease (`v1.7.0-rc.1`) gets only its own tag and is
+marked as a prerelease on GitHub.
 
 Every image carries no install's settings. The app reads its browser
 settings at runtime (`PUBLIC_*`, [Browser settings at runtime](./DEPLOYMENT.md#browser-settings-at-runtime)),
@@ -77,9 +80,18 @@ checkout, and no release ever publishes it. The app records its release in
    ```
 
 5. **Watch the Release workflow.** About 30–60 minutes; the notebook sandbox
-   image is the slowest. When it finishes, the release is on the Releases page
-   with every image's digest.
-6. **The first release only:** GitHub creates each package as private. Open
+   image is the slowest. When it finishes, the Releases page has a draft with
+   every image's digest. Only people who can write to the repository see it.
+6. **Try it, then publish the draft.** The images are public under their exact
+   version: install or upgrade with `AGENTSWARMS_VERSION=1.7.0` (on AWS,
+   `-var release=1.7.0`). Then open the draft on the Releases page, choose
+   *Edit*, then *Publish release*. The *Release published* workflow moves `1.7`
+   and `latest`, in about a minute.
+
+   Found a problem? Delete the draft, fix it on `main` and release the next
+   patch version. Never move a tag that has been pushed: its images are signed
+   for the commit it named.
+7. **The first release only:** GitHub creates each package as private. Open
    each package under the organisation's Packages, then Package settings, and
    set its visibility to public. The image's `org.opencontainers.image.source`
    label links the package to the repository.

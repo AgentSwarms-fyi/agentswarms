@@ -11,7 +11,9 @@
 // passages when Index returned and followed what was still going from there; a
 // job that ended between the two was in neither. So following an indexing now
 // ends with a count, whether or not this ever saw it going. Coming back to the
-// tab reads again too: a browser slows a hidden tab's timers to one a minute.
+// tab reads again too: a browser slows a hidden tab's timers to one a minute,
+// and an indexing may have been started, and finished, somewhere else. The first
+// question put to a sample indexes it, from a chat in another tab.
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -59,7 +61,8 @@ export function useKbIndexJobs(knowledgeBaseId: string | null, settled: () => vo
     };
     void read();
     const shown = () => {
-      if (document.visibilityState !== "visible" || before.size === 0) return;
+      if (document.visibilityState !== "visible") return;
+      if (before.size === 0) counted = false;
       clearTimeout(timer);
       void read();
     };

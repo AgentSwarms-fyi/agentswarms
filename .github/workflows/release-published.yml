@@ -1,0 +1,77 @@
+name: Release published
+
+# A maintainer published the draft that release.yml left (docs/RELEASING.md).
+# The version's images are public and signed already. This moves <major.minor>
+# and latest to those same digests: nothing is built, and nothing new is
+# signed. Which of the two move is decided as for any release: a patch on an
+# older line moves only its line, and a prerelease moves neither.
+on:
+  release:
+    types: [published]
+
+permissions: {}
+
+# Two releases published close together take their turns.
+concurrency:
+  group: release-published
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  tags:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+      id-token: write # the AWS role for ECR Public
+    env:
+      ECR_PUBLIC_REGISTRY: ${{ vars.ECR_PUBLIC_REGISTRY }}
+      AWS_RELEASE_ROLE_ARN: ${{ vars.AWS_RELEASE_ROLE_ARN }}
+    steps:
+      # The release's tag, with the whole history for the other versions' tags.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+      - id: plan
+        name: Which tags move
+        run: node scripts/release.mjs plan | tee -a "$GITHUB_OUTPUT"
+
+      - name: Sign in to GitHub Container Registry
+        run: echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+        env:
+          TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+
+      - name: Sign in to AWS (ECR Public)
+        if: env.ECR_PUBLIC_REGISTRY != '' && env.AWS_RELEASE_ROLE_ARN != ''
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ vars.AWS_RELEASE_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - name: Move them
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+          TAGS: ${{ steps.plan.outputs.tags }}
+          IMAGES: ${{ steps.plan.outputs.images }}
+          REGISTRY: ${{ steps.plan.outputs.registry }}
+        run: |
+          registries=("$REGISTRY")
+          if [ -n "$ECR_PUBLIC_REGISTRY" ] && [ -n "$AWS_RELEASE_ROLE_ARN" ]; then
+            aws ecr-public get-login-password --region us-east-1 \
+              | docker login --username AWS --password-stdin public.ecr.aws
+            registries+=("$ECR_PUBLIC_REGISTRY")
+          fi
+          names=()
+          for image in $(jq -r '.[]' <<< "$IMAGES"); do
+            for registry in "${registries[@]}"; do names+=("$registry/$image"); done
+          done
+          bash deploy/release/move-tags.sh "$VERSION" "$TAGS" "${names[@]}" | tee -a "$GITHUB_STEP_SUMMARY"

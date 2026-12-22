@@ -179,3 +179,17 @@ describe("the header does not advertise a mechanism that does not exist", () => 
     }
   });
 });
+
+describe("the kinds of personal data an agent is set to detect", () => {
+  it("are ticked on the list as it stands, so ticks made together are all kept", () => {
+    // FOUND BY THE TEST TEAM (2026-12-22): e-mail and phone reached the model
+    // though both were ticked. On the page: three ticks at once, two lost.
+    const form = readFileSync("src/components/agents/AgentForm.tsx", "utf8");
+    const toggle = form.slice(form.indexOf("function togglePiiEntity("));
+    expect(toggle.slice(0, 300)).toContain("setGuardrails((prev) => {");
+    expect(toggle.slice(0, 300)).toContain("prev.piiEntities.filter((x) => x !== entity)");
+    expect(form).toContain("togglePiiEntity(e, v === true)");
+    expect(form).not.toContain('updateGuardrail("piiEntities"');
+    expect(form).not.toContain("...guardrails.piiEntities");
+  });
+});

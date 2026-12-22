@@ -2276,7 +2276,7 @@ before any proxy is chosen, so a proxy can never become a path to the metadata
 service.
 
 **How long a chat turn took.** Each turn writes one `[chat-turn]` line to the app's log, with its
-status, model, tokens and `duration_ms`. `before_model_ms` is the time from the request to the first
+status, model, tokens and `latency_ms`. `before_model_ms` is the time from the request to the first
 call to the model: the platform's own checks, searches and reads. `first_text_ms` is when the first
 words of the answer went out. A high `before_model_ms` points at the database or a slow tool; a gap
 between the two is the model's.
@@ -2473,7 +2473,7 @@ perfectly reasonable one for most teams — just know which promise you have.
 | Lakehouse catalog     | **Yes — irreplaceable**      | 1 StatefulSet pod + 10 Gi PVC     | The whole lakehouse is unreadable; Parquet alone cannot rebuild it | **Managed Postgres with a standby.** See below                                    |
 | Supabase              | **Yes — irreplaceable**      | Hosted, or self-hosted single pod | Everything: agents, IAM, audit, schedules                          | Hosted Supabase, or your own replicated Postgres                                  |
 | Object storage        | **Yes — the table data**     | Bring your own                    | Tables read as missing files                                       | S3, GCS, R2 or MinIO in distributed mode. Never single-node MinIO in prod         |
-| Vector store (Qdrant) | Yes, but **rebuildable**     | Opt-in: 3-node StatefulSet, PDB   | Retrieval falls back to keyword search until it returns            | Already is, at `replicas: 3` — but set `QDRANT_REPLICATION=2` before first index  |
+| Vector store (Qdrant) | Yes, but **rebuildable**     | Opt-in: 3-node StatefulSet, PDB   | Questions are searched in Postgres's copy until it returns         | Already is, at `replicas: 3` — but set `QDRANT_REPLICATION=2` before first index  |
 | Spark engine (static) | No                           | 1 endpoint                        | Spark-engine ETL runs fail                                         | Use the per-run Kubernetes provider: a lost driver fails one run, which retries   |
 | Kernels and sandboxes | No, but pinned to their node | Per run                           | That run                                                           | Inherent. ETL retries on a fresh sandbox; an interactive session does not survive |
 

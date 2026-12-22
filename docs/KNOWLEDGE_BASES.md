@@ -287,6 +287,11 @@ protecting those rows. For most deployments that is the right answer — one thi
 to run, one thing to back up, and a knowledge base that cannot half-exist
 because two systems disagree.
 
+A search over at most 1,000 passages does not use that index. It compares the
+question with each of them, which finds every match and takes a few
+milliseconds. All knowledge bases share the one index, so a small one used to
+be looked for among the passages of every other.
+
 Set `VECTOR_STORE=qdrant` and `QDRANT_URL` to search them in Qdrant instead.
 That setting is the **default for every collection**, not a decision for the
 whole deployment: a single knowledge base can be pointed at either index from
@@ -305,7 +310,9 @@ It is **not** a way to survive losing Postgres. Every hit is hydrated from
 `kb_chunks`, so a database outage takes retrieval with it wherever the vectors
 live. The availability that is real runs the other way: losing **Qdrant**
 costs nothing but speed, because every vector is also a column on its chunk row
-in Postgres, and retrieval searches that copy while Qdrant is down (R417).
+in Postgres, and retrieval searches that copy while Qdrant is down (R417). A
+question waits two seconds at most to find that out, and half a second while
+the last answer from Qdrant was a failure.
 
 **Qdrant holds vectors and two ids. That is all.** The chunk text, the document
 it came from, the parent passage and who may read it stay in Postgres. Three

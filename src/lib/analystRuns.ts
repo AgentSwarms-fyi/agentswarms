@@ -19,8 +19,8 @@ export type AnalystRun = {
   /** The analysis the question was asked in; null for a new one. */
   threadId: string | null;
   question: string;
-  /** What is worked out so far. */
-  turn: AnalystTurn | null;
+  /** What is worked out so far; the question alone, from the moment it is asked. */
+  turn: AnalystTurn;
 };
 
 const runs = new Map<string, AnalystRun>();
@@ -47,7 +47,13 @@ export function startAnalystRun(
 ): { update: (turn: AnalystTurn) => void; end: () => void } {
   const key = keyOf(userId, run.analystId);
   if (runs.size === 0) window.addEventListener("beforeunload", askBeforeClosing);
-  runs.set(key, { ...run, turn: null });
+  const turn: AnalystTurn = {
+    question: run.question,
+    steps: [],
+    status: "planning",
+    at: new Date().toISOString(),
+  };
+  runs.set(key, { ...run, turn });
   try {
     sessionStorage.setItem(storageKey(key), run.question);
   } catch {

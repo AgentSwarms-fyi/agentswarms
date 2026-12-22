@@ -241,4 +241,32 @@ describe("the release workflow", () => {
     expect(runs).toContain('gh release create "v$VERSION"');
     expect(allSteps.some((s) => s.run?.includes("node scripts/release.mjs plan"))).toBe(true);
   });
+
+  it("leaves a draft, with the images under their exact version and no other tag", () => {
+    const draft = jobs.release.steps.map((s) => s.run ?? "").join("\n");
+    expect(draft).toContain("flags=(--draft --verify-tag ");
+    const creates = jobs.publish.steps.flatMap(
+      (s) => s.run?.match(/imagetools create[^\n]*/g) ?? [],
+    );
+    expect(creates).toEqual([
+      'imagetools create -t "$REPOSITORY:$VERSION" \\',
+      'imagetools create -t "$target:$VERSION" "$REPOSITORY@$DIGEST"',
+    ]);
+  });
+
+  it("moves the minor line and latest when somebody publishes the draft", () => {
+    const text = readFileSync(".github/workflows/release-published.yml", "utf8");
+    const flow = yaml.load(text) as typeof release;
+    expect(flow.on).toEqual({ release: { types: ["published"] } });
+    expect(flow.permissions).toEqual({});
+    const steps = flow.jobs.tags.steps;
+    // Decided from every version's tag, as the release itself is.
+    expect(steps[0].with?.["fetch-depth"]).toBe(0);
+    expect(steps.some((s) => s.run?.includes("node scripts/release.mjs plan"))).toBe(true);
+    expect(steps.at(-1)?.run).toContain('bash deploy/release/move-tags.sh "$VERSION" "$TAGS"');
+    // Third-party actions at the commits the release uses.
+    const pins = (t: string) => new Set(t.match(/uses: \S+@[0-9a-f]{40}/g));
+    expect(text.match(/uses: /g)?.length).toBe(3);
+    for (const pin of pins(text)) expect(pins(releaseText)).toContain(pin);
+  });
 });

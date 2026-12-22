@@ -297,6 +297,53 @@ describe("retrieval searches the index only for what it holds in full", () => {
     expect([...(await sync.knowledgeBasesOutOfStep(["kbA"]))]).toEqual([]);
   });
 
+  it("does not keep a question waiting for an index that does not answer", async () => {
+    // Measured on the page (2026-12-22): 16 s before the model on every question,
+    // with Qdrant stopped and the same vectors in Postgres.
+    vi.useFakeTimers();
+    try {
+      const f = fakeIndex();
+      h.index = f.idx;
+      h.db.kb_chunks = chunks("kbA", 2);
+      f.mirror(h.db.kb_chunks);
+      let answer = () => {};
+      const count = f.idx.countByKnowledgeBase.bind(f.idx);
+      let asked = 0;
+      f.idx.countByKnowledgeBase = async (id: string) => {
+        asked++;
+        await new Promise<void>((r) => (answer = r));
+        return count(id);
+      };
+      const ask = async (withinMs: number) => {
+        let out: string[] | undefined;
+        void sync.knowledgeBasesOutOfStep(["kbA"]).then((v) => (out = [...v]));
+        await vi.advanceTimersByTimeAsync(withinMs - 50);
+        expect(out, "gave up too soon").toBeUndefined();
+        await vi.advanceTimersByTimeAsync(100);
+        return out;
+      };
+      expect(await ask(2_000)).toEqual(["kbA"]);
+      // The check it did not wait for goes on, and there is one of it.
+      expect(await ask(2_000)).toEqual(["kbA"]);
+      expect(asked).toBe(1);
+      answer();
+      await vi.advanceTimersByTimeAsync(10);
+      expect([...(await sync.knowledgeBasesOutOfStep(["kbA"]))], "answered since").toEqual([]);
+
+      // Known to be down: half a second.
+      f.calls.failCounts = true;
+      await vi.advanceTimersByTimeAsync(301_000);
+      const failing = sync.knowledgeBasesOutOfStep(["kbA"]);
+      await vi.advanceTimersByTimeAsync(10);
+      answer();
+      expect([...(await failing)]).toEqual(["kbA"]);
+      await vi.advanceTimersByTimeAsync(31_000);
+      expect(await ask(500)).toEqual(["kbA"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("trusts the index without asking when VECTOR_INDEX_CHECK_SECONDS is 0", async () => {
     const f = fakeIndex();
     h.index = f.idx;

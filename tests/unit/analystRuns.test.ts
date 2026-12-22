@@ -51,6 +51,16 @@ describe("a question being worked on", () => {
     expect(again.result.current).toBeNull();
   });
 
+  it("shows the question from the moment it is asked, before any step", () => {
+    const going = start();
+    expect(analystRunOf("u", "a")?.turn).toMatchObject({
+      question: "Which region grew?",
+      steps: [],
+      status: "planning",
+    });
+    going.end();
+  });
+
   it("makes the tab ask before it closes, for as long as one runs", () => {
     expect(asks()).toBe(false);
     const a = start("a");
@@ -82,6 +92,16 @@ describe("the analyst page", () => {
     expect(page).toContain("run.threadId === (thread?.id ?? null) ? run.turn : null");
     expect(page).toMatch(/onUpdate: going\.update,/);
     expect(page).toMatch(/\} finally \{\s*going\.end\(\);\s*\}/);
+  });
+  it("takes the question before it loads the data, and gives it back when it cannot", () => {
+    const ask = page.slice(
+      page.indexOf("const askQuestion = useSingleFlight"),
+      page.indexOf("const ask = useCallback"),
+    );
+    const taken = ask.indexOf("const going = startAnalystRun(");
+    expect(taken).toBeGreaterThan(0);
+    expect(ask.indexOf("await resolveScope()")).toBeGreaterThan(taken);
+    expect(ask).toMatch(/if \(!scope\) \{[^}]*setQuestion\(\(typed\) => typed \|\| q\);\s*return;/);
   });
   it("leaves the screen alone when the answer belongs to another analysis", () => {
     expect(page).toContain("if (showing()) setThread(updated);");

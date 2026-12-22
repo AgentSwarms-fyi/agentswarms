@@ -1707,6 +1707,10 @@ a way nobody reads.
   chart read 2024, 2023, 2022, 2025. The reviewer is now told when a step is
   complete, and a correction whose stated reason is the LIMIT is refused when
   fewer rows came back than the LIMIT allows: the original result stands.
+- **The self-check cannot call a result empty when it holds rows.** Asked for
+  the top 5 customers, a step listed 2,788 orders; the reviewer doubted it,
+  rightly, but called it empty, and the findings repeated that. The step now
+  says how many rows it holds, and stays flagged.
 - **A corrected step says what the correction returned.** When the governed
   daily step was cut at 100 of 323 days and the correction brought back all
   323, the step still said "shows only 100 rows" and the findings warned the

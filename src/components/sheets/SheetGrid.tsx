@@ -21,6 +21,7 @@ import type { CellInput, GridData, WorkbookEngine } from "@/lib/sheets/engine";
 import { AxisGeometry } from "@/lib/sheets/geometry";
 import { autoRowHeights, CELL_PAD_X } from "@/lib/sheets/layout";
 import { expandToMerges, mergeAt, parseMerges } from "@/lib/sheets/merge";
+import { spillFill } from "@/lib/sheets/spillFill";
 import {
   acceptsReference,
   pointedReference,
@@ -543,8 +544,10 @@ export function SheetGrid(props: Props) {
   // ── Cells ────────────────────────────────────────────────────────────────
   void rev; // values are read from the engine each render; rev forces the render
   const pad = CELL_PAD_X * z;
-  const isEmpty = (r: number, c: number) =>
-    engine.getValue(tabId, r, c) === null && !engine.getInput(tabId, r, c)?.s?.bg;
+  const isEmpty = (r: number, c: number) => engine.getValue(tabId, r, c) === null;
+  /** A cell's own fill or a rule's: text running on over it leaves it showing. */
+  const fillOf = (r: number, c: number) =>
+    decorate?.(r, c)?.bg ?? engine.getInput(tabId, r, c)?.s?.bg;
 
   const buckets: Record<PaneName, { cells: React.ReactNode[]; overlay: React.ReactNode[] }> = {
     body: { cells: [], overlay: [] },
@@ -602,6 +605,7 @@ export function SheetGrid(props: Props) {
     let left = pos.left;
     let width = pos.width;
     let spill = false;
+    const crossed = [{ width: pos.width, bg }];
     if (!merged && !st?.wrap && view.kind === "text" && text) {
       const need = measureText(text, font) + pad * 2 + indent;
       if (need > width) {
@@ -609,12 +613,14 @@ export function SheetGrid(props: Props) {
           for (let k = c + 1; width < need && k < colCount && k < c + 60; k++) {
             if (!isEmpty(r, k) || mergeAt(merges, r, k)) break;
             width += cols.size(k);
+            crossed.push({ width: cols.size(k), bg: fillOf(r, k) });
           }
         } else if (view.align === "right") {
           for (let k = c - 1; width < need && k >= 0 && k > c - 60; k--) {
             if (!isEmpty(r, k) || mergeAt(merges, r, k)) break;
             width += cols.size(k);
             left -= cols.size(k);
+            crossed.unshift({ width: cols.size(k), bg: fillOf(r, k) });
           }
         }
         spill = width > pos.width;
@@ -654,10 +660,7 @@ export function SheetGrid(props: Props) {
             view.align === "center" ? "center" : view.align === "right" ? "flex-end" : "flex-start",
           font,
           color,
-          background:
-            spill && bg
-              ? `linear-gradient(to right, ${bg} 0 ${pos.width}px, var(--background) ${pos.width}px)`
-              : bg,
+          background: spill ? spillFill(crossed) : bg,
           textDecoration:
             [underline && "underline", strike && "line-through"].filter(Boolean).join(" ") ||
             undefined,

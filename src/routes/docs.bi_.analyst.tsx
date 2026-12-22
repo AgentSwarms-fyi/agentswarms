@@ -362,7 +362,8 @@ function BiAnalystPage() {
         answers each step by its number. A step its reply leaves out, or answers with no verdict, is
         shown flagged as <em>not self-checked</em>, as a step you edited by hand is, never as
         passed; a note it wrote without a verdict is not repeated, so the write-up never carries an
-        unjudged concern as a caveat.
+        unjudged concern as a caveat. Nor can it call a step empty that holds rows: the step stays
+        flagged and says how many it holds.
       </P>
       <H3 id="analyst-charts">Charts, pinning and computed reasoning</H3>
       <P>

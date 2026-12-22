@@ -11,11 +11,16 @@ name: Release
 #            db-migrate the whole schema on an RDS-shaped database, and the
 #            same vulnerability gate as the image scan. Only then is it pushed,
 #            by digest, with an SBOM and build provenance
-#   publish  one multi-arch tag per image (<version>, <major.minor>, latest),
-#            signed with Sigstore keyless and verified, and copied to Amazon
-#            ECR Public when the repository is set up for it (below)
-#   release  the GitHub Release: the CHANGELOG section, every image's digest,
-#            how to check a signature, and the migrations since the last tag
+#   publish  one multi-arch image under its exact version, signed with
+#            Sigstore keyless and verified, and copied to Amazon ECR Public
+#            when the repository is set up for it (below)
+#   release  a DRAFT GitHub Release: the CHANGELOG section, every image's
+#            digest, how to check a signature, and the migrations since the
+#            last tag
+#
+# The images can be installed and tested by their version from then on. A
+# maintainer publishes the draft, and that moves <major.minor> and latest to
+# it (release-published.yml): neither ever names a version nobody has tried.
 #
 # Run it by hand (Actions -> Release -> Run workflow) to rehearse: it builds,
 # tests and scans everything on both architectures and publishes nothing.
@@ -224,9 +229,7 @@ jobs:
           sources=()
           for f in digests/*; do sources+=("$REPOSITORY@$(cat "$f")"); done
           [ "${#sources[@]}" -eq 2 ] || { echo "expected 2 platform digests, got ${#sources[@]}"; exit 1; }
-          tags=()
-          for t in $TAGS; do tags+=(-t "$REPOSITORY:$t"); done
-          docker buildx imagetools create "${tags[@]}" \
+          docker buildx imagetools create -t "$REPOSITORY:$VERSION" \
             --annotation "index:org.opencontainers.image.source=$SOURCE" \
             --annotation "index:org.opencontainers.image.version=$VERSION" \
             --annotation "index:org.opencontainers.image.revision=$GITHUB_SHA" \
@@ -270,9 +273,7 @@ jobs:
           aws ecr-public get-login-password --region us-east-1 \
             | docker login --username AWS --password-stdin public.ecr.aws
           target="$ECR_PUBLIC_REGISTRY/${{ matrix.image }}"
-          tags=()
-          for t in $TAGS; do tags+=(-t "$target:$t"); done
-          docker buildx imagetools create "${tags[@]}" "$REPOSITORY@$DIGEST"
+          docker buildx imagetools create -t "$target:$VERSION" "$REPOSITORY@$DIGEST"
           cosign sign --yes "$target@$DIGEST"
           cosign verify "$target@$DIGEST" \
             --certificate-identity "$IDENTITY" \
@@ -327,11 +328,12 @@ jobs:
           node scripts/release.mjs notes "$VERSION" --released released > notes.md
           cat notes.md >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Publish the GitHub Release
+      - name: Draft the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           PRERELEASE: ${{ needs.plan.outputs.prerelease }}
         run: |
-          flags=(--verify-tag --title "AgentSwarms $VERSION" --notes-file notes.md)
+          flags=(--draft --verify-tag --title "AgentSwarms $VERSION" --notes-file notes.md)
           [ "$PRERELEASE" = "true" ] && flags+=(--prerelease)
           gh release create "v$VERSION" "${flags[@]}"
+          echo "Drafted. Publish it on the Releases page once it has been tried." >> "$GITHUB_STEP_SUMMARY"

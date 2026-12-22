@@ -14,6 +14,13 @@ development branch and may be ahead of the latest tag.
 
 ## Unreleased
 
+### Upgrading
+
+- One migration, `20270111020000_small_collections_searched_whole.sql`: searches of small knowledge
+  bases in Postgres get faster. The app works the same with or without it.
+- **Check the kinds of personal data ticked on your agents** (Guardrails, *Detect*). Ticking several
+  quickly could save only the last (below). An agent with none ticked looks for the recommended five.
+
 ### Added
 
 - **On AWS, Amazon Bedrock is connected from the start.** An install from `deploy/aws/terraform`
@@ -50,6 +57,8 @@ development branch and may be ahead of the latest tag.
 - **Personal data: phone numbers as most of the world writes them were not masked**, such as
   `+91 98765 43210`, `+14155550132` or `415.555.0132`. They are now, as is an e-mail address with
   letters outside English.
+- **Of several kinds of personal data ticked quickly on an agent, only the last was kept**, so the
+  others were neither masked nor blocked.
 - **Allowed and restricted topics separated by commas were read as one topic**, so an agent refused
   the questions it was built for. A topic also matches its words in another order, and in singular
   or plural.
@@ -62,12 +71,21 @@ development branch and may be ahead of the latest tag.
   question.
 - **Sheets: Fill with AI could choose a column of formulas and write between them.** It writes only
   into empty cells, and offers a free column.
+- Sheets: a shaded row had white gaps where a text ran over an empty cell beside it.
 - A search over documents not indexed yet sent 280 characters around one word. It sends a short
   document whole, or a long one's best passages.
-- The progress of an index build ends with a count, also when it finished while the tab was away.
+- **The first question to a small knowledge base could take several seconds** beside a large one:
+  they share one vector index, and it was read far into the large one. Up to 1,000 passages are now
+  compared one by one, which also misses none (the migration above).
+- **With the Qdrant index down, a question waited up to 16 seconds** before Postgres was searched
+  instead. It waits two seconds at most, and half a second once the index is known to be down.
+- The progress of an index build ends with a count, also when it finished while the tab was away or
+  was started by somebody's first question.
 - **The AI Analyst keeps a question while you open another page.** Coming back showed nothing of
-  it. A question cut off by a reload is offered again, and the tab asks before it closes on one.
-- The analyst's check of its own work called a table missing that the step had just read.
+  it. A question cut off by a reload is offered again, and the tab asks before it closes on one. It
+  shows as soon as it is asked, not once the data is loaded.
+- The analyst's check of its own work called a table missing that the step had just read, and a
+  result of 2,788 rows empty.
 - A pipeline run shows the rows each target got, and its log says what the run is waiting for
   before the first line.
 - A running swarm step shows how long it has taken and what it is writing. A template's *Save my

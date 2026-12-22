@@ -44,6 +44,13 @@ export function stubPage(): { window: EventTarget; document: EventTarget } {
   return { window, document };
 }
 
+/** Leave the tab, or come back to it. */
+export function showPage(shown: boolean): void {
+  const page = document as unknown as Page;
+  page.visibilityState = shown ? "visible" : "hidden";
+  act(() => void page.dispatchEvent(new Event("visibilitychange")));
+}
+
 export function renderHook<T>(hook: () => T): { result: { current: T }; unmount: () => void } {
   const result = {} as { current: T };
   const Host = () => {

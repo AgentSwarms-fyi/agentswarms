@@ -144,6 +144,42 @@ function check(index: Index, knowledgeBaseId: string, maxAgeMs: number): Promise
   return started;
 }
 
+/** How long a question waits to hear whether the index is in step. */
+const VERDICT_WAIT_MS = 2_000;
+/** And when the index did not answer the last time it was asked. */
+const VERDICT_WAIT_AFTER_FAILURE_MS = 500;
+
+/**
+ * The verdict a question goes by, waited for briefly. FOUND ON THE PAGE
+ * (2026-12-22): with Qdrant stopped, every question half a minute or more after
+ * the last one spent 16 seconds on finding that out again, though Postgres had
+ * the answer all along. Past the wait it is searched there, and the check goes
+ * on for the questions after it.
+ */
+async function verdictForSearch(
+  index: Index,
+  knowledgeBaseId: string,
+  maxAgeMs: number,
+): Promise<IndexVerdict> {
+  const known = verdicts.get(knowledgeBaseId);
+  const answer = check(index, knowledgeBaseId, maxAgeMs);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<IndexVerdict>((resolve) => {
+    timer = setTimeout(
+      () =>
+        resolve({
+          knowledgeBaseId,
+          expected: 0,
+          held: 0,
+          checkedAt: Date.now(),
+          error: known?.error ?? "the vector index has not answered yet",
+        }),
+      known?.error ? VERDICT_WAIT_AFTER_FAILURE_MS : VERDICT_WAIT_MS,
+    );
+  });
+  return Promise.race([answer, late]).finally(() => clearTimeout(timer));
+}
+
 /** Every chunk id with an embedding in this knowledge base. */
 async function embeddedChunkIds(knowledgeBaseId: string): Promise<Set<string>> {
   const ids = new Set<string>();
@@ -256,7 +292,7 @@ export async function knowledgeBasesOutOfStep(knowledgeBaseIds: string[]): Promi
   const index = externalIndex();
   const ttl = checkTtlMs();
   if (!index || ttl === 0 || knowledgeBaseIds.length === 0) return out;
-  const found = await Promise.all(knowledgeBaseIds.map((id) => check(index, id, ttl)));
+  const found = await Promise.all(knowledgeBaseIds.map((id) => verdictForSearch(index, id, ttl)));
   for (const v of found) {
     if (inStep(v)) continue;
     out.add(v.knowledgeBaseId);

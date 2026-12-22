@@ -715,9 +715,9 @@ function AiAnalystPage() {
   const askQuestion = useSingleFlight(async (raw: string) => {
     const q = raw.trim();
     if (!q || busy || !selected || !user?.id) return;
-    const scope = await resolveScope();
-    if (!scope) return;
-
+    // Taken at once. The analyst's data is loaded first, which took seconds on a
+    // page just opened: nothing on screen said the question was in, and a reload
+    // meanwhile lost it (found on the page, 2026-12-22).
     setQuestion("");
     startedHere.current = true;
     const going = startAnalystRun(user.id, {
@@ -725,15 +725,21 @@ function AiAnalystPage() {
       threadId: thread?.id ?? null,
       question: q,
     });
-    // One moment of the lake for the whole answer (R581): its steps, the
-    // self-check's re-runs and its governed steps read the same snapshot, so
-    // a total and the breakdown beside it cannot disagree over rows that
-    // landed while the analyst worked. Steps run side by side, hence the
-    // shared pin rather than one handed along.
-    const moment = sharedLakePin();
-    const execute = scope.execute;
-    const lakeSql = scope.source.kind === "warehouse" && scope.source.provider === "lakehouse";
     try {
+      const scope = await resolveScope();
+      if (!scope) {
+        // It has said why. The question goes back where it can be asked again.
+        setQuestion((typed) => typed || q);
+        return;
+      }
+      // One moment of the lake for the whole answer (R581): its steps, the
+      // self-check's re-runs and its governed steps read the same snapshot, so
+      // a total and the breakdown beside it cannot disagree over rows that
+      // landed while the analyst worked. Steps run side by side, hence the
+      // shared pin rather than one handed along.
+      const moment = sharedLakePin();
+      const execute = scope.execute;
+      const lakeSql = scope.source.kind === "warehouse" && scope.source.provider === "lakehouse";
       // What the plan may compile against: the governed models over THIS
       // analyst's tables, on its own source (R582). Every model the user can
       // read used to be offered to every analyst, so a step could answer

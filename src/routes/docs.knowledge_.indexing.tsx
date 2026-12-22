@@ -221,7 +221,9 @@ question ──▶ embed ──▶ nearest chunks ──▶ pasted into the prom
         By default, in your own Postgres — <C>kb_chunks.embedding</C> is a pgvector column with an
         HNSW cosine index, and the permission check is the row-level security already protecting
         those rows. Nothing to connect, nothing extra to back up, and a collection that cannot
-        half-exist because two systems disagree. For most deployments that is the end of it.
+        half-exist because two systems disagree. For most deployments that is the end of it. A
+        search over at most 1,000 passages compares the question with each of them instead of using
+        the index, so a small collection is quick beside a large one and no match is missed.
       </P>
       <P>
         A self-hosted deployment can point the vector search at <strong>Qdrant</strong> instead, by
@@ -232,7 +234,8 @@ question ──▶ embed ──▶ nearest chunks ──▶ pasted into the prom
         it is to resize the whole database. Qdrant is a place to put the index that scales — and
         replicates — on its own. It does <em>not</em> make retrieval survive a Postgres outage:
         every hit is hydrated from the chunk rows in Postgres, so the database going down takes
-        retrieval with it wherever the vectors live.
+        retrieval with it wherever the vectors live. Losing Qdrant costs only speed: questions are
+        searched in Postgres&apos;s own copy until it is back, after a wait of two seconds at most.
       </P>
       <P>
         That setting is the <strong>default for every collection</strong>, not a decision for the
