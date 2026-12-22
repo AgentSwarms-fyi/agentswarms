@@ -9,7 +9,7 @@
 // be reached. The bookmark was written only from the address and never
 // cleared, so a swarm moved to the trash was opened again on every visit.
 import { readFileSync } from "node:fs";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@tanstack/react-router", async (orig) => ({
   ...(await orig<typeof import("@tanstack/react-router")>()),
@@ -104,6 +104,12 @@ describe("the bookmark", () => {
 });
 
 describe("the Swarms page address", () => {
+  // The page brings most of the app with it: loaded here, so that the first
+  // test's time limit does not pay for it.
+  beforeAll(async () => {
+    await import("@/routes/_authenticated/swarms");
+  });
+
   it("reads the gallery by name, and a swarm or template still wins", async () => {
     const { Route } = await import("@/routes/_authenticated/swarms");
     const read = (
@@ -137,7 +143,7 @@ describe("the Swarms page address", () => {
         lastId: readLastSwarm(),
       }),
     ).toBeNull();
-  }, 20_000);
+  });
 });
 
 describe("the page, the canvas and the gallery", () => {

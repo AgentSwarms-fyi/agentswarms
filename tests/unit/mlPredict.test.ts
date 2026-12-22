@@ -3,7 +3,7 @@
 // dispatch on it; the program verifies the artifact digest before scoring;
 // a prediction is a data read with a digest while a failure is not; the
 // output table must be owned; the tool re-derives grants on headless runs.
-import { describe, it, expect } from "vitest";
+import { beforeAll, describe, it, expect } from "vitest";
 import { readFileSync, writeFileSync, mkdtempSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
@@ -255,6 +255,11 @@ describe("the UI carries the new controls", () => {
 });
 
 describe("the agent tool explains what it returns", () => {
+  // Every tool's module: loaded here, not in the time limit of the first test to use it.
+  beforeAll(async () => {
+    await import("@/utils/tools/registry.server");
+  });
+
   it("keeps every column a person would ask about, not only the label", () => {
     const registry = rd("src/utils/tools/registry.server.ts");
     // The handler is a one-line delegation; the scoring — and the column
