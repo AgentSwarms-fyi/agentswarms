@@ -1,6 +1,5 @@
-// @vitest-environment jsdom
 // The page learns that an indexing has finished, whenever it finished.
-import { act, renderHook } from "@testing-library/react";
+import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const table = vi.hoisted(() => ({ rows: [] as unknown[] }));
@@ -11,6 +10,7 @@ vi.mock("@/integrations/supabase/client", () => {
   return { supabase: { from: () => q } };
 });
 import { useKbIndexJobs } from "@/components/knowledge/useKbIndexJobs";
+import { closePage, renderHook, stubPage } from "../fixtures/renderHook";
 
 const job = {
   document_id: "d",
@@ -20,8 +20,14 @@ const job = {
   error: null,
   attempts: 1,
 };
-beforeEach(() => vi.useFakeTimers());
-afterEach(() => vi.useRealTimers());
+beforeEach(() => {
+  stubPage();
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  closePage();
+  vi.useRealTimers();
+});
 const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 
 it("counts once when the job ended before it could be seen going", async () => {

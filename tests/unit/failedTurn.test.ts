@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 // A message the agent refused, or that failed, says so in the chat.
 //
 // FOUND BY THE TEST TEAM (2026-12-22): a question outside the agent's topics got
@@ -6,30 +5,40 @@
 // were widened, "Save & resend" with the same words did nothing at all.
 import { readFileSync } from "node:fs";
 
-import { act } from "react";
-import { createRoot } from "react-dom/client";
+import { Children, isValidElement, type ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 
 import { FailedTurn } from "@/components/playground/FailedTurn";
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const page = readFileSync("src/routes/_authenticated/playground.tsx", "utf8");
 
 it("stands under the message, with a way to change it and to send it again", () => {
-  const host = document.createElement("div");
   const edit = vi.fn();
   const again = vi.fn();
-  act(() =>
-    createRoot(host).render(
-      <FailedTurn text="This is outside this agent's topics." onEdit={edit} onSendAgain={again} />,
-    ),
-  );
-  expect(host.querySelector('[role="alert"]')?.textContent).toContain("outside this agent's");
-  const buttons = [...host.querySelectorAll("button")];
-  expect(buttons.map((b) => b.textContent)).toEqual(["Edit message", "Send again"]);
-  act(() => buttons.forEach((b) => b.click()));
-  expect(edit).toHaveBeenCalledTimes(1);
-  expect(again).toHaveBeenCalledTimes(1);
+  const failed = FailedTurn({
+    text: "This is outside this agent's topics.",
+    onEdit: edit,
+    onSendAgain: again,
+  });
+  const html = renderToStaticMarkup(failed);
+  expect(html).toContain('role="alert"');
+  expect(html).toContain("outside this agent&#x27;s topics.");
+  expect([...html.matchAll(/<button[^>]*>([^<]*)</g)].map((m) => m[1])).toEqual([
+    "Edit message",
+    "Send again",
+  ]);
+  /** What each button does when pressed, in order. */
+  const presses = (node: ReactNode): (() => void)[] =>
+    Children.toArray(node).flatMap((n) => {
+      if (!isValidElement<{ onClick?: () => void; children?: ReactNode }>(n)) return [];
+      return n.props.onClick ? [n.props.onClick] : presses(n.props.children);
+    });
+  const [first, second] = presses(failed);
+  first();
+  expect([edit.mock.calls.length, again.mock.calls.length]).toEqual([1, 0]);
+  second();
+  expect([edit.mock.calls.length, again.mock.calls.length]).toEqual([1, 1]);
 });
 
 it("is set by every failed turn and cleared by the next one", () => {

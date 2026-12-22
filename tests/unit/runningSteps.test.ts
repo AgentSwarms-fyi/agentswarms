@@ -1,10 +1,11 @@
-// @vitest-environment jsdom
 // A long step, and a sandbox still starting, say that something is happening.
-import { act, render, screen } from "@testing-library/react";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RunPanel } from "@/components/swarms/RunPanel";
 import { noLogsYet } from "@/lib/etlRunLog";
+import { nowStore } from "@/lib/nowClock";
 import type { SwarmRunEvent } from "@/lib/swarmRuntime";
 
 const T0 = Date.parse("2026-12-22T10:00:00Z");
@@ -18,33 +19,38 @@ describe("a running swarm step", () => {
     token: text,
   });
   it("shows its name, how long it has run and what it is writing", () => {
-    render(
-      <RunPanel
-        input="q"
-        setInput={() => {}}
-        isRunning
-        finalOutput={null}
-        onRun={() => {}}
-        onStop={() => {}}
-        stepNames={{ a: "Grounded answerer", b: "Judge" }}
-        runningNodeIds={["a"]}
-        nodeStartedAt={{ a: T0 - 60_000 }}
-        events={[
-          { type: "node_start", nodeId: "a" },
-          token("a", "Laptops can be "),
-          token("b", "not this step"),
-          token("a", "returned within\n30 days."),
-        ]}
-      />,
-    );
-    const steps = () => screen.getByTestId("running-steps").textContent!;
+    const steps = () => {
+      const html = renderToStaticMarkup(
+        createElement(RunPanel, {
+          input: "q",
+          setInput: () => {},
+          isRunning: true,
+          finalOutput: null,
+          onRun: () => {},
+          onStop: () => {},
+          stepNames: { a: "Grounded answerer", b: "Judge" },
+          runningNodeIds: ["a"],
+          nodeStartedAt: { a: T0 - 60_000 },
+          events: [
+            { type: "node_start", nodeId: "a" },
+            token("a", "Laptops can be "),
+            token("b", "not this step"),
+            token("a", "returned within\n30 days."),
+          ],
+        }),
+      );
+      return html.slice(html.indexOf('data-testid="running-steps"')).replace(/<[^>]*>/g, " ");
+    };
+    // The page's clock runs while something watches it, as a page would.
+    const stop = nowStore(1000).subscribe(() => {});
     expect(steps()).toContain("Grounded answerer");
     expect(steps()).toContain("Laptops can be returned within 30 days.");
     expect(steps()).not.toContain("not this step");
     const before = steps();
-    act(() => void vi.advanceTimersByTime(12_000));
+    vi.advanceTimersByTime(12_000);
     expect(steps()).not.toBe(before);
-    expect(steps()).toMatch(/1\s*m/);
+    expect(steps()).toMatch(/1\s*m\s*12\s*s/);
+    stop();
   });
 });
 

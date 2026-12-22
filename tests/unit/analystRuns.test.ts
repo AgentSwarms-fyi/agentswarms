@@ -1,12 +1,11 @@
-// @vitest-environment jsdom
 // An analysis outlives the page it was asked on.
 //
 // FOUND BY THE TEST TEAM (2026-12-22): leaving the AI Analyst while it worked
 // and coming back showed no question, no steps and no sign of the run.
 import { readFileSync } from "node:fs";
 
-import { act, renderHook } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { act } from "react";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { AnalystTurn } from "@/lib/aiAnalyst";
 import {
@@ -16,6 +15,7 @@ import {
   startAnalystRun,
   useAnalystRun,
 } from "@/lib/analystRuns";
+import { closePage, renderHook, stubPage } from "../fixtures/renderHook";
 
 const turn = (status: AnalystTurn["status"]) =>
   ({ question: "q", steps: [], status, at: "" }) as AnalystTurn;
@@ -27,7 +27,8 @@ const asks = () => {
   window.dispatchEvent(e);
   return e.defaultPrevented;
 };
-afterEach(() => sessionStorage.clear());
+beforeEach(() => void stubPage());
+afterEach(closePage);
 
 describe("a question being worked on", () => {
   it("is there for the page that comes back, and gone when it is answered", () => {
