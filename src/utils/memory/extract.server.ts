@@ -8,7 +8,7 @@ import type { Database } from "@/integrations/supabase/types";
 import type { MemoryItemKind } from "./types";
 import { insertMemoryItems } from "./sealed.server";
 import { openAiCompatTarget, type CompatTarget } from "@/utils/providers/defaultModel.server";
-import { providerFetch } from "@/utils/ssrfGuard.server";
+import { modelFetch } from "@/utils/providers/modelFetch.server";
 
 type Extracted = {
   kind: MemoryItemKind;
@@ -39,7 +39,7 @@ async function callModelForExtraction(opts: {
 
   const tStart = Date.now();
   try {
-    const r = await providerFetch(transport.endpointUrl, {
+    const r = await modelFetch(transport, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

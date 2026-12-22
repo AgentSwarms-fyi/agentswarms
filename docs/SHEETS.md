@@ -1244,7 +1244,9 @@ anything.** A proposal is sent back when:
   [Formulas over table sheets](#formulas-over-table-sheets-in-grid-sheets)).
 
 What can't be done goes back to the model once, with the reason, and the model answers again. The
-steps say when that happened.
+steps say when that happened. The same goes for a proposal written in a form the workbook can't
+read. If the second try can't be read either, an amber line names that part and why, and the other
+proposals can still be applied.
 
 On a cell, **Explain this formula** and **Fix this error** ask about the active cell.
 
@@ -1253,11 +1255,14 @@ On a cell, **Explain this formula** and **Fix this error** ask about the active 
 Select the column to work from, then **Fill with AI…** in the assistant. Say what to do with each
 value, such as "positive, negative or neutral", "the company's country" or "the first name".
 
-- Answers go into the first column to the right that isn't full, or into a column you name.
-- Answers already typed in that column are used as examples, as Flash Fill learns from them.
+- Answers go into the first empty column to the right, or into a column you name. A column with up to
+  10 answers typed at its top counts as empty: those are your examples, as Flash Fill learns from
+  them.
+- A column that holds formulas is never written into, even where a formula shows nothing. The dialog
+  says so and offers a free column.
 - **Try on 5 rows** shows the first five answers before anything is written.
 - **Fill N rows** writes those five as shown and asks for the rest, 50 rows per call.
-- Rows that already have an answer are left as they are.
+- A cell that already holds something is left as it is, and the dialog counts those cells.
 - It writes everything as one step that **Ctrl+Z** undoes.
 - An answer the model gives in a shape that can't be read is an error, and nothing is written.
 

@@ -30,7 +30,7 @@ import {
 } from "@/utils/providers/credentials.server";
 import { chooseModel } from "@/utils/providers/defaultModel.server";
 import { isBiCompatProvider } from "@/utils/providers/modelChoice";
-import { providerFetch } from "@/utils/ssrfGuard.server";
+import { canCallModel, modelFetch } from "@/utils/providers/modelFetch.server";
 import { earlyJson } from "@/utils/http/earlyHeaders.server";
 import { budgetRefusal } from "@/utils/budgetGuard.server";
 import { extractUsage, recordGatewayCall } from "@/utils/observability/recordGatewayUsage.server";
@@ -125,7 +125,7 @@ Rules:
 TEXT:
 ${chunk}`;
 
-  const res = await providerFetch(transport.endpointUrl, {
+  const res = await modelFetch(transport, {
     method: "POST",
     headers: {
       ...(transport.apiKey ? { Authorization: `Bearer ${transport.apiKey}` } : {}),
@@ -279,7 +279,7 @@ export const Route = createFileRoute("/api/kb/build-graph")({
           userId: user.id,
           provider: chosen.provider,
         });
-        if (!transport || (!transport.apiKey && chosen.provider !== "ollama")) {
+        if (!canCallModel(transport, chosen.provider)) {
           return Response.json(
             { error: `${chosen.provider} is not connected for your account.` },
             { status: 503 },

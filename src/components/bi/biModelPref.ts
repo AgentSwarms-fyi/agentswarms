@@ -60,7 +60,12 @@ export function fetchConnectedIntegrations(): Promise<ConnectedIntegration[]> {
     // swarms already behave that way. A failure here is not fatal — it just
     // means we fall back to whatever the two tables hold.
     getInstanceProviderStatus().catch(
-      () => ({ openrouter: false, defaultModel: null }) as unknown as InstanceProviderStatus,
+      () =>
+        ({
+          openrouter: false,
+          bedrock: false,
+          defaultModel: null,
+        }) as unknown as InstanceProviderStatus,
     ),
   ])
     .then(([legacy, creds, instance]) => {
@@ -93,15 +98,16 @@ export function fetchConnectedIntegrations(): Promise<ConnectedIntegration[]> {
           default_model: r.default_model ?? prev?.default_model ?? null,
         });
       }
-      // Added last and only when absent, so a user's own OpenRouter key --
-      // with their own default model and billing -- always takes precedence
-      // over the instance one.
-      if (instance.openrouter && !byProvider.has("openrouter")) {
-        byProvider.set("openrouter", {
-          provider: "openrouter",
-          // The instance default, when it is an OpenRouter model.
+      // Added last and only when absent, so a user's own connection -- with
+      // their own default model and billing -- always takes precedence over
+      // the instance's: its OpenRouter key, and its AWS role for Bedrock.
+      for (const provider of ["openrouter", "bedrock"] as const) {
+        if (!instance[provider] || byProvider.has(provider)) continue;
+        byProvider.set(provider, {
+          provider,
+          // The instance default, when it is one of this provider's models.
           default_model:
-            instance.defaultModel?.provider === "openrouter" ? instance.defaultModel.model : null,
+            instance.defaultModel?.provider === provider ? instance.defaultModel.model : null,
         });
       }
       integrationsCache = [...byProvider.values()];

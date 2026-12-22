@@ -81,7 +81,8 @@ describe("which models read images", () => {
       ["openrouter", "google/gemma-3-27b-it:free", true],
       ["openrouter", "deepseek/deepseek-chat", null],
       ["openrouter", "~anthropic/claude-haiku-latest", true],
-      ["bedrock", "anthropic.claude-3-5-sonnet", null],
+      ["bedrock", "anthropic.claude-3-5-sonnet", true],
+      ["bedrock", "meta.llama3-1-70b-instruct-v1:0", null],
     ];
     for (const [provider, id, want] of cases) {
       expect(modelReadsImages(provider, id), `${provider} ${id}`).toBe(want);
@@ -227,7 +228,6 @@ describe("the wiring", () => {
   it("gives every text-only adapter notes in place of images", () => {
     const encrypted = creds.slice(creds.indexOf("const text = textOnly(messages);"));
     for (const adapter of [
-      "bedrockChatStream",
       "vertexChatStream",
       "azureOpenAIChatStream",
       "ociChatStream",

@@ -1,8 +1,27 @@
-// AWS Bedrock SigV4 + Converse Stream adapter.
-// Re-emits responses as OpenAI-style SSE chunks for client compatibility.
-import { createAwsCredentialChain, type AwsCredentialChain } from "@/utils/aws/credentials.server";
+// Amazon Bedrock, called as itself: Converse requests signed with SigV4.
+//
+// The rest of the app speaks OpenAI Chat Completions, and so does this file
+// to it: bedrockCompletions takes such a request and answers in that shape,
+// streamed or whole, with tools, images and token counts
+// (../bedrockConverse.ts has the translation). A Bedrock connection is then a
+// provider like any other, not one that can only chat.
+import {
+  createAwsCredentialChain,
+  type AwsCredentialChain,
+} from "@/utils/aws/credentials.server";
+import { signAwsRequest } from "@/utils/aws/sigv4";
 
-import type { BedrockConfig, BedrockCreds, ChatMessage } from "../types";
+import {
+  adjustedRequest,
+  bedrockModels,
+  chunkMaker,
+  fromConverseResponse,
+  readFrames,
+  toConverseRequest,
+  type BedrockModel,
+  type ConverseRequest,
+} from "../bedrockConverse";
+import type { BedrockConfig, BedrockCreds, RichChatMessage } from "../types";
 import { providerFetch } from "@/utils/ssrfGuard.server";
 import { providerOrigin } from "../privateEndpoint";
 import { cloudRegion } from "../cloudRegion";
@@ -10,26 +29,15 @@ import { recordOf } from "@/lib/jsonRecord";
 
 const SERVICE = "bedrock";
 
-async function hmac(key: ArrayBuffer | Uint8Array, data: string): Promise<Uint8Array> {
-  const k = await crypto.subtle.importKey(
-    "raw",
-    key instanceof Uint8Array
-      ? (key.buffer.slice(key.byteOffset, key.byteOffset + key.byteLength) as ArrayBuffer)
-      : key,
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const sig = await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(data));
-  return new Uint8Array(sig);
-}
-
-async function sha256Hex(data: string): Promise<string> {
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(data));
-  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-/** SigV4-sign a JSON POST. `service` defaults to Bedrock's signing name. */
+/**
+ * SigV4-sign a JSON POST. `service` defaults to Bedrock's signing name.
+ *
+ * FOUND WITH THE TEST TEAM'S REPORT: this file had a signer of its own, which
+ * signed the path as it is sent. AWS signs it encoded once more, so a model id
+ * with a colon in it, as most have ("…-v1:0"), was refused with "The request
+ * signature we calculated does not match". The shared signer, checked against
+ * AWS's own test suite, does both.
+ */
 export async function signRequest(opts: {
   /** SigV4 service name, e.g. "aws-external-anthropic". */
   service?: string;
@@ -42,100 +50,20 @@ export async function signRequest(opts: {
   path: string;
   body: string;
 }): Promise<Record<string, string>> {
-  const { region, accessKeyId, secretAccessKey, sessionToken, method, host, path, body } = opts;
-  const now = new Date();
-  const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, "");
-  const dateStamp = amzDate.slice(0, 8);
-  const payloadHash = await sha256Hex(body);
-
-  const canonicalHeadersObj: Record<string, string> = {
-    "content-type": "application/json",
-    host,
-    "x-amz-date": amzDate,
-  };
-  if (sessionToken) canonicalHeadersObj["x-amz-security-token"] = sessionToken;
-  const sortedHeaderKeys = Object.keys(canonicalHeadersObj).sort();
-  const canonicalHeaders = sortedHeaderKeys
-    .map((k) => `${k}:${canonicalHeadersObj[k].trim()}\n`)
-    .join("");
-  const signedHeaders = sortedHeaderKeys.join(";");
-
-  const canonicalRequest = [method, path, "", canonicalHeaders, signedHeaders, payloadHash].join(
-    "\n",
-  );
-
-  const service = opts.service ?? SERVICE;
-  const credentialScope = `${dateStamp}/${region}/${service}/aws4_request`;
-  const stringToSign = [
-    "AWS4-HMAC-SHA256",
-    amzDate,
-    credentialScope,
-    await sha256Hex(canonicalRequest),
-  ].join("\n");
-
-  const kDate = await hmac(new TextEncoder().encode("AWS4" + secretAccessKey), dateStamp);
-  const kRegion = await hmac(kDate, region);
-  const kService = await hmac(kRegion, service);
-  const kSigning = await hmac(kService, "aws4_request");
-  const signature = [...(await hmac(kSigning, stringToSign))]
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-
-  const authHeader = `AWS4-HMAC-SHA256 Credential=${accessKeyId}/${credentialScope}, SignedHeaders=${signedHeaders}, Signature=${signature}`;
-
-  const headers: Record<string, string> = {
-    "content-type": "application/json",
-    "x-amz-date": amzDate,
-    Authorization: authHeader,
-  };
-  if (sessionToken) headers["x-amz-security-token"] = sessionToken;
-  return headers;
-}
-
-// Bedrock event stream uses a binary framing; we parse JSON event payloads.
-// Each frame: [4 bytes total len][4 bytes headers len][prelude crc][headers][payload][msg crc].
-// We extract the payload bytes for each frame and JSON.parse them.
-function parseEventStreamChunks(buffer: Uint8Array): { events: unknown[]; remaining: Uint8Array } {
-  const events: unknown[] = [];
-  let offset = 0;
-  const dv = new DataView(
-    buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength) as ArrayBuffer,
-  );
-  while (offset + 12 <= buffer.length) {
-    const totalLen = dv.getUint32(offset, false);
-    if (totalLen < 16 || offset + totalLen > buffer.length) break;
-    const headersLen = dv.getUint32(offset + 4, false);
-    const payloadStart = offset + 12 + headersLen;
-    const payloadEnd = offset + totalLen - 4; // strip msg crc
-    if (payloadEnd > payloadStart) {
-      const payloadBytes = buffer.slice(payloadStart, payloadEnd);
-      try {
-        const text = new TextDecoder().decode(payloadBytes);
-        const json = JSON.parse(text);
-        // Bedrock wraps the actual payload in { bytes: base64 } for some streams
-        if (json && typeof json.bytes === "string") {
-          const decoded = atob(json.bytes);
-          const inner = JSON.parse(decoded);
-          events.push(inner);
-        } else {
-          events.push(json);
-        }
-      } catch {
-        // skip non-JSON frames (init, ping, etc.)
-      }
-    }
-    offset += totalLen;
-  }
-  return { events, remaining: buffer.slice(offset) };
-}
-
-function toOpenAIChunk(content: string): string {
-  const obj = {
-    id: "chatcmpl-bedrock",
-    object: "chat.completion.chunk",
-    choices: [{ index: 0, delta: { content } }],
-  };
-  return `data: ${JSON.stringify(obj)}\n\n`;
+  const { authorization, ...headers } = await signAwsRequest({
+    service: opts.service ?? SERVICE,
+    region: opts.region,
+    credentials: {
+      accessKeyId: opts.accessKeyId,
+      secretAccessKey: opts.secretAccessKey,
+      sessionToken: opts.sessionToken,
+    },
+    method: opts.method,
+    url: `https://${opts.host}${opts.path}`,
+    headers: { "content-type": "application/json" },
+    body: opts.body,
+  });
+  return { ...headers, Authorization: authorization };
 }
 
 /**
@@ -177,82 +105,234 @@ export async function bedrockSigningKeys(
   };
 }
 
-export async function bedrockChatStream(args: {
-  creds: BedrockCreds;
-  config: BedrockConfig;
-  modelId: string;
-  systemPrompt?: string;
-  messages: ChatMessage[];
-  temperature?: number;
-  maxTokens?: number;
-}): Promise<Response> {
-  const { creds, config, modelId, systemPrompt, messages, temperature, maxTokens } = args;
+/**
+ * The region the deployment's own Bedrock connection is in, or null where it
+ * has none: the role is not lent (BEDROCK_USE_APP_ROLE), or nothing says which
+ * region. On the AWS deploys both are set, so every account has Bedrock
+ * connected from the first sign-in.
+ */
+export function bedrockInstanceRegion(
+  env: Record<string, string | undefined> = process.env,
+): string | null {
+  if (!bedrockAppRoleAllowed(env)) return null;
+  const region = [env.BEDROCK_REGION, env.AWS_REGION, env.AWS_DEFAULT_REGION]
+    .map((r) => r?.trim())
+    .find(Boolean);
+  if (!region) return null;
+  try {
+    return cloudRegion(region, "BEDROCK_REGION");
+  } catch (e) {
+    console.error("[bedrock]", (e as Error).message);
+    return null;
+  }
+}
+
+/** One Bedrock connection: whose keys, and where. */
+export type BedrockConnection = { creds: BedrockCreds; config: BedrockConfig };
+
+/** The refusal in Bedrock's answer, which is JSON with one message. */
+function refusalText(raw: string): string {
+  try {
+    const j = recordOf(JSON.parse(raw));
+    const m = j.message ?? j.Message;
+    if (typeof m === "string" && m) return m;
+  } catch {
+    /* not JSON */
+  }
+  return raw.slice(0, 500);
+}
+
+async function converse(
+  { creds, config }: BedrockConnection,
+  model: string,
+  request: ConverseRequest,
+  opts: { stream: boolean; signal?: AbortSignal | null },
+): Promise<Response> {
   // The region becomes part of the host; see cloudRegion().
   const region = cloudRegion(config.region || "us-east-1", "Bedrock region");
   // An endpoint override (e.g. a PrivateLink vpce name) replaces the host; the
   // request is signed for whichever host it is sent to.
   const host = new URL(providerOrigin("bedrock", { region, endpoint: config.endpoint })).host;
-  const path = `/model/${encodeURIComponent(modelId)}/converse-stream`;
-
-  const body = JSON.stringify({
-    messages: messages.map((m) => ({
-      role: m.role === "assistant" ? "assistant" : "user",
-      content: [{ text: m.content }],
-    })),
-    ...(systemPrompt ? { system: [{ text: systemPrompt }] } : {}),
-    inferenceConfig: {
-      temperature: temperature ?? 0.7,
-      maxTokens: maxTokens ?? 8192,
-    },
-  });
-
+  const path = `/model/${encodeURIComponent(model)}/${opts.stream ? "converse-stream" : "converse"}`;
+  const body = JSON.stringify(request);
   const signing = await bedrockSigningKeys(creds, region);
-  const headers = await signRequest({
-    region,
-    ...signing,
-    method: "POST",
-    host,
-    path,
-    body,
-  });
-
-  const upstream = await providerFetch(`https://${host}${path}`, {
+  const headers = await signRequest({ region, ...signing, method: "POST", host, path, body });
+  return providerFetch(`https://${host}${path}`, {
     method: "POST",
     headers,
     body,
+    ...(opts.signal ? { signal: opts.signal } : {}),
   });
-  if (!upstream.ok || !upstream.body) {
-    const t = await upstream.text();
-    throw new Error(`Bedrock error [${upstream.status}]: ${t.slice(0, 300)}`);
-  }
+}
 
-  const reader = upstream.body.getReader();
-  const stream = new ReadableStream({
+/**
+ * An OpenAI chat completion request, answered by a Bedrock model. The answer
+ * is what an OpenAI-compatible server would send: a completion, an event
+ * stream, or an error with Bedrock's own status and message.
+ */
+export async function bedrockCompletions(
+  connection: BedrockConnection,
+  body: Record<string, unknown>,
+  signal?: AbortSignal | null,
+): Promise<Response> {
+  const model = String(body.model ?? "");
+  const stream = body.stream === true;
+  let request = toConverseRequest(body);
+  let upstream = await converse(connection, model, request, { stream, signal });
+  // Three settings a model may refuse (see adjustedRequest), each once.
+  for (let i = 0; i < 3 && upstream.status === 400; i++) {
+    const message = refusalText(await upstream.text());
+    const next = adjustedRequest(request, message);
+    if (!next) return refusal(400, message);
+    request = next;
+    upstream = await converse(connection, model, request, { stream, signal });
+  }
+  if (!upstream.ok) return refusal(upstream.status, refusalText(await upstream.text()));
+  if (!stream) {
+    return Response.json(fromConverseResponse(await upstream.json(), model));
+  }
+  if (!upstream.body) return refusal(502, "Bedrock's answer had no body");
+  return new Response(openAiStream(upstream.body, model), {
+    headers: { "Content-Type": "text/event-stream" },
+  });
+}
+
+function refusal(status: number, message: string): Response {
+  return Response.json({ error: { message, type: "bedrock_error" } }, { status });
+}
+
+/** Bedrock's frames as OpenAI's server-sent events. */
+function openAiStream(
+  body: ReadableStream<Uint8Array>,
+  model: string,
+): ReadableStream<Uint8Array> {
+  const reader = body.getReader();
+  const encoder = new TextEncoder();
+  const chunks = chunkMaker(model);
+  let left: Uint8Array = new Uint8Array(0);
+  return new ReadableStream<Uint8Array>({
     async pull(controller) {
-      let leftover: Uint8Array = new Uint8Array(0);
-      try {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          const merged = new Uint8Array(leftover.length + value.length);
-          merged.set(leftover as unknown as Uint8Array<ArrayBuffer>, 0);
-          merged.set(value as unknown as Uint8Array<ArrayBuffer>, leftover.length);
-          const { events, remaining } = parseEventStreamChunks(merged);
-          leftover = remaining;
-          for (const ev of events) {
-            const delta = recordOf(recordOf(ev).delta).text;
-            if (typeof delta === "string" && delta.length > 0) {
-              controller.enqueue(new TextEncoder().encode(toOpenAIChunk(delta)));
-            }
-          }
+      // Read on until there is something to say: a pull that enqueues nothing
+      // is not asked again.
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) {
+          controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+          controller.close();
+          return;
         }
-        controller.enqueue(new TextEncoder().encode("data: [DONE]\n\n"));
-        controller.close();
-      } catch (e) {
-        controller.error(e);
+        const merged = new Uint8Array(left.length + value.length);
+        merged.set(left, 0);
+        merged.set(value, left.length);
+        const { frames, rest } = readFrames(merged);
+        left = rest;
+        const out = frames.flatMap(chunks);
+        if (!out.length) continue;
+        controller.enqueue(
+          encoder.encode(out.map((c) => `data: ${JSON.stringify(c)}\n\n`).join("")),
+        );
+        return;
       }
     },
+    cancel: (reason) => reader.cancel(reason),
   });
+}
 
-  return new Response(stream, { headers: { "Content-Type": "text/event-stream" } });
+/** A chat turn streamed by a Bedrock model; a refusal is thrown. */
+export async function bedrockChatStream(args: {
+  creds: BedrockCreds;
+  config: BedrockConfig;
+  modelId: string;
+  systemPrompt?: string;
+  messages: RichChatMessage[];
+  temperature?: number;
+  maxTokens?: number;
+}): Promise<Response> {
+  const res = await bedrockCompletions(
+    { creds: args.creds, config: args.config },
+    {
+      model: args.modelId,
+      messages: [
+        ...(args.systemPrompt ? [{ role: "system", content: args.systemPrompt }] : []),
+        ...args.messages,
+      ],
+      temperature: args.temperature ?? 0.7,
+      max_tokens: args.maxTokens ?? 8192,
+      stream: true,
+    },
+  );
+  if (res.ok) return res;
+  const said = recordOf(recordOf(await res.json()).error).message;
+  throw new Error(`Bedrock error [${res.status}]: ${String(said).slice(0, 300)}`);
+}
+
+// ── The models a region offers ──────────────────────────────────────────────
+
+const LIST_KEEP_MS = 10 * 60 * 1000;
+const LIST_TIMEOUT_MS = 12_000;
+/** A page holds up to 1,000 profiles, so this is a bound and not a limit. */
+const MAX_PROFILE_PAGES = 5;
+const listed = new Map<string, { at: number; models: BedrockModel[] }>();
+
+/** For tests: forget what was listed. */
+export function forgetBedrockModels(): void {
+  listed.clear();
+}
+
+async function controlPlane(
+  { creds, config }: BedrockConnection,
+  path: string,
+): Promise<Record<string, unknown>> {
+  const region = cloudRegion(config.region || "us-east-1", "Bedrock region");
+  const url = `https://bedrock.${region}.amazonaws.com${path}`;
+  const headers = await signAwsRequest({
+    service: SERVICE,
+    region,
+    credentials: await bedrockSigningKeys(creds, region),
+    method: "GET",
+    url,
+    headers: { accept: "application/json" },
+  });
+  const res = await providerFetch(url, { headers, signal: AbortSignal.timeout(LIST_TIMEOUT_MS) });
+  const text = await res.text();
+  if (!res.ok) throw new Error(`Bedrock [${res.status}]: ${refusalText(text).slice(0, 300)}`);
+  return recordOf(JSON.parse(text || "{}"));
+}
+
+/**
+ * The chat models the connection's region offers (bedrockModels), asked of
+ * Bedrock and kept for ten minutes. It needs bedrock:ListFoundationModels and
+ * bedrock:ListInferenceProfiles; without the second, the models served on
+ * demand are still listed.
+ */
+export async function listBedrockModels(connection: BedrockConnection): Promise<BedrockModel[]> {
+  const region = connection.config.region || "us-east-1";
+  const key = `${region} ${connection.creds.accessKeyId ?? "app-role"}`;
+  const have = listed.get(key);
+  if (have && Date.now() - have.at < LIST_KEEP_MS) return have.models;
+
+  const profiles = async () => {
+    const out: unknown[] = [];
+    let next = "";
+    for (let page = 0; page < MAX_PROFILE_PAGES; page++) {
+      const r = await controlPlane(
+        connection,
+        `/inference-profiles?maxResults=1000&type=SYSTEM_DEFINED${next ? `&nextToken=${encodeURIComponent(next)}` : ""}`,
+      );
+      if (Array.isArray(r.inferenceProfileSummaries)) out.push(...r.inferenceProfileSummaries);
+      next = typeof r.nextToken === "string" ? r.nextToken : "";
+      if (!next) break;
+    }
+    return out;
+  };
+  const [foundation, system] = await Promise.all([
+    controlPlane(connection, "/foundation-models?byOutputModality=TEXT"),
+    profiles().catch((e) => {
+      console.warn("[bedrock] inference profiles not listed:", (e as Error).message);
+      return [] as unknown[];
+    }),
+  ]);
+  const models = bedrockModels(foundation, system);
+  listed.set(key, { at: Date.now(), models });
+  return models;
 }

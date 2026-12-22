@@ -3,10 +3,10 @@
 // (`xsmall`, whichever of its targets costs least there). Worked out by
 // deploy/aws/scripts/estimate.py; a test holds these to its estimates.json.
 export const AWS_BASE = [
-  { id: "us-east-1", name: "N. Virginia", one: 115, ha: 250 },
-  { id: "eu-west-2", name: "London", one: 125, ha: 270 },
-  { id: "eu-west-1", name: "Ireland", one: 125, ha: 265 },
-  { id: "eu-central-1", name: "Frankfurt", one: 130, ha: 275 },
-  { id: "ap-south-1", name: "Mumbai", one: 80, ha: 225 },
-  { id: "ap-southeast-1", name: "Singapore", one: 140, ha: 295 },
+  { id: "us-east-1", name: "N. Virginia", one: 115, ha: 270 },
+  { id: "eu-west-2", name: "London", one: 125, ha: 290 },
+  { id: "eu-west-1", name: "Ireland", one: 125, ha: 285 },
+  { id: "eu-central-1", name: "Frankfurt", one: 130, ha: 295 },
+  { id: "ap-south-1", name: "Mumbai", one: 80, ha: 250 },
+  { id: "ap-southeast-1", name: "Singapore", one: 140, ha: 320 },
 ];

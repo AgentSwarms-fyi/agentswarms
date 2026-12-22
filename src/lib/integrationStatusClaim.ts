@@ -47,6 +47,8 @@ export type ProviderFacts = {
   shared: boolean;
   /** The last scheduled health check on an active provider failed. */
   unhealthy: boolean;
+  /** The deployment calls this provider with its own identity, for everyone. */
+  instance?: boolean;
 };
 
 /**
@@ -57,7 +59,13 @@ export type ProviderFacts = {
  * for a provider nobody has ever configured.
  */
 export type ProviderBadge =
-  "connected" | "connected-unhealthy" | "saved-failed" | "shared" | "unknown" | "none";
+  | "connected"
+  | "connected-unhealthy"
+  | "saved-failed"
+  | "shared"
+  | "instance"
+  | "unknown"
+  | "none";
 
 export function providerBadge(read: StatusReadState, facts: ProviderFacts): ProviderBadge {
   // A failed read outranks every fact below it, because every fact below it was
@@ -73,6 +81,7 @@ export function providerBadge(read: StatusReadState, facts: ProviderFacts): Prov
   if (facts.active) return facts.unhealthy ? "connected-unhealthy" : "connected";
   if (facts.saved) return "saved-failed";
   if (facts.shared) return "shared";
+  if (facts.instance) return "instance";
   return "none";
 }
 

@@ -175,6 +175,7 @@ export function useSheetAssist({
         model={model}
         defaultModel={defaultModel}
         read={shownAt}
+        holds={(row, col) => (engine && tabId ? (engine.getInput(tabId, row, col)?.i ?? "") : "")}
         onWrite={(col, values) => {
           wb.applyEdits(
             tabId,

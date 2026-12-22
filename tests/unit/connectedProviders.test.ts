@@ -54,6 +54,14 @@ describe("which providers are connected", () => {
     expect([...got].sort()).toEqual(["groq", "openrouter"]);
   });
 
+  it("Bedrock where the deployment lends its role, with no key and no row", () => {
+    expect([...connectedLlmProviders([], [], { bedrock: true })].sort()).toEqual([
+      "bedrock",
+      "openrouter",
+    ]);
+    expect([...connectedLlmProviders([], [], { bedrock: false })]).toEqual(["openrouter"]);
+  });
+
   it("asks for a type the table can hold", () => {
     // The warm-up asked for "llm" and for none; the table holds neither. Read
     // the type list from the last migration that sets it.
@@ -83,7 +91,7 @@ describe("both use the one rule", () => {
     );
     expect(warm).toContain('supabase.from("provider_credentials").select("provider, is_active")');
     expect(warm).toContain('supabase.from("integrations").select("provider, type, is_active")');
-    expect(warm).toContain("const providers = [...connectedLlmProviders(creds, integ)];");
+    expect(warm).toContain("const providers = [...connectedLlmProviders(creds, integ, instance)];");
     expect(warm).not.toMatch(/r\.type === "llm"\b|r\.type === null/);
     // Still one at a time, and still skipping what is already cached.
     expect(warm).toMatch(
@@ -93,7 +101,13 @@ describe("both use the one rule", () => {
 
   it("the agent form lists the same providers", () => {
     const form = code("src/components/agents/AgentForm.tsx");
-    expect(form).toContain("const connected = connectedLlmProviders(creds, integ);");
+    expect(form).toContain("const connected = connectedLlmProviders(creds, integ, instance);");
     expect(form).not.toContain('new Set<string>(["openrouter"]); // always available');
+  });
+
+  it("and so does a swarm's node", () => {
+    expect(code("src/components/swarms/NodeInspector.tsx")).toContain(
+      "connectedLlmProviders(creds, integ, instance)",
+    );
   });
 });

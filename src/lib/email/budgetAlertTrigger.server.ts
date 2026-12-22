@@ -128,6 +128,28 @@ async function enqueueBudgetEmail(args: {
   }
 }
 
+const alertsDue = new Set<string>();
+const ALERTS_AFTER_MS = 2_000;
+
+/**
+ * Check a user's own cap and their teams', shortly. Called after every traced
+ * call, so a chat turn with tool rounds asked for several checks within the
+ * same second or two, each some ten reads: one check answers for all of them.
+ */
+export function budgetAlertsSoon(userId: string): void {
+  if (!userId || alertsDue.has(userId)) return;
+  alertsDue.add(userId);
+  const timer = setTimeout(() => {
+    alertsDue.delete(userId);
+    void checkAndNotifyBudget(userId);
+    // Team caps warn on the same path. Enforcement for groups already existed;
+    // only the warning did not, so a team went from 0% to blocked with nobody
+    // told.
+    void checkAndNotifyGroupBudgets(userId);
+  }, ALERTS_AFTER_MS);
+  timer.unref?.();
+}
+
 export async function checkAndNotifyBudget(userId: string): Promise<void> {
   if (!userId) return;
   try {

@@ -703,6 +703,8 @@ export function ProviderCredentialsPanel() {
   // Disconnect button is derived from `integrations`, so when these fail the
   // panel has to say so rather than render an account with nothing in it.
   const [readState, setReadState] = useState<StatusReadState>({ loaded: false, error: null });
+  // The region this deployment calls Bedrock in with its own AWS role, or null.
+  const [bedrockRegion, setBedrockRegion] = useState<string | null>(null);
   // Whether an active LLM gateway routes all traffic: the providers it cannot
   // carry are then marked on their cards. Reads the flag, never the gateway key.
   const [gatewayRoutesAll, setGatewayRoutesAll] = useState(false);
@@ -774,6 +776,9 @@ export function ProviderCredentialsPanel() {
 
   useEffect(() => {
     loadIntegrations();
+    void getPrivateConnectivityDefaults()
+      .then((d) => setBedrockRegion(d.bedrockRegion))
+      .catch(() => undefined);
     void (async () => {
       const { data } = await supabase.auth.getSession();
       const token = data.session?.access_token;
@@ -983,6 +988,7 @@ export function ProviderCredentialsPanel() {
     saved: isProviderSaved(id),
     shared: sharedFor(id) !== null,
     unhealthy: providerHealthError(id) !== null,
+    instance: id === "bedrock" && bedrockRegion !== null,
   });
   const badgeFor = (id: string) => providerBadge(readState, providerFacts(id));
   const readNotice = integrationsReadNotice(readState);
@@ -1079,6 +1085,15 @@ export function ProviderCredentialsPanel() {
                   {sharedFor(provider.id)?.owner_email
                     ? ` by ${sharedFor(provider.id)!.owner_email}`
                     : ""}
+                </Badge>
+              ) : badgeFor(provider.id) === "instance" ? (
+                <Badge
+                  variant="outline"
+                  className="w-fit text-primary border-primary/30"
+                  data-testid="instance-provider-badge"
+                  title="Calls use this deployment's own AWS role and are billed to its AWS account. Connecting your own keys overrides it."
+                >
+                  <Check className="h-3 w-3 mr-1" /> Connected by this deployment ({bedrockRegion})
                 </Badge>
               ) : null}
               {gatewayRoutesAll && GATEWAY_BYPASS.has(provider.id) && (
@@ -1346,6 +1361,7 @@ function ProviderConfigDialog({
           ...c,
           require_private: c.require_private ?? (d.requirePrivateDefault ? "true" : "false"),
           app_role: d.bedrockAppRole ? "true" : "false",
+          bedrock_region: d.bedrockRegion ?? "",
         }));
       })
       .catch(() => undefined);
@@ -1451,9 +1467,11 @@ function ProviderConfigDialog({
         <div className="space-y-4">
           {provider.id === "bedrock" && config.app_role === "true" && (
             <p className="rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-              This deployment lets Bedrock be called with its own AWS role. Give the region and
-              leave the keys empty to use it; its usage is billed to the deployment&apos;s AWS
-              account.
+              {config.bedrock_region
+                ? `Bedrock is already connected for everyone here, in ${config.bedrock_region}, with this deployment's own AWS role. Save a connection only to use another region or your own AWS account: `
+                : "This deployment lets Bedrock be called with its own AWS role. "}
+              Give the region and leave the keys empty to use the role; its usage is billed to the
+              deployment&apos;s AWS account.
             </p>
           )}
           {provider.fields

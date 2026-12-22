@@ -316,15 +316,15 @@ function AgentsGuardrailsPage() {
             name: "Allowed topics",
             required: false,
             default: "empty (any topic)",
-            limits: "2,000 characters, one topic per line.",
-            example: "customer support",
-            body: "When any are listed, a question that contains none of them is refused, naming up to three.",
+            limits: "2,000 characters, one topic per line or several separated by commas.",
+            example: "contracts, federal acquisition",
+            body: "When any are listed, a question about none of them is refused. A question is about a topic when it holds the topic's words, in any order and singular or plural: “acquisitions by a federal agency” is about federal acquisition. The refusal names up to three topics and says to name one in the question. The check reads words, not meaning, so list the terms people really use, abbreviations too.",
           },
           {
             name: "Restricted topics",
             required: false,
             default: "empty",
-            limits: "2,000 characters, one topic per line.",
+            limits: "2,000 characters, one topic per line or several separated by commas.",
             example: "legal advice",
             body: (
               <>

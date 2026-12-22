@@ -28,6 +28,8 @@ import { toast } from "sonner";
 import { FILE_INPUT_ACCEPT, FILE_INPUT_MAX_CHARS } from "@/lib/swarmFileInput";
 import { shownFieldLabel } from "@/lib/swarmNames";
 import { stepName, type StepNames } from "@/lib/swarmRunNames";
+import { formatRunDuration } from "@/lib/swarmRunStatus";
+import { useNow } from "@/hooks/use-data-poll";
 import { extractImages } from "./runImages";
 import type { FoundImage } from "./runImages";
 
@@ -59,6 +61,9 @@ type Props = {
   onFieldChange?: (name: string, value: string) => void;
   /** Each step's name by node id, so events say "Researcher", not an id (R604). */
   stepNames?: StepNames;
+  /** The steps running now, and when each began. */
+  runningNodeIds?: string[];
+  nodeStartedAt?: Record<string, number>;
 };
 
 export function RunPanel({
@@ -79,6 +84,8 @@ export function RunPanel({
   fieldValues,
   onFieldChange,
   stepNames,
+  runningNodeIds,
+  nodeStartedAt,
 }: Props) {
   const [collapsed, setCollapsed] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -242,6 +249,12 @@ export function RunPanel({
               {events.map((e, i) => (
                 <EventLine key={i} ev={e} names={stepNames} />
               ))}
+              <RunningSteps
+                ids={runningNodeIds}
+                since={nodeStartedAt}
+                events={events}
+                names={stepNames}
+              />
             </div>
 
             {/* Final output column */}
@@ -360,6 +373,12 @@ export function RunPanel({
         {events.map((e, i) => (
           <EventLine key={i} ev={e} names={stepNames} />
         ))}
+        <RunningSteps
+          ids={runningNodeIds}
+          since={nodeStartedAt}
+          events={events}
+          names={stepNames}
+        />
       </div>
 
       <StateInspector state={state} />
@@ -624,6 +643,61 @@ function StateInspector({ state }: { state?: Record<string, string> }) {
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+/** The last words a step has written, on one line. */
+function lastWords(events: SwarmRunEvent[], nodeId: string): string {
+  let tail = "";
+  for (let i = events.length - 1; i >= 0 && tail.length < 160; i--) {
+    const e = events[i];
+    if ("nodeId" in e && e.nodeId === nodeId && e.type === "node_start") break;
+    if (e.type === "node_token" && e.nodeId === nodeId) tail = e.token + tail;
+  }
+  return tail.replace(/\s+/g, " ").trim().slice(-160);
+}
+
+/**
+ * What each running step is doing: for how long, and what it is writing.
+ * FOUND BY THE TEST TEAM (2026-12-22): a step that took two minutes showed its
+ * name and nothing more, which looked like one that had stopped.
+ */
+function RunningSteps({
+  ids,
+  since,
+  events,
+  names,
+}: {
+  ids?: string[];
+  since?: Record<string, number>;
+  events: SwarmRunEvent[];
+  names?: StepNames;
+}) {
+  const now = useNow(1000);
+  if (!ids?.length) return null;
+  return (
+    <div className="space-y-1" data-testid="running-steps">
+      {ids.map((id) => {
+        const began = since?.[id];
+        const words = lastWords(events, id);
+        return (
+          <div key={id}>
+            <p className="flex items-center gap-1.5">
+              <Loader2 className="h-3 w-3 shrink-0 animate-spin text-amber-500" />
+              <span title={id}>{stepName(names, id)}</span>
+              {began !== undefined && (
+                <span className="text-muted-foreground">
+                  {formatRunDuration(Math.max(0, now - began))}
+                </span>
+              )}
+            </p>
+            {words && (
+              <p className="line-clamp-2 pl-4 text-[10px] text-muted-foreground/70">{words}</p>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }

@@ -19,7 +19,12 @@ import {
   type AssistTool,
 } from "@/lib/sheets/assist";
 import { proposalProblems } from "@/lib/sheets/assistApply";
-import { runTool, workbookContext, type TableColumns } from "@/lib/sheets/assistRuntime";
+import {
+  describeGrid,
+  runTool,
+  workbookContext,
+  type TableColumns,
+} from "@/lib/sheets/assistRuntime";
 import type { WorkbookEngine } from "@/lib/sheets/engine";
 import { cn } from "@/lib/utils";
 import { sheetsAssist } from "@/utils/sheetsAssist.functions";
@@ -32,6 +37,8 @@ type Turn =
       role: "assistant";
       text: string;
       steps: string[];
+      /** What it proposed that could not be read, even when asked again. */
+      unread: { what: string; why: string }[];
       actions: { action: AssistAction; state: "new" | "applied" | "failed"; note?: string }[];
       cost?: number | null;
       /** The model that answered, as provider/model. */
@@ -175,23 +182,29 @@ export function AssistPanel({
             : "I could not finish looking things up in the steps allowed; ask again more narrowly.";
         const actions = reply.type === "answer" ? (reply.actions ?? []) : [];
         history.current.push({ role: "assistant", content: JSON.stringify(reply) });
-        if (actions.length && !rechecked && round < MAX_TOOL_ROUNDS) {
+        // What the reply held and could not be read goes back with them.
+        const unread = reply.type === "answer" ? (reply.unread ?? []) : [];
+        if ((actions.length || unread.length) && !rechecked && round < MAX_TOOL_ROUNDS) {
           const problems = proposalProblems(actions, {
             engine,
             activeSheetId,
             colWidth: DEFAULT_COL_W,
             rowHeight: ROW_H,
           });
-          if (problems.length) {
+          const wrong = problems.length + unread.length;
+          if (wrong) {
             rechecked = true;
             steps.push(
-              `Checked the proposals: ${problems.length} could not be done as given; asked again`,
+              actions.length
+                ? `Checked the proposals: ${wrong} could not be done as given; asked again`
+                : "Could not read the answer; asked again",
             );
             history.current.push({
               role: "tool",
               content: [
                 "These proposals cannot be carried out as given:",
                 ...problems.map((p) => `- ${describeAction(p.action)}: ${p.reason}`),
+                ...unread.map((u) => `- ${u.what}: ${u.why}`),
                 "Reply again with your answer and proposals that avoid these problems. Nothing has been applied: say what the proposals will do.",
               ].join("\n"),
             });
@@ -204,6 +217,8 @@ export function AssistPanel({
             role: "assistant",
             text,
             steps: [...steps],
+            // An answer that came to nothing says so in its own text.
+            unread: actions.length ? unread : unread.filter((u) => u.what !== "the reply"),
             actions: actions.map((action) => ({ action, state: "new" as const })),
             cost,
             model: answeredBy,
@@ -240,6 +255,34 @@ export function AssistPanel({
     );
   };
 
+  /**
+   * A whole request to send as it is or change: its last part is selected, so
+   * typing replaces it. FOUND BY THE TEST TEAM (2026-12-22): "Chart this" put
+   * the word "Chart" in the box and left the person to finish the sentence.
+   */
+  const suggest = (lead: string, example: string) => {
+    setInput(lead + example);
+    requestAnimationFrame(() => {
+      inputRef.current?.focus();
+      inputRef.current?.setSelectionRange(lead.length, lead.length + example.length);
+    });
+  };
+  const sheetName = engine.sheet(activeSheetId)?.name ?? "this sheet";
+  const block = selection.includes(":");
+  const suggestHighlight = () => {
+    const columns =
+      engine.sheet(activeSheetId)?.kind === "grid"
+        ? describeGrid(engine, activeSheetId, 0).columns.filter((c) => c.name)
+        : [];
+    const amount = columns.find((c) => c.type === "number") ?? columns[0];
+    suggest(
+      "Highlight the rows where ",
+      amount?.type === "number"
+        ? `${amount.name} is below its average`
+        : `${amount?.name ?? "a cell"} is blank`,
+    );
+  };
+
   const chips: { label: string; run: () => void }[] = [
     ...(activeInput.startsWith("=")
       ? [
@@ -266,12 +309,23 @@ export function AssistPanel({
     ...(readOnly
       ? []
       : [
-          { label: "Build a summary sheet", run: () => setInput("Build a summary sheet of ") },
-          { label: "Chart this", run: () => setInput("Chart ") },
-          { label: "Highlight…", run: () => setInput("Highlight the rows where ") },
+          {
+            label: "Build a summary sheet",
+            run: () => suggest(`Build a summary sheet of ${sheetName}, `, "totals by category"),
+          },
+          {
+            label: "Chart this",
+            run: () =>
+              void ask(
+                block
+                  ? `Chart ${selection}.`
+                  : `Chart what ${sheetName} shows best, and say why you chose it.`,
+              ),
+          },
+          { label: "Highlight…", run: suggestHighlight },
           {
             label: "Write a formula…",
-            run: () => setInput(`In ${selection}, write a formula that `),
+            run: () => suggest(`In ${selection}, write a formula that `, "totals the cells above"),
           },
         ]),
   ];
@@ -362,6 +416,16 @@ export function AssistPanel({
               <div className="whitespace-pre-wrap rounded-lg border border-border px-3 py-2 text-sm">
                 {t.text}
               </div>
+              {t.unread.map((u, k) => (
+                <p
+                  key={k}
+                  className="text-xs text-amber-700 dark:text-amber-400"
+                  data-testid="assist-unread"
+                >
+                  It also proposed {u.what}, which cannot be applied: {u.why}. Ask for that part
+                  again.
+                </p>
+              ))}
               {/* FOUND IN R131: the model wrote "I've added a Revenue column" over
                   proposals nothing had applied. Whatever it says, this says
                   where the workbook stands. */}

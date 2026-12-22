@@ -10,11 +10,11 @@ import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
   assistMessageSchema,
-  parseAssistReply,
   parseFillAnswer,
   type AssistMessage,
   type AssistReply,
 } from "@/lib/sheets/assist";
+import { parseAssistReply } from "@/lib/sheets/assistReply";
 import { parseModelChoice } from "@/utils/providers/modelChoice";
 import { internalChatText } from "@/utils/internalChat.server";
 import { getPlatformResources } from "@/utils/notebookRuntime/config.server";
@@ -132,7 +132,9 @@ export const sheetsAssist = createServerFn({ method: "POST" })
           system: `${ASSIST_SYSTEM}\n\nTHE WORKBOOK NOW:\n${data.context}`,
           user: transcript(data.messages),
           temperature: 0,
-          maxTokens: 2500,
+          // A summary sheet of six columns with formulas is about 3,000; a
+          // model that thinks first spends some of them on that.
+          maxTokens: 8000,
           timeoutMs: 90_000,
           modelFallback: m.fellBack,
         });

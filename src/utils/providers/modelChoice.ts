@@ -8,7 +8,10 @@
 //
 // Pure module — safe to import from both client and server code.
 
-/** OpenAI-compatible providers the BI endpoint can execute against. */
+/**
+ * Providers the BI endpoint can execute against: the OpenAI-compatible ones,
+ * and Bedrock, which modelFetch makes one.
+ */
 export const BI_COMPAT_PROVIDERS = [
   "openrouter",
   "openai",
@@ -19,6 +22,7 @@ export const BI_COMPAT_PROVIDERS = [
   "ollama",
   "vllm",
   "nvidia",
+  "bedrock",
 ] as const;
 
 export type BiCompatProvider = (typeof BI_COMPAT_PROVIDERS)[number];

@@ -60,6 +60,15 @@ const BY_PUBLISHER: Record<string, Rule> = {
   mistralai: MISTRAL,
 };
 
+/** Bedrock's ids do too, after the group of regions a profile names: "apac.anthropic.claude-…". */
+const BY_BEDROCK_MAKER: Record<string, Rule> = {
+  anthropic: CLAUDE,
+  meta: { yes: /llama4|llama3-2-(11|90)b/ },
+  mistral: MISTRAL,
+  qwen: QWEN,
+  amazon: { yes: /^nova-(2-)?(lite|pro|premier|omni)/, no: /^nova-micro|^titan-text/ },
+};
+
 function apply(rule: Rule | undefined, id: string): ImageSupport {
   if (!rule) return null;
   if (rule.no?.test(id)) return false;
@@ -82,6 +91,10 @@ export function modelReadsImages(provider: string, modelId: string): ImageSuppor
     const publisher = id.slice(0, slash).replace(/^~/, "");
     const name = id.slice(slash + 1).replace(/:[a-z]+$/, "");
     return apply(BY_PUBLISHER[publisher], name);
+  }
+  if (provider === "bedrock") {
+    const m = /^(?:[a-z-]+\.)?([a-z0-9]+)\.(.+)$/.exec(id);
+    return m ? apply(BY_BEDROCK_MAKER[m[1]!], m[2]!) : null;
   }
   return apply(BY_PROVIDER[provider], id);
 }

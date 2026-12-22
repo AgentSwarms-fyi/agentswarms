@@ -43,13 +43,9 @@ export type ProviderModel = {
 };
 
 export const PROVIDER_MODELS: Record<ProviderId, ProviderModel[]> = {
-  bedrock: [
-    { id: "anthropic.claude-3-5-sonnet-20241022-v2:0", label: "Claude 3.5 Sonnet" },
-    { id: "anthropic.claude-3-5-haiku-20241022-v1:0", label: "Claude 3.5 Haiku" },
-    { id: "anthropic.claude-3-opus-20240229-v1:0", label: "Claude 3 Opus" },
-    { id: "meta.llama3-1-70b-instruct-v1:0", label: "Llama 3.1 70B" },
-    { id: "mistral.mistral-large-2407-v1:0", label: "Mistral Large" },
-  ],
+  // Read from the region instead (listBedrockModels): what is offered differs
+  // by region, and an id right in one is refused in another.
+  bedrock: [],
   vertex: [
     { id: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen" },
     { id: "gemini-3.5-flash", label: "Gemini 3.5 Flash" },

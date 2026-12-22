@@ -76,6 +76,8 @@ function IntegrationsDoc() {
         <li>
           <strong>Cloud platforms</strong> — AWS Bedrock, Google Vertex AI, Azure OpenAI (endpoint +
           deployment), and OCI Generative AI, with their platform-specific credential fields.
+          Installed on AWS, Bedrock is{" "}
+          <DocLink to="/docs/models#bedrock-by-itself">connected already</DocLink>.
         </li>
         <li>
           <strong>Self-hosted</strong> — custom Ollama endpoints and OpenAI-compatible vLLM servers.

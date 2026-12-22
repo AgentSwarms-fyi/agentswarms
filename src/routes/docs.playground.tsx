@@ -243,7 +243,14 @@ function PlaygroundDoc() {
           ],
           ["Stop generating", "Cancels the in-flight turn."],
           ["Regenerate", "Re-runs the last turn."],
-          ["Edit & resend", "Rewrite your message and rerun from that point."],
+          [
+            "Edit & resend",
+            "Rewrite your message, or leave it as it is, and rerun from that point. Files attached to it are sent again.",
+          ],
+          [
+            "A turn that failed",
+            "The reason stays in the chat under your message, whether a guardrail refused it or the provider failed, with Edit message and Send again.",
+          ],
           [
             "Inspector",
             "Live thinking, tool calls, and the full request/response for the last turn. A tool call shows its arguments and a result preview; the ML tools show their result as a person reads it — a prediction table (key columns first, model and version, keys not found, where the features came from) or the model list — and an error as the error.",
@@ -664,7 +671,7 @@ function PlaygroundDoc() {
                 </p>
                 <Code lang="Message">{`Total sales by region in saas_sales as a bar chart, for jane.doe@example.com`}</Code>
                 <p className="mt-3">
-                  In 2.4 seconds a toast says{" "}
+                  In 2.4 seconds the chat says, under the message,{" "}
                   <em>
                     Your message looks like it contains personal or sensitive data (email). This
                     agent is configured not to send that to the model — remove it and try again.

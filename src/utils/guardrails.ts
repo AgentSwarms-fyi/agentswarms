@@ -7,8 +7,8 @@
 //  ────────────────────────────────────────────────────────────────────
 //  Input  · maxInputLength            — hard cap, request rejected
 //         · blockedPatterns (regex)   — prompt-injection denylist
-//         · topicRestrictions         — keyword denylist
-//         · allowedTopics             — keyword allowlist (if set)
+//         · topicRestrictions         — keyword denylist, by line or comma
+//         · allowedTopics             — keyword allowlist (if set), the same
 //         · contentSafetyLevel        — keyword denylist (low/med/high tiers)
 //         · PII policy                — detect/redact/block before send
 //
@@ -354,8 +354,59 @@ function isDateShaped(raw: string): boolean {
   return (inYear(a) && inMonth(b) && inDay(c)) || (inDay(a) && inMonth(b) && inYear(c));
 }
 
+/** Does a digit run open with a date, as "09-12-2024 10:30" does? */
+const opensWithDate = (raw: string): boolean =>
+  /^\d{1,2}[-/. ]\d{1,2}[-/. ](?:19|20)\d{2}(?!\d)/.test(raw);
+
+/** "2024 2025 2026": columns, not a number. */
+const allYears = (raw: string): boolean => /^(?:19|20)\d{2}(?:[ -](?:19|20)\d{2})+$/.test(raw);
+
+const PHONE_MASK = "[REDACTED_PHONE]";
+/** After any digit run: not cut out of a longer one, a decimal or a time. */
+const RUN_ENDS = String.raw`(?![ .-]?\d)(?!:\d)`;
+
+/**
+ * Phone numbers as people outside one country write them.
+ *
+ * FOUND BY THE TEST TEAM (2026-12-22): a message with a card number, an SSN, an
+ * email address and a phone number, on an agent set to redact all four, reached
+ * the model with its phone number whole. The detector below these took groups of
+ * two to four digits, so `+91 98765 43210`, `+14155550132` and `415.555.0132`
+ * were none of its business.
+ *
+ * Each form here is one a price, an order number or a clause reference does not
+ * take: a plus sign and a country's worth of digits; the dotted 3-3-4; a leading
+ * zero with separators; the 5-5 an Indian mobile is written in; or any run of
+ * digits that is called a phone number where it stands. A bare
+ * ten-digit number with nothing around it to say so is left alone: it is as
+ * likely an order, and wrongly masking that corrupts the text.
+ */
+const PHONE_FORMS: Detector[] = [
+  String.raw`(?<![\w+])\+\d(?:[ .()-]{0,2}\d){7,14}` + RUN_ENDS,
+  String.raw`(?<![\w.-])\(?\d{3}\)?[ .-]?\d{3}\.\d{4}` + RUN_ENDS,
+  String.raw`(?<![\w.,/-])(?=\d+[ ./()-])0\d(?:[ ./()-]?\d){8,10}` + RUN_ENDS,
+  String.raw`(?<!\d)(?<!\d[ .,-])0?[6-9]\d{4} \d{5}` + RUN_ENDS,
+  String.raw`(?<=\b(?:tele)?(?:phone|mobile|cell|whats ?app|fax|tel|mob|ph)(?:[ _]?(?:number|num|no))?\b["'.\s:=#-]{0,6}(?:(?:is|at|on)\s+)?)[(]?\d(?:[ .()-]{0,2}\d){6,14}` +
+    RUN_ENDS,
+  String.raw`(?<=\b(?:call|text|ring|reach|phone)\s+(?:me|us|him|her|them)\s+(?:(?:at|on)\s+)?)[(]?\d(?:[ .()-]{0,2}\d){6,14}` +
+    RUN_ENDS,
+].map((re) => ({
+  name: "phone",
+  re: new RegExp(re, "gi"),
+  mask: PHONE_MASK,
+  validate: (m) => !isDateShaped(m) && !opensWithDate(m),
+}));
+
 const PII_DETECTORS: Detector[] = [
-  { name: "email", re: /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, mask: "[REDACTED_EMAIL]" },
+  // Letters of any alphabet: `jürgen@example.de` was masked from the `r` on.
+  // Begun only where a name begins, and no longer than an address can be: read
+  // from every letter to the end of the run, one unbroken string of 200,000
+  // characters held the whole server for minutes.
+  {
+    name: "email",
+    re: /(?<![\p{L}\p{N}._%+'-])[\p{L}\p{N}._%+'-]{1,64}@[\p{L}\p{N}.-]{1,253}\.\p{L}{2,}/giu,
+    mask: "[REDACTED_EMAIL]",
+  },
   // Provider-shaped secrets. These leak far more often than people expect,
   // usually pasted into a prompt while debugging.
   {
@@ -415,6 +466,7 @@ const PII_DETECTORS: Detector[] = [
       return digits.length >= 13 && digits.length <= 19 && passesLuhn(digits);
     },
   },
+  ...PHONE_FORMS,
   // Phone numbers: require a leading '+' or a separator so bare integers and
   // years don't match.
   {
@@ -431,7 +483,7 @@ const PII_DETECTORS: Detector[] = [
     // Lookbehind: not preceded by a digit, or by a digit and a separator.
     // Lookahead: not followed by a digit, or by a separator and a digit.
     re: /(?<!\d)(?<!\d[ -])(?:\+\d{1,3}[ -]?)?(?:\(\d{2,4}\)[ -]?|\b\d{2,4}[ -])\d{2,4}[ -]?\d{2,4}\b(?![ -]?\d)/g,
-    mask: "[REDACTED_PHONE]",
+    mask: PHONE_MASK,
     validate: (m) => {
       const digits = m.replace(/\D/g, "");
       // Too few digits to be a real number.
@@ -448,7 +500,7 @@ const PII_DETECTORS: Detector[] = [
       // replaced with [REDACTED_PHONE] and counted as a phone in the trace.
       // On a product whose primary dimension is time, that means an agent
       // with PII redaction switched on cannot discuss a date.
-      if (isDateShaped(m)) return false;
+      if (isDateShaped(m) || allYears(m)) return false;
       return true;
     },
   },
@@ -725,11 +777,34 @@ export function quotedTopic(term: string): string {
     : term;
 }
 
-function lines(raw: string): string[] {
+/**
+ * A topics box as its topics: one a line, or several on a line with commas.
+ *
+ * FOUND BY THE TEST TEAM (2026-12-22). "FAR, federal acquisition" on one line
+ * was one topic, comma and all, so "Which FAR section covers advance payments?"
+ * was refused as off topic by the agent built to answer it.
+ */
+function topicsOf(raw: string): string[] {
   return raw
-    .split(/\r?\n/)
-    .map((s) => s.trim().toLowerCase())
+    .split(/[\r\n,;]+/)
+    .map((s) => s.trim())
     .filter(Boolean);
+}
+
+/** "contracts" and "contract" as one word; short words and "ss" are left whole. */
+const singular = (w: string) => (w.length > 3 ? w.replace(/(?<!s)s$/, "") : w);
+const wordsOf = (text: string) => (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).map(singular);
+
+/**
+ * Is a message about a topic? When it holds the topic as written, or all of
+ * its words wherever they stand: "federal acquisition" is what "acquisitions by
+ * a federal agency" is about.
+ */
+function mentions(input: string, topic: string): boolean {
+  if (input.toLowerCase().includes(topic.toLowerCase())) return true;
+  const said = new Set(wordsOf(input));
+  const asked = wordsOf(topic);
+  return asked.length > 0 && asked.every((w) => said.has(w));
 }
 
 // ───────────────── Input evaluation ─────────────────
@@ -809,10 +884,10 @@ export function evaluateInputGuardrails(input: string, g: Guardrails): InputDeci
   }
 
   // 3. Topic boundaries.
+  // As written only: words apart from each other are not reason to refuse.
   const lower = input.toLowerCase();
-  const restricted = lines(g.topicRestrictions);
-  for (const term of restricted) {
-    if (lower.includes(term)) {
+  for (const term of topicsOf(g.topicRestrictions)) {
+    if (lower.includes(term.toLowerCase())) {
       return {
         allowed: false,
         reason: `This agent isn't allowed to discuss "${quotedTopic(term)}".`,
@@ -822,11 +897,15 @@ export function evaluateInputGuardrails(input: string, g: Guardrails): InputDeci
       };
     }
   }
-  const allowed = lines(g.allowedTopics);
-  if (allowed.length > 0 && !allowed.some((t) => lower.includes(t))) {
+  const allowed = topicsOf(g.allowedTopics);
+  if (allowed.length > 0 && !allowed.some((t) => mentions(input, t))) {
     return {
       allowed: false,
-      reason: `Input is outside this agent's allowed topics (${allowed.slice(0, 3).map(quotedTopic).join(", ")}${allowed.length > 3 ? "…" : ""}).`,
+      // The check reads words, not meaning, so it says which words.
+      reason:
+        `This is outside this agent's allowed topics (${allowed.slice(0, 3).map(quotedTopic).join(", ")}` +
+        `${allowed.length > 3 ? "…" : ""}). Name one of them in your question. ` +
+        `The agent's owner can add topics under Guardrails.`,
       outboundText: input,
       safeText: safe.text,
       redactions: {},

@@ -25,7 +25,7 @@
 
 import { createFileRoute } from "@tanstack/react-router";
 import { chooseModel } from "@/utils/providers/defaultModel.server";
-import { providerFetch } from "@/utils/ssrfGuard.server";
+import { canCallModel, modelFetch } from "@/utils/providers/modelFetch.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { sanitizePublicPages, sanitizePublicWidgets } from "@/lib/biDashboards";
 import {
@@ -362,7 +362,7 @@ export const Route = createFileRoute("/api/embed")({
         const provider = chosen.provider;
         const model = chosen.model;
         const transport = await resolveOpenAICompatTransport({ userId: keyRow.user_id, provider });
-        if (!transport || (!transport.apiKey && provider !== "ollama")) {
+        if (!canCallModel(transport, provider)) {
           return json({ error: "The AI analyst is not configured for this dashboard." }, 503);
         }
 
@@ -372,7 +372,7 @@ export const Route = createFileRoute("/api/embed")({
         const timer = setTimeout(() => upstreamCtrl.abort(), 90_000);
         let r: Response;
         try {
-          r = await providerFetch(transport.endpointUrl, {
+          r = await modelFetch(transport, {
             method: "POST",
             signal: upstreamCtrl.signal,
             headers: {

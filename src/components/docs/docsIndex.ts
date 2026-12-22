@@ -5768,6 +5768,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "terms": [
       "/api/public/hooks/refresh-model-registry",
       "2024-08-01-preview",
+      "BEDROCK_USE_APP_ROLE",
       "BLOCK_PRIVATE_NETWORK_FETCH",
       "GENAI_REQUIRE_PRIVATE",
       "HTTPS_PROXY",
@@ -5785,6 +5786,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "claude_aws",
       "compartmentId",
       "ctx",
+      "deploy/aws/terraform",
       "endpoint",
       "fingerprint",
       "gemini",
@@ -5838,6 +5840,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       {
         "id": "cloud-config",
         "text": "Configuring the cloud providers",
+        "level": 3
+      },
+      {
+        "id": "bedrock-by-itself",
+        "text": "Bedrock with nothing to connect",
         "level": 3
       },
       {
@@ -6939,14 +6946,18 @@ export const DOCS_INDEX: DocsIndexPage[] = [
     "title": "Install & deploy · AWS",
     "description": "Deploy AgentSwarms on AWS with Terraform: one machine for a small team, or VMs behind a load balancer, Amazon ECS or Amazon EKS with RDS, S3, HTTPS and sandboxes kept apart. Rehearse it locally on AWS Emulator first.",
     "terms": [
+      "%LOCALAPPDATA%\\Docker\\run",
       "*.cloudfront.net",
       "/agentswarms/<name>/",
       "/api/health/ready?scope=local",
       "/gateway/health",
       "/opt/agentswarms/app/.env",
       "APP_ROLE=analytics",
+      "AWS_ACCESS_KEY_ID",
       "AccessDenied",
+      "AccessDeniedException",
       "EARLY_HEADERS_AFTER_MS",
+      "InsufficientDBInstanceCapacity",
       "LAKEHOUSE_MEMORY_LIMIT",
       "ML_TRAIN_MEM_LIMIT_MB",
       "NOTEBOOK_EGRESS_MODE=pull",
@@ -6955,20 +6966,31 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "RESEND_API_KEY",
       "SMTP_*",
       "Subject",
+      "[]",
       "[auth-email]",
       "_dmarc.your-domain",
       "acs_url",
       "admin_email",
       "agentswarms-converge",
+      "anthropic.claude-haiku*",
       "ap-south-1",
       "ap-southeast-1",
+      "app-hosts-cpu",
       "app.<name>.internal",
       "app_env",
+      "app_policy_arns",
       "audience",
       "auto",
       "aws/secretsmanager",
+      "c6g.large",
       "certificate_arn",
+      "db-connections",
+      "db-credits",
+      "db-memory",
+      "db-swap",
+      "db-write-latency",
       "db.t4g.micro",
+      "db_instance_class",
       "deletion_protection",
       "deletion_protection=false",
       "deploy/aws/diagrams",
@@ -6978,6 +7000,8 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "deploy/ci/sso-scim/run.sh",
       "deploy/helm/agentswarms",
       "dev",
+      "dockerEthernetVfkit",
+      "dockerInference",
       "docs/deploy/AWS.md",
       "domain_name",
       "ecs",
@@ -6987,13 +7011,20 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "email",
       "email_from",
       "email_provider",
+      "errors",
       "eu-central-1",
       "eu-west-1",
       "eu-west-2",
+      "eu.anthropic.…",
       "external_secrets",
       "family_name",
+      "fargate-quota",
       "given_name",
+      "global",
+      "global.anthropic.…",
+      "hosts-full",
       "instance_type",
+      "instance_type_fallbacks",
       "jq",
       "large",
       "m6g",
@@ -7015,20 +7046,25 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "scripts/setup-selfhosted.sh",
       "sh",
       "size",
+      "slow",
       "small",
       "smtp",
       "snapshot_days",
       "snapshot_time_utc",
+      "stop",
+      "supabase-cpu",
       "supabase_vault",
       "t4g",
       "t4g.large",
       "t4g.nano",
       "tiny",
       "tiny/",
+      "unhealthy-…",
       "us-east-1",
-      "us.anthropic.…",
+      "userAnalyticsOtlpHttp.sock",
       "vm",
       "vm/",
+      "web-cpu",
       "xsmall"
     ],
     "headings": [
@@ -7080,6 +7116,21 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       {
         "id": "xsmall",
         "text": "The smallest highly available size",
+        "level": 3
+      },
+      {
+        "id": "stand-ins",
+        "text": "When AWS has none of a machine type",
+        "level": 3
+      },
+      {
+        "id": "capacity",
+        "text": "What one extra small install carried",
+        "level": 3
+      },
+      {
+        "id": "the-apply",
+        "text": "What an apply does",
         "level": 3
       },
       {
@@ -7138,6 +7189,11 @@ export const DOCS_INDEX: DocsIndexPage[] = [
         "level": 3
       },
       {
+        "id": "tiny-stop",
+        "text": "Stopping it for a while",
+        "level": 3
+      },
+      {
         "id": "tiny-upgrades",
         "text": "Upgrades and settings",
         "level": 3
@@ -7155,6 +7211,21 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       {
         "id": "day-two",
         "text": "Day two",
+        "level": 2
+      },
+      {
+        "id": "from-2-2-1",
+        "text": "Coming from 2.2.1 or earlier",
+        "level": 3
+      },
+      {
+        "id": "stopping",
+        "text": "Stopping it for a while",
+        "level": 3
+      },
+      {
+        "id": "monitoring",
+        "text": "Monitoring and alarms",
         "level": 2
       },
       {
@@ -7858,6 +7929,7 @@ export const DOCS_INDEX: DocsIndexPage[] = [
       "AWS_ENDPOINT_URL_LOGS",
       "AWS_REGION",
       "AWS_USE_FIPS_ENDPOINT",
+      "BEDROCK_REGION",
       "BEDROCK_USE_APP_ROLE",
       "BI_CRON_TOKEN",
       "BI_DIRECT_QUERY_RATE_PER_MIN",

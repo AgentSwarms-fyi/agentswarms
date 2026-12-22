@@ -1,5 +1,6 @@
 // Live model discovery for connected providers. Every OpenAI-compatible
-// provider exposes GET {base}/models; this server fn calls it with the
+// provider exposes GET {base}/models (Bedrock is asked what its region
+// offers instead); this server fn calls it with the
 // CALLER's own credentials (resolved exactly like chat/BI calls, incl.
 // {{secret:}} refs and the operator OpenRouter fallback) so pickers always
 // list what the integration can actually serve — refreshed per app session,
@@ -9,7 +10,11 @@ import { providerFetch } from "@/utils/ssrfGuard.server";
 import { z } from "zod";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { resolveOpenAICompatTransport } from "@/utils/providers/credentials.server";
+import { listBedrockModels } from "@/utils/providers/adapters/bedrock.server";
+import {
+  resolveBedrockConnection,
+  resolveOpenAICompatTransport,
+} from "@/utils/providers/credentials.server";
 import { isBiCompatProvider, isTextModelId } from "@/utils/providers/modelChoice";
 import type { ProviderId } from "@/utils/providers/types";
 import { callerFailure } from "@/utils/callerLookup.server";
@@ -72,6 +77,12 @@ async function fetchProviderModels(
   if (error || !auth?.user) return { ok: false, error: callerFailure(error, "Unauthorized") };
   if (!isBiCompatProvider(provider)) {
     return { ok: false, error: `Unsupported provider "${provider}"` };
+  }
+  if (provider === "bedrock") {
+    const connection = await resolveBedrockConnection(auth.user.id);
+    if (!connection) return { ok: false, error: "Provider not configured" };
+    const models = await listBedrockModels(connection);
+    return { ok: true, raw: models.map((m) => ({ id: m.id, name: m.name })) };
   }
   const transport = await resolveOpenAICompatTransport({
     userId: auth.user.id,

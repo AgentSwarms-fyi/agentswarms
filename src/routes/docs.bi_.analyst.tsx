@@ -402,6 +402,14 @@ function BiAnalystPage() {
       </P>
       <H3 id="analyst-runs">Concurrency and schedules</H3>
       <P>
+        <strong>An analysis goes on while you look elsewhere in the app.</strong> Open another page
+        and come back: the question and the steps done so far are there, or the finished answer in
+        its analysis. It is worked out in your browser tab, so closing or reloading the tab ends it.
+        The browser asks before that happens, and the question is kept with{" "}
+        <strong>Ask again</strong> beside it when you return in the same tab. An analysis on a
+        schedule needs no tab.
+      </P>
+      <P>
         <strong>Steps run concurrently</strong> — a three-query analysis issues its queries at once,
         bounded so one question cannot become everyone&apos;s rate limit. That is safe because no
         step consumes another&apos;s output: each writes its SQL from its own goal, and results are

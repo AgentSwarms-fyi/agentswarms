@@ -13,17 +13,22 @@
 export const ALWAYS_CONNECTED = "openrouter";
 
 type Credential = { provider: string | null; is_active: boolean | null };
+/** What the deployment connects for everyone (instanceProviders.functions). */
+type Instance = { bedrock?: boolean };
 type Integration = { provider: string | null; type: string | null; is_active: boolean | null };
 
 /**
- * OpenRouter, every provider with an active key, and every active LLM-provider
- * integration. A row not marked inactive counts as active.
+ * OpenRouter, every provider with an active key, every active LLM-provider
+ * integration, and what the deployment connects itself (Bedrock on AWS). A row
+ * not marked inactive counts as active.
  */
 export function connectedLlmProviders(
   credentials: readonly Credential[] | null | undefined,
   integrations: readonly Integration[] | null | undefined,
+  instance?: Instance | null,
 ): Set<string> {
   const connected = new Set<string>([ALWAYS_CONNECTED]);
+  if (instance?.bedrock) connected.add("bedrock");
   for (const r of credentials ?? []) {
     if (r.is_active !== false && r.provider) connected.add(r.provider);
   }

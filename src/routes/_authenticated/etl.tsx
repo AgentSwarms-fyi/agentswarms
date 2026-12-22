@@ -173,6 +173,8 @@ import { usePageIntent } from "@/hooks/use-page-intent";
 import { useTokenRef } from "@/hooks/use-token-ref";
 import { useTheme } from "@/hooks/use-theme";
 import { readPageIntent } from "@/lib/pageIntent";
+import { noLogsYet } from "@/lib/etlRunLog";
+import { useNow } from "@/hooks/use-data-poll";
 import { cn } from "@/lib/utils";
 import {
   AGG_FNS,
@@ -4138,6 +4140,7 @@ function RunsTab({
   const [logsOf, setLogsOf] = useState<{ id: string; logs: string; error: string | null } | null>(
     null,
   );
+  const now = useNow(1000);
 
   const load = useCallback(async () => {
     try {
@@ -4231,9 +4234,36 @@ function RunsTab({
                       {typeof metrics.ticks === "number"
                         ? ` · ${countOf(metrics.ticks, "tick")}`
                         : ""}
-                      {metrics.targets?.length
-                        ? ` → ${countOf(metrics.targets.length, "target")}`
-                        : ""}
+                      {metrics.targets?.length === 1 ? ` → ${metrics.targets[0].target}` : ""}
+                    </span>
+                  )}
+                  {/* What each target got: the total says nothing of a fan-out's
+                      split (the test team, 2026-12-22). */}
+                  {(metrics.targets?.length ?? 0) > 1 && (
+                    <span
+                      className="flex flex-wrap gap-1"
+                      data-testid="run-targets"
+                      title={metrics
+                        .targets!.map((t) => `${t.target}: ${countOf(t.rows, "row")}`)
+                        .join("\n")}
+                    >
+                      {metrics.targets!.slice(0, 3).map((t, i) => (
+                        <Badge
+                          key={`${t.target}-${i}`}
+                          variant="secondary"
+                          className="max-w-56 font-normal"
+                        >
+                          <span className="truncate">{t.target}</span>
+                          <span className="ml-1 shrink-0 tabular-nums">
+                            {t.rows.toLocaleString("en-US")}
+                          </span>
+                        </Badge>
+                      ))}
+                      {metrics.targets!.length > 3 && (
+                        <Badge variant="secondary" className="font-normal">
+                          and {metrics.targets!.length - 3} more
+                        </Badge>
+                      )}
                     </span>
                   )}
                   {r.error && (
@@ -4305,7 +4335,11 @@ function RunsTab({
             </DialogDescription>
           </DialogHeader>
           <pre className="max-h-[60vh] overflow-auto rounded-md bg-muted p-3 text-xs">
-            {logsOf?.logs || "(no output captured)"}
+            {logsOf?.logs ||
+              noLogsYet(
+                runs?.find((r) => r.id === logsOf?.id),
+                now,
+              )}
             {logsOf?.error ? `\n\n--- error ---\n${logsOf.error}` : ""}
           </pre>
         </DialogContent>

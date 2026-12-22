@@ -2251,7 +2251,7 @@ function SwarmsCanvas({
             onDrop={onDrop}
             onDragOver={onDragOver}
           >
-            <div className="absolute top-3 left-3 right-3 z-10 flex items-center gap-2 flex-wrap pr-2">
+            <div className="absolute top-3 left-3 right-3 z-[25] flex items-center gap-2 flex-wrap pr-2">
               <Button
                 onClick={() => setPaletteOpen((v) => !v)}
                 variant="outline"
@@ -2291,6 +2291,26 @@ function SwarmsCanvas({
                   name={swarmName}
                   className="h-8 w-8 bg-card/80 backdrop-blur"
                 />
+              )}
+              {/* Beside the name, where nothing covers it. FOUND BY THE TEST TEAM
+                  (2026-12-22): a label at the right read "Template — Save to
+                  copy" and was no button, and the Save button beyond it lay
+                  under the tour and the step's settings. */}
+              {!swarmId && (
+                <Button
+                  onClick={() => void handleSave()}
+                  size="sm"
+                  className="h-8"
+                  disabled={saving}
+                  data-testid="save-my-copy"
+                >
+                  {saving ? (
+                    <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                  ) : (
+                    <Save className="h-3.5 w-3.5 mr-1.5" />
+                  )}
+                  Save my copy
+                </Button>
               )}
               <Badge variant="outline" className="text-[10px] hidden xl:inline-flex">
                 {nodes.length} nodes
@@ -2387,14 +2407,7 @@ function SwarmsCanvas({
                       </AlertDialogFooter>
                     </AlertDialogContent>
                   </AlertDialog>
-                ) : (
-                  <Badge
-                    variant="outline"
-                    className="h-8 px-2 text-[10px] bg-card/80 backdrop-blur gap-1"
-                  >
-                    <Sparkles className="h-3 w-3 text-primary" /> Template — Save to copy
-                  </Badge>
-                )}
+                ) : null}
 
                 {/* ── Tidy layout ── */}
                 <Button
@@ -2457,21 +2470,23 @@ function SwarmsCanvas({
                     </Button>
                   </span>
                 )}
-                {/* ── Save ── */}
-                <Button
-                  onClick={() => void handleSave()}
-                  variant="outline"
-                  size="sm"
-                  className="h-8"
-                  disabled={saving}
-                >
-                  {saving ? (
-                    <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
-                  ) : (
-                    <Save className="h-3.5 w-3.5 mr-1.5" />
-                  )}
-                  Save
-                </Button>
+                {/* ── Save (a template's is beside its name) ── */}
+                {swarmId && (
+                  <Button
+                    onClick={() => void handleSave()}
+                    variant="outline"
+                    size="sm"
+                    className="h-8"
+                    disabled={saving}
+                  >
+                    {saving ? (
+                      <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                    ) : (
+                      <Save className="h-3.5 w-3.5 mr-1.5" />
+                    )}
+                    Save
+                  </Button>
+                )}
 
                 {/* ── History (saved swarms only) ── */}
                 {swarmId && (
@@ -2626,6 +2641,8 @@ function SwarmsCanvas({
               fieldValues={fieldValues}
               onFieldChange={(name, val) => setFieldValues((v) => ({ ...v, [name]: val }))}
               stepNames={stepNames}
+              runningNodeIds={activeRun?.runningNodeIds}
+              nodeStartedAt={activeRun?.nodeStartedAt}
             />
           </div>
         </div>

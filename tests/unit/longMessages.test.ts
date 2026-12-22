@@ -43,18 +43,19 @@ describe("a topic quoted in a refusal", () => {
 
 describe("a refusal", () => {
   it("for allowed topics stays short, however long the topics", () => {
+    // About 130 of these are the refusal's own words, which also say what to do.
     const one = refusal({ allowedTopics: LONG });
-    expect(one.length).toBeLessThan(120);
+    expect(one.length).toBeLessThan(180);
     const many = refusal({ allowedTopics: [LONG, LONG, LONG, LONG].join("\n") });
-    expect(many.length).toBeLessThan(250);
-    expect(many).toMatch(/…\)\.$/); // more than three: the list says so
+    expect(many.length).toBeLessThan(300);
+    expect(many).toContain("…). Name one"); // more than three: the list says so
   });
 
   it("for allowed topics reads as before when the topics are short", () => {
     expect(
       refusal({ allowedTopics: "customer support\nproduct information\ntechnical help" }),
     ).toBe(
-      "Input is outside this agent's allowed topics (customer support, product information, technical help).",
+      "This is outside this agent's allowed topics (customer support, product information, technical help). Name one of them in your question. The agent's owner can add topics under Guardrails.",
     );
   });
 

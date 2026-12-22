@@ -43,8 +43,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 }));
 // recordGatewayCall's budget mail, which runs after every traced call.
 vi.mock("@/lib/email/budgetAlertTrigger.server", () => ({
-  checkAndNotifyBudget: async () => undefined,
-  checkAndNotifyGroupBudgets: async () => undefined,
+  budgetAlertsSoon: () => undefined,
 }));
 
 import { __setKeyHierarchyForTests, keyHierarchy } from "@/utils/providers/crypto.server";

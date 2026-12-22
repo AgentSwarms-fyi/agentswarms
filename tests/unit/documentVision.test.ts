@@ -102,7 +102,7 @@ describe("the wiring", () => {
     const set = [...(m?.[1] ?? "").matchAll(/"([a-z_]+)"/g)].map((x) => x[1]);
     expect(set).toEqual(expect.arrayContaining(["openrouter", "openai", "anthropic", "gemini"]));
     // Adapters that rebuild the request from plain text are given notes, not parts.
-    for (const text of ["bedrock", "vertex", "azure_openai", "oci_genai", "claude_aws", "vllm"]) {
+    for (const text of ["vertex", "azure_openai", "oci_genai", "claude_aws", "vllm"]) {
       expect(set, text).not.toContain(text);
     }
   });

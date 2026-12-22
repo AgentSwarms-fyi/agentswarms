@@ -150,6 +150,10 @@ function candidates(provider: string, model: string): string[] {
   // The alias's own keys are still tried FIRST, so a table that one day
   // carries a real entry for the alias outranks the mapping.
   const aliased = MODEL_ALIASES[tail || m];
+  // A Bedrock inference profile is a model with the regions it runs in put in
+  // front ("apac.anthropic.claude-…"). Its own price is tried first; without
+  // one it is the model's, which differs by a few per cent at most.
+  const profiled = p === "bedrock" ? (/^[a-z-]+\.([a-z0-9]+\..+)$/.exec(m)?.[1] ?? "") : "";
   const keys = [
     // Both provider-qualified spellings, because the model id may or may not
     // carry its vendor. refreshPrices STRIPS the vendor when it builds keys
@@ -161,6 +165,7 @@ function candidates(provider: string, model: string): string[] {
     p && tail ? `${p}:${tail}` : "",
     m,
     tail,
+    profiled ? `bedrock:${profiled}` : "",
     ...(aliased ? [p ? `${p}:${aliased}` : "", aliased] : []),
   ].filter(Boolean);
   return [...new Set(keys)];

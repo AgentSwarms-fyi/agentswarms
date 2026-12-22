@@ -1872,8 +1872,8 @@ function KnowledgePage() {
                                   searching it falls back to matching words in the raw text. Search
                                   mode, the semantic/keyword balance, parent expansion and Q&amp;A
                                   pairs all operate on chunks, so they change nothing until it is
-                                  indexed. The shipped sample collections start this way — indexing
-                                  them costs embedding calls, so it is left to you.
+                                  indexed. The sample collections start this way and are indexed the
+                                  first time an agent or a swarm searches them, or now.
                                 </p>
                                 {indexButton && <div className="mt-2">{indexButton}</div>}
                               </div>

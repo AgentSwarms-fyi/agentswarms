@@ -13,7 +13,9 @@
 
 import type { ToolDef, ToolHandler, AgentToolContext } from "./registry.server";
 import type { ChatContentPart, RichChatMessage } from "@/utils/providers/types";
-import { SsrfRefusedError, providerFetch } from "@/utils/ssrfGuard.server";
+import type { OpenAICompatTransport } from "@/utils/providers/credentials.server";
+import { modelFetch } from "@/utils/providers/modelFetch.server";
+import { SsrfRefusedError } from "@/utils/ssrfGuard.server";
 import { extractToolSources, type RawSource } from "./sources";
 import { mlToolData, type MlToolData } from "@/lib/mlToolResult";
 import { NOT_PROPOSED } from "@/lib/assistantActions";
@@ -218,7 +220,7 @@ const RETRY_ATTEMPTS = 2;
  * never fire after an abort — a cancelled request must stop costing money.
  */
 async function fetchWithRetry(
-  url: string,
+  target: Pick<OpenAICompatTransport, "endpointUrl" | "send">,
   init: RequestInit,
   signal?: AbortSignal,
 ): Promise<Response> {
@@ -226,7 +228,7 @@ async function fetchWithRetry(
   for (let attempt = 0; attempt <= RETRY_ATTEMPTS; attempt++) {
     if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
     try {
-      const res = await providerFetch(url, { ...init, signal });
+      const res = await modelFetch(target, { ...init, signal });
       if (!isRetryable(res.status) || attempt === RETRY_ATTEMPTS) return res;
       const retryAfter = Number(res.headers.get("retry-after"));
       const waitMs =
@@ -315,10 +317,12 @@ async function questionInReply(
   call: {
     apiKey: string;
     model: string;
+    provider?: string;
     transport: {
       endpointUrl?: string;
       extraHeaders?: Record<string, string>;
       organizationId?: string;
+      send?: OpenAICompatTransport["send"];
     };
     signal?: AbortSignal;
     userId?: string | null;
@@ -351,10 +355,13 @@ async function questionInReply(
       try {
         const { recordGatewayCall } =
           await import("@/utils/observability/recordGatewayUsage.server");
-        await recordGatewayCall({
+        // Not waited for: the reply was held back until its row was stored. It
+        // never throws, and the app is a server of its own that sees it through.
+        void recordGatewayCall({
           userId: call.userId,
           surface: "Chat: question card",
           model: call.model,
+          provider: call.provider,
           tokensIn: j.usage?.prompt_tokens,
           tokensOut: j.usage?.completion_tokens,
           providerCostUsd: providerReportedCost(j.usage),
@@ -411,6 +418,7 @@ async function streamAskOrAnswer(
   opts: {
     apiKey: string;
     model: string;
+    provider?: string;
     tools: ToolDef[];
     temperature?: number;
     maxTokens?: number;
@@ -425,6 +433,7 @@ async function streamAskOrAnswer(
     endpointUrl?: string;
     extraHeaders?: Record<string, string>;
     organizationId?: string;
+    send?: OpenAICompatTransport["send"];
   },
 ): Promise<Response> {
   const base = {
@@ -571,6 +580,7 @@ async function streamAskOrAnswer(
             const card = await questionInReply(withoutToolName(written), {
               apiKey: opts.apiKey,
               model: opts.model,
+              provider: opts.provider,
               transport,
               signal: opts.signal,
               userId: opts.userId,
@@ -627,6 +637,8 @@ async function callGateway(opts: {
   endpointUrl?: string;
   extraHeaders?: Record<string, string>;
   organizationId?: string;
+  /** The connection's own way of calling, when it has one (modelFetch). */
+  send?: OpenAICompatTransport["send"];
   signal?: AbortSignal;
 }): Promise<Response> {
   const useNewTokenParam = /^(openai\/gpt-5|google\/gemini-3|gpt-5|gemini-3)/.test(opts.model);
@@ -657,7 +669,7 @@ async function callGateway(opts: {
   if (opts.organizationId) headers["OpenAI-Organization"] = opts.organizationId;
 
   return fetchWithRetry(
-    opts.endpointUrl || DEFAULT_CHAT_ENDPOINT_URL,
+    { endpointUrl: opts.endpointUrl || DEFAULT_CHAT_ENDPOINT_URL, send: opts.send },
     { method: "POST", headers, body: JSON.stringify(body) },
     opts.signal,
   );
@@ -693,6 +705,8 @@ export type ToolEvent =
 export async function streamChatWithTools(opts: {
   apiKey: string;
   model: string;
+  /** Who serves the model, for what each round's trace says and costs. */
+  provider?: string;
   systemPrompt?: string;
   userMessages: RichChatMessage[];
   tools: ToolDef[];
@@ -708,6 +722,8 @@ export async function streamChatWithTools(opts: {
   endpointUrl?: string;
   extraHeaders?: Record<string, string>;
   organizationId?: string;
+  /** The connection's own way of calling, when it has one (modelFetch). */
+  send?: OpenAICompatTransport["send"];
   // Observability: record each non-streaming tool round into execution_traces
   // attributed to this user, linked to the parent /api/chat trace row.
   userId?: string | null;
@@ -738,6 +754,7 @@ export async function streamChatWithTools(opts: {
     endpointUrl: opts.endpointUrl,
     extraHeaders: opts.extraHeaders,
     organizationId: opts.organizationId,
+    send: opts.send,
   };
 
   // If no tools available, skip the loop entirely.
@@ -796,10 +813,12 @@ export async function streamChatWithTools(opts: {
       try {
         const { recordGatewayCall } =
           await import("@/utils/observability/recordGatewayUsage.server");
-        await recordGatewayCall({
+        // Not waited for, as above: a turn with ten rounds waited ten times.
+        void recordGatewayCall({
           userId: opts.userId,
           surface: "Chat: tool-round",
           model: opts.model,
+          provider: opts.provider,
           tokensIn: j.usage?.prompt_tokens,
           tokensOut: j.usage?.completion_tokens,
           providerCostUsd: providerReportedCost(j.usage),
@@ -850,6 +869,7 @@ export async function streamChatWithTools(opts: {
         const card = await questionInReply(clean, {
           apiKey: opts.apiKey,
           model: opts.model,
+          provider: opts.provider,
           transport,
           signal: opts.signal,
           userId: opts.userId,

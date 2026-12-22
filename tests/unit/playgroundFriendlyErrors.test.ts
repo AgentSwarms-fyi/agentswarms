@@ -466,9 +466,9 @@ describe("the page and its dialogs", () => {
     expect(page).toContain(
       'errorMessage: chatFailureText(502, "Empty response from model", provider),',
     );
-    expect(page).toContain("showChatError(result.errorMessage, result.rawMessage);");
+    expect(page).toContain("showChatError(result.errorMessage, result.rawMessage)");
     expect(page).toMatch(
-      /function showChatError\(message: string, raw: string = message\) \{[\s\S]{0,120}const lower = raw\.toLowerCase\(\);/,
+      /function showChatError\(message: string, raw: string = message\): boolean \{[\s\S]{0,120}const lower = raw\.toLowerCase\(\);/,
     );
     // The developer inspector keeps what was answered, as it was.
     expect(page).toContain("error: errMsg,");

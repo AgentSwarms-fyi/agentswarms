@@ -15,9 +15,11 @@ const REG = readFileSync("src/utils/tools/registry.server.ts", "utf8");
 describe("the agent's knowledge-base configuration", () => {
   it("a failed read is not 'no knowledge base'", () => {
     expect(KB).toMatch(
-      /const \{ data: agent, error: agentErr \} = await sb\s*\.from\("agents"\)[\s\S]{0,600}?if \(agentErr\)\s*throw new Error\(\s*`could not read the agent's knowledge-base configuration: \$\{agentErr\.message\}`,?\s*\);/,
+      /const \{ data: agent, error: agentErr \} = await agentKnowledge\(sb, opts\.agentId\);[\s\S]{0,600}?if \(agentErr\)\s*throw new Error\(\s*`could not read the agent's knowledge-base configuration: \$\{agentErr\.message\}`,?\s*\);/,
     );
-    expect(KB).not.toMatch(/const \{ data: agent \} = await sb\s*\.from\("agents"\)/);
+    expect(KB).not.toMatch(
+      /const \{ data: agent \} = await (?:sb\s*\.from\("agents"\)|agentKnowledge)/,
+    );
   });
 });
 

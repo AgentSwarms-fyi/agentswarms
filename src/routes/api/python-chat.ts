@@ -9,7 +9,7 @@
 // qwen, ollama, vllm, nvidia).
 import { createFileRoute } from "@tanstack/react-router";
 import { chooseModel, type IamClient } from "@/utils/providers/defaultModel.server";
-import { providerFetch } from "@/utils/ssrfGuard.server";
+import { modelFetch } from "@/utils/providers/modelFetch.server";
 import { resolveOpenAICompatTransport } from "@/utils/providers/credentials.server";
 import type { ProviderId } from "@/utils/providers/types";
 import { getEffectiveModelRules, isModelAllowed } from "@/utils/iam.server";
@@ -133,7 +133,7 @@ export const Route = createFileRoute("/api/python-chat")({
         let usage: { prompt_tokens?: number; completion_tokens?: number } | undefined;
         let errorMessage: string | null = null;
         try {
-          const res = await providerFetch(transport.endpointUrl, {
+          const res = await modelFetch(transport, {
             method: "POST",
             headers: {
               "Content-Type": "application/json",

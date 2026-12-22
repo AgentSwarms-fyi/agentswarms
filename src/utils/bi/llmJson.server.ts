@@ -17,7 +17,7 @@
 // The caller supplies the userId and the supabase client used to read IAM
 // rules; nothing here reads a session.
 import { extractUsage, recordGatewayCall } from "@/utils/observability/recordGatewayUsage.server";
-import { providerFetch } from "@/utils/ssrfGuard.server";
+import { canCallModel, modelFetch } from "@/utils/providers/modelFetch.server";
 import { usageReportingBody } from "@/utils/observability/providerCost";
 import { getEffectiveModelRules, isModelAllowed } from "@/utils/iam.server";
 import { budgetRefusal } from "@/utils/budgetGuard.server";
@@ -129,7 +129,7 @@ async function llmJsonOnce(
   // BYOK: the caller's own integration wins; for OpenRouter the operator's
   // shared instance key is the zero-config fallback.
   const transport = await resolveOpenAICompatTransport({ userId, provider });
-  if (!transport || (!transport.apiKey && provider !== "ollama")) {
+  if (!canCallModel(transport, provider)) {
     return {
       ok: false,
       status: 503,
@@ -193,7 +193,7 @@ async function llmJsonOnce(
     // Read inside the same try as the fetch: see the note on clearTimeout below.
     let payload = "";
     try {
-      r = await providerFetch(transport.endpointUrl, {
+      r = await modelFetch(transport, {
         method: "POST",
         signal: upstreamCtrl.signal,
         headers: {

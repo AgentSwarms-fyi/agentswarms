@@ -4,7 +4,7 @@
 // SkillEditorDialog can pre-fill the manual form.
 import { createFileRoute } from "@tanstack/react-router";
 import { chooseModel } from "@/utils/providers/defaultModel.server";
-import { providerFetch } from "@/utils/ssrfGuard.server";
+import { canCallModel, modelFetch } from "@/utils/providers/modelFetch.server";
 import { createClient } from "@supabase/supabase-js";
 import {
   resolveOpenAICompatTransport,
@@ -120,7 +120,7 @@ export const Route = createFileRoute("/api/skills/generate")({
             userId: user.id,
             provider: provider as ProviderId,
           });
-          if (!transport || (!transport.apiKey && provider !== "ollama")) {
+          if (!canCallModel(transport, provider)) {
             return json(
               {
                 error:
@@ -154,7 +154,7 @@ export const Route = createFileRoute("/api/skills/generate")({
           if (refused) return json({ error: refused }, 403);
 
           const startedAt = Date.now();
-          const resp = await providerFetch(transport.endpointUrl, {
+          const resp = await modelFetch(transport, {
             method: "POST",
             headers: {
               ...(transport.apiKey ? { Authorization: `Bearer ${transport.apiKey}` } : {}),

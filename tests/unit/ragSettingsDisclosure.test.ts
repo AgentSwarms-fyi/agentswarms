@@ -18,7 +18,8 @@
 //     …
 //
 // So on a fresh install the panel is decoration on every collection the
-// product ships. The samples arrive un-embedded on purpose — indexing costs
+// product ships until it is first searched (sampleIndexing.server.ts). The
+// samples arrive un-embedded on purpose — indexing costs
 // embedding calls — which makes it a disclosure problem, not a pipeline bug.
 //
 // The old readout made it worse: "Indexed 0/19 documents" beside an empty grey
@@ -106,7 +107,7 @@ describe("the premise still holds — settings really do only steer chunks", () 
       0,
     );
     const block = server.slice(i, server.indexOf("// 4)", i));
-    expect(block).toContain("lower.indexOf(term, from)");
+    expect(block).toContain("matchUnindexed(doc.content");
     // …and never consults the retrieval settings while doing it.
     expect(block).not.toMatch(/retrieval\.(mode|semanticWeight)/);
   });

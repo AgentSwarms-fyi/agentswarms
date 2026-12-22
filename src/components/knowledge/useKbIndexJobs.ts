@@ -5,6 +5,13 @@
 // This reads the rows that are not done: every two seconds while one is going,
 // and once otherwise. `settled` is told when one finishes or stops, so the
 // page can count its passages again.
+//
+// FOUND BY THE TEST TEAM (2026-12-22): a collection said "Not indexed" until the
+// page was reloaded, though its indexing had finished. The page counted its
+// passages when Index returned and followed what was still going from there; a
+// job that ended between the two was in neither. So following an indexing now
+// ends with a count, whether or not this ever saw it going. Coming back to the
+// tab reads again too: a browser slows a hidden tab's timers to one a minute.
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -26,6 +33,7 @@ export function useKbIndexJobs(knowledgeBaseId: string | null, settled: () => vo
     let live = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let before = new Set<string>();
+    let counted = tick === 0;
     const read = async () => {
       const { data, error } = await supabase
         .from("kb_index_jobs")
@@ -43,14 +51,23 @@ export function useKbIndexJobs(knowledgeBaseId: string | null, settled: () => vo
       const now = new Map((data ?? []).map((j) => [j.document_id, j as IndexJob]));
       setJobs(now);
       const going = new Set([...now.values()].filter(indexing).map((j) => j.document_id));
-      if ([...before].some((id) => !going.has(id))) settledRef.current();
+      const ended = [...before].some((id) => !going.has(id));
+      if (ended || (going.size === 0 && !counted)) settledRef.current();
+      if (going.size === 0) counted = true;
       before = going;
       if (going.size > 0) timer = setTimeout(() => void read(), POLL_MS);
     };
     void read();
+    const shown = () => {
+      if (document.visibilityState !== "visible" || before.size === 0) return;
+      clearTimeout(timer);
+      void read();
+    };
+    document.addEventListener("visibilitychange", shown);
     return () => {
       live = false;
       clearTimeout(timer);
+      document.removeEventListener("visibilitychange", shown);
     };
   }, [knowledgeBaseId, tick]);
 

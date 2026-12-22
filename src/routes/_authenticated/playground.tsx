@@ -63,6 +63,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { parseFileToText } from "@/lib/fileParsers";
+import { FailedTurn } from "@/components/playground/FailedTurn";
 import { AskCard } from "@/components/playground/AskCard";
 import { askOf, askText, askedLastTurn, type AskUser } from "@/lib/askUser";
 import { memoryRecallFrom } from "@/lib/memoryRecall";
@@ -302,7 +303,7 @@ type ToolUiEvent =
 // token budget — Gemini image models are especially prone to this. When that
 // happens, surface a richer toast that points the user at the dedicated
 // /image-playground (no history, fresh prompt every run).
-function showChatError(message: string, raw: string = message) {
+function showChatError(message: string, raw: string = message): boolean {
   // Judged on what the provider said; the toast shows it in words.
   const lower = raw.toLowerCase();
   const looksLikeImageError =
@@ -322,9 +323,9 @@ function showChatError(message: string, raw: string = message) {
         },
       },
     });
-    return;
+    return true;
   }
-  toast.error(message);
+  return false;
 }
 
 function PlaygroundPage() {
@@ -521,6 +522,12 @@ function PlaygroundPage() {
   // Last raw HTTP exchange with /api/chat — exposed in the right inspector
   // so users can see the exact request body and the raw streamed response,
   // which is invaluable when debugging external providers (Gemini, Grok, etc.).
+  // A turn that got no reply, and why. FOUND BY THE TEST TEAM (2026-12-22): an
+  // agent's refusal was a toast that left after four seconds, and the message
+  // stood in the chat as if nobody had answered it.
+  const [failedTurn, setFailedTurn] = useState<{ convo: string; text: string } | null>(null);
+  // Asks a message's own editor to open; a new object each time asks again.
+  const [editAsked, setEditAsked] = useState<{ id: string } | null>(null);
   const [lastExchange, setLastExchange] = useState<{
     requestBody: unknown;
     status: number | null;
@@ -1484,12 +1491,17 @@ function PlaygroundPage() {
     modelOverride?: string;
   }) {
     const agent = agents.find((a) => a.id === selectedAgent);
-    // Sending, editing or regenerating: the reader wants to see the reply.
+    // Sending, editing or regenerating: the reader wants to see the reply,
+    // or why there is none.
+    setFailedTurn(null);
+    const convo = activeConvo;
     jumpToLatest();
     const result = await runChatRequest(opts);
     if (!result.ok) {
       if (result.reason === "rate_limit" || result.reason === "credits") {
         // Don't toast — open the model picker so the user can keep going.
+        // Closed without a choice, the reason stands under the message.
+        setFailedTurn({ convo, text: result.errorMessage });
         setFallbackInfo({
           reason: result.reason,
           errorMessage: result.errorMessage,
@@ -1500,7 +1512,10 @@ function PlaygroundPage() {
           failedModel: opts.modelOverride || overrideModel?.model || agent?.llm_model || "",
         });
       } else {
-        showChatError(result.errorMessage, result.rawMessage);
+        if (!showChatError(result.errorMessage, result.rawMessage)) {
+          setFailedTurn({ convo, text: result.errorMessage });
+          jumpToLatest();
+        }
       }
     }
   }
@@ -1876,11 +1891,14 @@ function PlaygroundPage() {
     const beforeHistory = messages.slice(0, idx);
     const isFirstMessage = beforeHistory.length === 0;
 
+    // The files it was sent with go again: only its words were edited.
+    const files = messages[idx].metadata?.attachments;
     const editedMsg: Message = {
       id: crypto.randomUUID(),
       role: "user",
       content: trimmed,
       created_at: new Date().toISOString(),
+      metadata: files ? { attachments: files } : undefined,
     };
     const historySnapshot = [...beforeHistory, editedMsg];
     const before = messages;
@@ -2001,6 +2019,7 @@ function PlaygroundPage() {
   const userMessageCount = messages.filter((m) => m.role === "user").length;
   const assistantMessages = messages.filter((m) => m.role === "assistant");
   const lastAssistant = assistantMessages[assistantMessages.length - 1];
+  const lastMessage = messages.at(-1);
   const lastAssistantHasCitations =
     !!lastAssistant?.metadata?.citations &&
     Array.isArray(lastAssistant.metadata.citations) &&
@@ -2286,6 +2305,7 @@ function PlaygroundPage() {
                     disabled={thinking}
                     isLastAssistant={!!lastAssistant && msg.id === lastAssistant.id}
                     onEdit={editAndResend}
+                    editAsked={editAsked?.id === msg.id ? editAsked : null}
                     onRegenerate={regenerateResponse}
                     onDelete={deleteMessage}
                     askOpen={!next && !thinking}
@@ -2296,6 +2316,25 @@ function PlaygroundPage() {
               })}
 
               {thinking && <ThinkingIndicator agent={currentAgent} />}
+              {!thinking && failedTurn?.convo === activeConvo && lastMessage && (
+                <FailedTurn
+                  text={failedTurn.text}
+                  onEdit={
+                    lastMessage.role === "user"
+                      ? () => setEditAsked({ id: lastMessage.id })
+                      : undefined
+                  }
+                  onSendAgain={
+                    lastMessage.role === "user"
+                      ? () =>
+                          void runAndHandleFallback({
+                            historySnapshot: messages,
+                            isFirstUserMessage: messages.length === 1,
+                          })
+                      : undefined
+                  }
+                />
+              )}
             </div>
           </ScrollArea>
 
@@ -3609,6 +3648,7 @@ function MessageBubble({
   disabled,
   isLastAssistant,
   onEdit,
+  editAsked,
   onRegenerate,
   onDelete,
   askOpen,
@@ -3623,6 +3663,8 @@ function MessageBubble({
   disabled?: boolean;
   isLastAssistant?: boolean;
   onEdit?: (id: string, newContent: string) => void;
+  /** Set when the page asks this message to open its editor. */
+  editAsked?: object | null;
   onRegenerate?: (id: string) => void;
   onDelete?: (id: string) => void;
   /** A question this reply asked can be answered now. */
@@ -3676,13 +3718,19 @@ function MessageBubble({
     setEditing(true);
   }
 
+  useEffect(() => {
+    if (!editAsked) return;
+    setDraft(message.content);
+    setEditing(true);
+    // Only when asked: a message that changes meanwhile keeps the draft.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editAsked]);
+
+  // Sends unchanged words too: that is what somebody presses once the agent's
+  // topics are widened, and Cancel is there to leave without sending.
   function saveEdit() {
-    if (!draft.trim() || draft.trim() === message.content.trim()) {
-      setEditing(false);
-      return;
-    }
-    onEdit?.(message.id, draft);
     setEditing(false);
+    if (draft.trim()) onEdit?.(message.id, draft);
   }
 
   if (editing) {

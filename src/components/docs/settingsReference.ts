@@ -2121,7 +2121,22 @@ export const SETTINGS_REFERENCE: SettingsTier[] = [
             "body": [
               {
                 "kind": "text",
-                "text": "AMAZON BEDROCK WITH THIS DEPLOYMENT'S OWN AWS ROLE. \"true\" lets a Bedrock connection be saved with a region and no keys: its calls are signed with the role this app runs as (an ECS task role, EKS Pod Identity, an EC2 instance profile), which needs bedrock:InvokeModel and bedrock:InvokeModelWithResponseStream. Anyone who may add a Bedrock connection then spends on that AWS account, so it is off unless you say so. The AWS deploys set it with enable_bedrock (docs/deploy/AWS.md)."
+                "text": "AMAZON BEDROCK WITH THIS DEPLOYMENT'S OWN AWS ROLE. \"true\" lets a Bedrock connection be saved with a region and no keys: its calls are signed with the role this app runs as (an ECS task role, EKS Pod Identity, an EC2 instance profile), which needs bedrock:InvokeModel, bedrock:InvokeModelWithResponseStream, bedrock:ListFoundationModels and bedrock:ListInferenceProfiles. When the region is known too (below), Bedrock is connected for everyone with no connection to add, and the model lists show what that region offers. What people use is billed to that AWS account; limit it with the model rules under Admin, IAM. The AWS deploys turn it on (docs/deploy/AWS.md); elsewhere it is off unless you say so."
+              }
+            ]
+          },
+          {
+            "settings": [
+              {
+                "name": "BEDROCK_REGION",
+                "line": "BEDROCK_REGION=\"\"",
+                "note": ""
+              }
+            ],
+            "body": [
+              {
+                "kind": "text",
+                "text": "The region those calls go to. Empty: the region this app runs in (AWS_REGION, then AWS_DEFAULT_REGION). Name another one when yours has no Bedrock, or not the models you want; prompts then leave your region."
               }
             ]
           },

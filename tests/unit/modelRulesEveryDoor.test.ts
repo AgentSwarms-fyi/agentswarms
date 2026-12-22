@@ -37,7 +37,8 @@ describe("the code generators", () => {
       const chosen = src.indexOf("const chosen = await chooseModel( user.id,");
       const final = src.indexOf("const model = chosen.model;");
       const ask = src.indexOf("refused = await modelAccessRefusal(user.id, provider, model);");
-      const call = src.indexOf("await providerFetch(transport.endpointUrl");
+      const call = src.indexOf("await modelFetch(transport");
+      expect(call).toBeGreaterThan(-1);
       expect(chosen).toBeGreaterThan(-1);
       expect(final).toBeGreaterThan(chosen);
       expect(ask).toBeGreaterThan(final);
@@ -79,7 +80,7 @@ describe("embedded BI", () => {
     const fn = src.slice(src.indexOf("async function llmJsonServer("));
     const ask = fn.indexOf("const refused = await modelAccessRefusal(ownerId, provider, model)");
     expect(ask).toBeGreaterThan(-1);
-    expect(ask).toBeLessThan(fn.indexOf("await providerFetch(transport.endpointUrl"));
+    expect(ask).toBeLessThan(fn.indexOf("await modelFetch(transport"));
     expect(fn).toContain("could not check model access:");
     expect(fn).toContain("if (refused) {");
     expect(fn.slice(fn.indexOf("if (refused) {"), fn.indexOf("if (refused) {") + 160)).toContain(

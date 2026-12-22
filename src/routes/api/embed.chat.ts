@@ -14,7 +14,7 @@
 // the swarm runtime parse it with their existing code.
 
 import { createFileRoute } from "@tanstack/react-router";
-import { providerFetch } from "@/utils/ssrfGuard.server";
+import { canCallModel, modelFetch } from "@/utils/providers/modelFetch.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { nodeTemperature } from "@/lib/swarmGraph";
 import { resolveDeployedGraph } from "@/lib/swarmPublish";
@@ -512,7 +512,7 @@ export const Route = createFileRoute("/api/embed/chat")({
           userId: keyRow.user_id,
           provider: cfg.provider,
         });
-        if (!transport || (!transport.apiKey && cfg.provider !== "ollama")) {
+        if (!canCallModel(transport, cfg.provider)) {
           return json({ error: "This embed's AI provider is not configured." }, 503);
         }
 
@@ -522,7 +522,7 @@ export const Route = createFileRoute("/api/embed/chat")({
         const timer = setTimeout(() => upstreamCtrl.abort(), 180_000);
         let upstream: Response;
         try {
-          upstream = await providerFetch(transport.endpointUrl, {
+          upstream = await modelFetch(transport, {
             method: "POST",
             signal: upstreamCtrl.signal,
             headers: {

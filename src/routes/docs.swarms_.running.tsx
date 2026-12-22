@@ -101,7 +101,7 @@ function SwarmsRunningPage() {
           },
           {
             title: "Watch each step",
-            body: "Each node shows its state (running, done, error, waiting, skipped) and its last output. A node waiting at an approval stays waiting, in this tab, until a person decides under Pending approvals; keep the tab open until then.",
+            body: "Each node shows its state (running, done, error, waiting, skipped) and its last output. Under the events, each step that is running shows how long it has taken so far and the last words it wrote. A node waiting at an approval stays waiting, in this tab, until a person decides under Pending approvals; keep the tab open until then.",
           },
           {
             title: "Read the run afterwards",

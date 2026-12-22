@@ -1056,13 +1056,17 @@ function SheetsDocsPage() {
         <strong>Nothing changes until you apply a proposal</strong>, and each one undoes with
         Ctrl+Z. Before they are shown, proposals are checked against the workbook; one that cannot
         be carried out, changes nothing, or holds a formula that would show an error by itself goes
-        back to the model once with the reason.
+        back to the model once with the reason. So does one it wrote in a form the workbook cannot
+        read; if the second try cannot be read either, the panel names that part and why, and the
+        others can still be applied.
       </P>
       <P>
         <strong>Fill with AI</strong> applies an instruction to every value of a selected column
         (classify, extract, clean up, translate) and writes the answers into another column. Answers
         already typed there are used as examples; <strong>Try on 5 rows</strong> shows the first
-        five, and <strong>Fill</strong> writes them as shown and asks for the rest.
+        five, and <strong>Fill</strong> writes them as shown and asks for the rest. A cell that
+        holds anything is left as it is, and a column of formulas is refused, with a free column
+        offered instead.
       </P>
       <UL>
         <li>

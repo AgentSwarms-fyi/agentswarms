@@ -2,7 +2,12 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { openEnvelope } from "./crypto.server";
 import { recordOf } from "@/lib/jsonRecord";
-import { bedrockChatStream } from "./adapters/bedrock.server";
+import {
+  bedrockChatStream,
+  bedrockCompletions,
+  bedrockInstanceRegion,
+  type BedrockConnection,
+} from "./adapters/bedrock.server";
 import { vertexChatStream } from "./adapters/vertex.server";
 import { anthropicChatStream } from "./adapters/anthropic.server";
 import { azureOpenAIChatStream } from "./adapters/azure.server";
@@ -38,8 +43,8 @@ import { textOnly } from "./imageParts";
 
 /**
  * Providers whose chat adapter can send an image: the OpenAI-compatible ones
- * send image parts as they are, and Anthropic's and Gemini's own APIs get
- * them converted (imageParts.ts). Every other adapter rebuilds the request
+ * send image parts as they are, and Anthropic's, Gemini's and Bedrock's own
+ * APIs get them converted (imageParts.ts, bedrockConverse.ts). Every other adapter rebuilds the request
  * from text and is given a note where each image was. /api/chat sends images
  * only to a provider listed here, and only for a model that reads them.
  */
@@ -53,6 +58,7 @@ export const IMAGE_PROVIDERS: ReadonlySet<ProviderId> = new Set<ProviderId>([
   "ollama",
   "nvidia",
   "qwen",
+  "bedrock",
 ]);
 
 // Providers whose credentials live in the legacy `integrations` table
@@ -64,6 +70,7 @@ export const IMAGE_PROVIDERS: ReadonlySet<ProviderId> = new Set<ProviderId>([
 import { resolveIntegrationConfig } from "./integrationConfig.server";
 import { integrationHosts } from "./integrationHosts";
 import { encryptedProviderHosts } from "./credentialHosts";
+import { providerOrigin } from "./privateEndpoint";
 import { resolveSecretRefsInObject } from "@/utils/secrets.server";
 import { assertPrivatePath } from "./connectivityPath.server";
 import { auditEvent } from "@/utils/audit.server";
@@ -246,6 +253,8 @@ function getEnvOpenRouterKey(): string | null {
 
 // Subset of providers that speak vanilla OpenAI Chat Completions and therefore
 // support the same server-side tool-calling loop the Lovable AI gateway uses.
+// Bedrock does not, and is made to here: its transport carries a `send` that
+// takes the same request and gives the same answer (adapters/bedrock.server).
 // Anything outside this set goes through its bespoke adapter and tools are
 // not (yet) wired up — those providers will silently fall back to plain
 // streaming without tools.
@@ -259,6 +268,7 @@ const OPENAI_COMPAT_PROVIDERS = new Set<ProviderId>([
   "qwen",
   "vllm",
   "nvidia",
+  "bedrock",
 ]);
 
 export type OpenAICompatTransport = {
@@ -266,6 +276,12 @@ export type OpenAICompatTransport = {
   apiKey: string; // bearer token (may be empty for local Ollama)
   extraHeaders?: Record<string, string>;
   organizationId?: string;
+  /**
+   * Calls the model itself, for a provider that is not reached by posting to
+   * an address with a key (Bedrock). It takes what fetch would be given and
+   * answers as an OpenAI-compatible server does. Callers go through modelFetch.
+   */
+  send?: (init: RequestInit) => Promise<Response>;
 };
 
 /**
@@ -323,6 +339,77 @@ function markPrivatePath(
   policy.onRefuse = privatePathRefused(userId, provider);
 }
 
+/** An encrypted credential row, opened as its owner's. */
+async function openCredentialRow(
+  provider: ProviderId,
+  row: { credentials: unknown; config: unknown; user_id: string },
+): Promise<Record<string, unknown>> {
+  // The stored credential is { ciphertext, iv }; anything else is not one.
+  const stored = recordOf(row.credentials);
+  if (typeof stored.ciphertext !== "string" || typeof stored.iv !== "string")
+    throw new Error(
+      `The stored ${provider} credentials cannot be read. Save them again in Provider Integrations.`,
+    );
+  // A credential picked from the owner's secrets is a reference until here
+  // (R494). It resolves for the row's owner — the caller, or the colleague who
+  // shared this credential with them — toward the hosts this provider's call
+  // reaches, which the owner's own settings decide.
+  return resolveSecretRefsInObject(
+    row.user_id,
+    // As the row's owner's (R560), whoever it is shared with.
+    await openEnvelope<Record<string, unknown>>(
+      {
+        ciphertext: stored.ciphertext,
+        iv: stored.iv,
+        kid: typeof stored.kid === "string" ? stored.kid : undefined,
+      },
+      { owner: row.user_id },
+    ),
+    { sendTo: encryptedProviderHosts(provider, row.config as Record<string, unknown>) },
+  );
+}
+
+/**
+ * The Bedrock connection a call by this user runs on: their own, else one
+ * shared with them, else the deployment's, or null with none of the three.
+ *
+ * THE LAST IS WHAT AN AWS INSTALL IS FOR (asked for 2026-12-22). There the
+ * app has a role that may call Bedrock, and yet every person had to add a
+ * connection to it by hand before one model appeared in a picker. It is lent
+ * where the operator says so and nowhere else (bedrockInstanceRegion), and
+ * the model rules and the budget apply to it as to any other connection.
+ */
+export async function resolveBedrockConnection(
+  userId: string,
+): Promise<(BedrockConnection & { requirePrivate: boolean }) | null> {
+  const row = await loadCredentialRowShared(userId, "bedrock");
+  if (row) {
+    const config = recordOf(row.config);
+    return {
+      creds: (await openCredentialRow("bedrock", row)) as BedrockCreds,
+      config: config as BedrockConfig,
+      requirePrivate: requiresPrivatePath(config),
+    };
+  }
+  const region = bedrockInstanceRegion();
+  return region ? { creds: {}, config: { region }, requirePrivate: false } : null;
+}
+
+/** Bedrock as a transport: the whole request goes to `send`. */
+async function bedrockTransport(userId: string): Promise<OpenAICompatTransport | null> {
+  const connection = await resolveBedrockConnection(userId);
+  if (!connection) return null;
+  return {
+    endpointUrl: providerOrigin("bedrock", connection.config),
+    apiKey: "",
+    send: (init) =>
+      withPrivatePathScope((policy) => {
+        markPrivatePath(policy, userId, "bedrock", { requirePrivate: connection.requirePrivate });
+        return bedrockCompletions(connection, recordOf(JSON.parse(String(init.body))), init.signal);
+      }),
+  };
+}
+
 // Resolve the OpenAI-compatible /chat/completions URL + key for a given user
 // + provider. Returns null when the provider isn't OpenAI-compatible or the
 // user hasn't configured credentials. Used by the chat route to run the
@@ -334,6 +421,10 @@ export async function resolveOpenAICompatTransport(args: {
 }): Promise<OpenAICompatTransport | null> {
   const { userId, provider } = args;
   if (!OPENAI_COMPAT_PROVIDERS.has(provider)) return null;
+
+  // Signed for AWS, so no gateway can stand in for it by a change of address:
+  // Bedrock goes to Bedrock, as it always has.
+  if (provider === "bedrock") return bedrockTransport(userId);
 
   // Gateway resolution: an explicit override from the caller (per-agent
   // opt-in) wins; otherwise honor the user's "route all LLM traffic" gateway
@@ -885,49 +976,33 @@ async function streamWithProviderScoped(
     });
   }
 
+  if (provider === "bedrock") {
+    const connection = await resolveBedrockConnection(userId);
+    if (!connection)
+      throw new Error("No bedrock credentials configured. Add them in Provider Integrations.");
+    markPrivatePath(policy, userId, provider, { requirePrivate: connection.requirePrivate });
+    return bedrockChatStream({
+      creds: connection.creds,
+      config: connection.config,
+      modelId,
+      systemPrompt,
+      messages,
+      temperature,
+      maxTokens,
+    });
+  }
+
   // Own encrypted credential first, then one shared with this user via IAM.
   const row = await loadCredentialRowShared(userId, provider);
   if (!row)
     throw new Error(`No ${provider} credentials configured. Add them in Provider Integrations.`);
-  // The stored credential is { ciphertext, iv }; anything else is not one.
-  const stored = recordOf(row.credentials);
-  if (typeof stored.ciphertext !== "string" || typeof stored.iv !== "string")
-    throw new Error(
-      `The stored ${provider} credentials cannot be read. Save them again in Provider Integrations.`,
-    );
-  // A credential picked from the owner's secrets is a reference until here
-  // (R494). It resolves for the row's owner — the caller, or the colleague who
-  // shared this credential with them — toward the hosts this provider's call
-  // reaches, which the owner's own settings decide.
-  const decrypted = await resolveSecretRefsInObject(
-    row.user_id,
-    // As the row's owner's (R560), whoever it is shared with.
-    await openEnvelope<Record<string, unknown>>(
-      {
-        ciphertext: stored.ciphertext,
-        iv: stored.iv,
-        kid: typeof stored.kid === "string" ? stored.kid : undefined,
-      },
-      { owner: row.user_id },
-    ),
-    { sendTo: encryptedProviderHosts(provider, row.config as Record<string, unknown>) },
-  );
+  const decrypted = await openCredentialRow(provider, row);
   const config = row.config as Record<string, unknown>;
   markPrivatePath(policy, userId, provider, config);
   // These adapters rebuild the request from text: an image becomes a note.
   const text = textOnly(messages);
 
   switch (provider) {
-    case "bedrock":
-      return bedrockChatStream({
-        creds: decrypted as BedrockCreds,
-        config: config as BedrockConfig,
-        modelId,
-        systemPrompt,
-        messages: text,
-        temperature,
-        maxTokens,
-      });
     case "vertex":
       return vertexChatStream({
         creds: decrypted as VertexCreds,

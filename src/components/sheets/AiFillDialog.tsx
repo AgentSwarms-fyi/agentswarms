@@ -32,6 +32,7 @@ export function AiFillDialog({
   range,
   maxRows,
   read,
+  holds,
   onWrite,
   onClose,
   model = null,
@@ -45,6 +46,8 @@ export function AiFillDialog({
   maxRows: number;
   /** A cell as shown. */
   read: (row: number, col: number) => string;
+  /** What a cell holds: a formula that shows nothing is not an empty cell. */
+  holds: (row: number, col: number) => string;
   /** Write the answers into a column (one undo step). */
   onWrite: (col: number, values: { row: number; value: string }[]) => void;
   onClose: () => void;
@@ -54,7 +57,7 @@ export function AiFillDialog({
 }) {
   const fillFn = useServerFn(sheetsAiFill);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const firstFree = useMemo(() => fillTargetColumn(range, read), [range]);
+  const firstFree = useMemo(() => fillTargetColumn(range, holds), [range]);
   const [target, setTarget] = useState(colLetters(firstFree));
   const [instruction, setInstruction] = useState("");
   const [trial, setTrial] = useState<{ row: number; input: string; output: string }[] | null>(null);
@@ -65,25 +68,32 @@ export function AiFillDialog({
   const targetCol = /^[A-Z]{1,3}$/i.test(target.trim())
     ? colIndex(target.trim().toUpperCase())
     : -1;
+  const targetName = target.trim().toUpperCase();
   const inputOf = (r: number) => {
     const parts: string[] = [];
     for (let c = range.c0; c <= range.c1; c++) parts.push(read(r, c));
     return parts.filter(Boolean).join(" | ");
   };
-  // Rows with an input; those whose target already holds an answer are examples.
-  const { plan, examples } = useMemo(() => {
+  // Rows with an input. One whose target cell holds anything is left as it is,
+  // and what was typed there is an example for the rest.
+  const { plan, examples, kept, formulas } = useMemo(() => {
     const plan: FillPlan = [];
     const examples: { input: string; output: string }[] = [];
-    if (targetCol < 0) return { plan, examples };
+    let kept = 0;
+    let formulas = 0;
+    if (targetCol < 0) return { plan, examples, kept, formulas };
     for (let r = range.r0; r <= range.r1; r++) {
+      const held = holds(r, targetCol);
+      if (held.startsWith("=")) formulas++;
       const input = inputOf(r);
       if (!input) continue;
-      const done = read(r, targetCol);
-      if (done) {
-        if (examples.length < 10) examples.push({ input, output: done });
+      if (held) {
+        kept++;
+        if (examples.length < 10 && !held.startsWith("="))
+          examples.push({ input, output: read(r, targetCol) });
       } else plan.push({ row: r, input });
     }
-    return { plan, examples };
+    return { plan, examples, kept, formulas };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [range, targetCol]);
 
@@ -109,6 +119,8 @@ export function AiFillDialog({
       return 'Say what to do with each value, e.g. "the company\'s country" or "positive, negative or neutral"';
     if (targetCol < 0) return "The target is a column letter, such as F";
     if (inside) return "Write into a column outside the selection, so the inputs stay as they are";
+    if (formulas)
+      return `Column ${targetName} holds formulas, which this would write between. Column ${colLetters(firstFree)} is free`;
     if (!plan.length)
       return "Every selected row either has nothing to work from or already has an answer";
     if (plan.length > maxRows)
@@ -132,6 +144,12 @@ export function AiFillDialog({
     }
   };
 
+  // Only into cells that are still empty: somebody else may have typed there.
+  const write = (answers: { row: number; value: string }[]) => {
+    const free = answers.filter((a) => holds(a.row, targetCol) === "");
+    if (free.length) onWrite(targetCol, free);
+  };
+
   const runAll = async () => {
     const p = check();
     if (p) return setProblem(p);
@@ -148,11 +166,11 @@ export function AiFillDialog({
         batch.forEach((x, k) => answers.push({ row: x.row, value: out[k] ?? "" }));
         setProgress({ done: answers.length, total: plan.length });
       }
-      if (answers.length) onWrite(targetCol, answers);
+      write(answers);
       onClose();
     } catch (e) {
       // What came back before the failure is kept.
-      if (answers.length) onWrite(targetCol, answers);
+      write(answers);
       setProblem(
         `${(e as Error).message}${answers.length ? ` (${answers.length} rows were filled before it stopped)` : ""}`,
       );
@@ -172,7 +190,12 @@ export function AiFillDialog({
             From {colLetters(range.c0)}
             {range.c1 > range.c0 ? `–${colLetters(range.c1)}` : ""}, rows {range.r0 + 1}–
             {range.r1 + 1}: {plan.length} to fill
-            {examples.length ? `, ${examples.length} already answered (used as examples)` : ""}.
+            {kept
+              ? `, ${kept} left as ${kept === 1 ? "it is" : "they are"}${
+                  examples.length ? ` (${examples.length} given to the model as examples)` : ""
+                }`
+              : ""}
+            .
             <span className="mt-1 block text-xs" data-testid="ai-fill-model">
               Model:{" "}
               <span className="font-mono">
@@ -217,6 +240,27 @@ export function AiFillDialog({
               }}
             />
           </div>
+          {(formulas > 0 || kept > 0) && !inside && targetCol !== firstFree && (
+            <p
+              className="text-xs text-amber-700 dark:text-amber-400"
+              data-testid="ai-fill-taken"
+              role="status"
+            >
+              {formulas > 0
+                ? `Column ${targetName} holds formulas. `
+                : `Column ${targetName} already holds ${kept} value${kept === 1 ? "" : "s"}, which stay${kept === 1 ? "s" : ""} as ${kept === 1 ? "it is" : "they are"}. `}
+              <button
+                type="button"
+                className="underline"
+                onClick={() => {
+                  setTarget(colLetters(firstFree));
+                  setTrial(null);
+                }}
+              >
+                Use column {colLetters(firstFree)}
+              </button>
+            </p>
+          )}
           {trial && (
             <div className="rounded border border-border" data-testid="ai-fill-trial">
               <p className="border-b border-border px-2 py-1 text-xs text-muted-foreground">

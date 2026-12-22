@@ -142,11 +142,14 @@ function requirePrivateDefault(): boolean {
 export const getPrivateConnectivityDefaults = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async () => {
-    const { bedrockAppRoleAllowed } = await import("./adapters/bedrock.server");
+    const { bedrockAppRoleAllowed, bedrockInstanceRegion } =
+      await import("./adapters/bedrock.server");
     return {
       requirePrivateDefault: requirePrivateDefault(),
       /** A Bedrock connection may leave its keys empty and use this deployment's role. */
       bedrockAppRole: bedrockAppRoleAllowed(),
+      /** The region Bedrock is already connected in for everyone, or null. */
+      bedrockRegion: bedrockInstanceRegion(),
     };
   });
 

@@ -281,6 +281,28 @@ describe("the prompts say what the loop relies on", () => {
     expect(p.userPrompt).toContain("headline");
   });
 
+  it("check: the reviewer is told every table, so none is called missing over a query that read it", () => {
+    // FOUND BY THE TEST TEAM (2026-12-22): "saas_sales is not among the
+    // available tables", over rows that had just come from it.
+    const p = buildCheckPrompt({
+      question: "revenue?",
+      steps: [{ goal: "g1", sql: "SELECT 1 FROM saas_sales", facts: "1 row" }],
+      dates: "TODAY: 2026-12-22. orders.day runs 2025-01-01 to 2025-12-31.",
+      tables: ["orders", "saas_sales"],
+    });
+    expect(p.systemPrompt).toContain("TABLES THIS ANALYST CAN READ: orders, saas_sales.");
+    expect(p.systemPrompt).toContain("never say that one is missing");
+    const many = buildCheckPrompt({
+      question: "q",
+      steps: [{ goal: "g", facts: "f" }],
+      tables: Array.from({ length: 250 }, (_, i) => `t${i}`),
+    });
+    expect(many.systemPrompt).toContain("t199, and 50 more.");
+    expect(readFileSync("src/lib/aiAnalyst.ts", "utf8")).toContain(
+      "tables: args.datasets.map((d) => d.name),",
+    );
+  });
+
   it("check: a scored step names the model's columns, and the reviewer is told they exist in no table", () => {
     // Measured live: the reviewer "corrected" a scored step with
     // `SELECT order_id, prediction, probability, …` and the rewrite died on

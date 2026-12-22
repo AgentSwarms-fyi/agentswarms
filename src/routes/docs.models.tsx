@@ -106,7 +106,7 @@ function ModelsPage() {
           [
             <C key="e">bedrock</C>,
             "Amazon Bedrock",
-            "AWS credentials + region. Use when data must stay in your AWS account.",
+            "AWS credentials + region, or this deployment's own AWS role with no keys. Use when data must stay in your AWS account.",
           ],
           [<C key="f">azure_openai</C>, "Azure OpenAI", "Endpoint + deployment name + key"],
           [<C key="g">oci_genai</C>, "OCI Generative AI", "Oracle Cloud tenancy credentials"],
@@ -253,6 +253,35 @@ function ModelsPage() {
         model is <C>prod-chat</C>. A wrong value here comes back as a 404 from Azure, which reads
         like the endpoint is wrong.
       </Callout>
+
+      <H3 id="bedrock-by-itself">Bedrock with nothing to connect</H3>
+      <P>
+        Installed on AWS from <C>deploy/aws/terraform</C>, the app starts with Amazon Bedrock
+        connected for everyone, called with the deployment&apos;s own AWS role. Integrations shows{" "}
+        <strong>Connected by this deployment</strong> and the region, and every model picker
+        (agents, chat, swarms, the analyst, Sheets, notebooks) lists the models that region offers,
+        read from AWS rather than from a fixed list. Elsewhere, set <C>BEDROCK_USE_APP_ROLE</C> and
+        a region.
+      </P>
+      <UL>
+        <li>
+          Usage is billed to the deployment&apos;s AWS account. Limit who may use which model with
+          the <DocLink to="/docs/iam">model rules</DocLink>.
+        </li>
+        <li>
+          A person who connects Bedrock with their own keys uses those instead, and their own
+          account.
+        </li>
+        <li>
+          The platform&apos;s default model does not change by itself. On an install with Bedrock
+          only, an administrator picks one under{" "}
+          <strong>Admin → Developer runtime → AI services → Default model</strong>.
+        </li>
+        <li>
+          AWS asks an account to open some models once before their first call; see{" "}
+          <DocLink to="/docs/self-hosting/aws">AWS</DocLink>.
+        </li>
+      </UL>
 
       <H3 id="private-connectivity">Private connectivity</H3>
       <P>

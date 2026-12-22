@@ -1194,6 +1194,8 @@ export function buildCheckPrompt(args: {
   catalog?: GovernedModelFields[];
   /** Today and the data's date ranges (describeDates). */
   dates?: string;
+  /** Every table this analyst can read. */
+  tables?: string[];
   /** Steps whose rows add up exactly to another step's figure (stepsThatAddUp). */
   addsUp?: StepsAddUp[];
 }): { systemPrompt: string; userPrompt: string } {
@@ -1234,6 +1236,15 @@ export function buildCheckPrompt(args: {
         .join("; ") +
       ". A step's goal may name a model; the SQL must still select FROM the underlying " +
       "table. Never rewrite a query to select from a model name."
+    : "";
+  // FOUND BY THE TEST TEAM (2026-12-22): the review called saas_sales "not
+  // among the available tables" over a query that had just read it. The only
+  // tables it was shown were those with a date range, at most eight of them.
+  const tables = args.tables ?? [];
+  const tablesExist = tables.length
+    ? `\n\nTABLES THIS ANALYST CAN READ: ${tables.slice(0, 200).join(", ")}${tables.length > 200 ? `, and ${tables.length - 200} more` : ""}. The date ranges name some of ` +
+      "them only. A step with no ENGINE ERROR ran, so its tables and columns exist: never say " +
+      "that one is missing or not available."
     : "";
   const stepBlocks = args.steps
     .map(
@@ -1300,6 +1311,7 @@ export function buildCheckPrompt(args: {
       "when two steps' figures disagree, say so in a note instead. Be specific in notes: " +
       "name the number or shape that concerns you. Never invent data. Judge dates against " +
       "TODAY and the data's own range below, never your own sense of the date." +
+      tablesExist +
       modelsAreNotTables +
       scoredRule +
       addsUpRule +
@@ -2706,6 +2718,7 @@ export async function runAnalystTurn(args: {
       })),
       catalog,
       dates,
+      tables: args.datasets.map((d) => d.name),
       addsUp: addsUpNow(),
     });
     let headline = 0;

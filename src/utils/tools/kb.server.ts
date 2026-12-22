@@ -6,6 +6,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { providerFetch } from "@/utils/ssrfGuard.server";
 import type { Database } from "@/integrations/supabase/types";
+import { matchUnindexed, searchTerms } from "@/lib/kbUnindexed";
 import { embedTexts } from "./embedding.server";
 import { pgvectorStore } from "@/utils/vector/pgvector.server";
 import { storeFor, storeKindForChoice, vectorStoreIsExternal } from "@/utils/vector/store.server";
@@ -399,6 +400,10 @@ export type RetrievalReport = {
   rerankOff?: string;
 };
 
+/** Which knowledge an agent is given. Also asked for ahead of time (sharedReads). */
+export const agentKnowledge = (sb: SupabaseClient<Database>, agentId: string) =>
+  sb.from("agents").select("knowledge_base_id, tools").eq("id", agentId).maybeSingle();
+
 export async function retrieveCitationsReport(opts: RetrievalOpts): Promise<RetrievalReport> {
   const { sb } = opts;
   // Every way this search fell short. A caller that gets [] with nothing in
@@ -414,11 +419,7 @@ export async function retrieveCitationsReport(opts: RetrievalOpts): Promise<Retr
   // 1) Resolve KB ids — agent's own + any extras passed by the caller.
   const agentKbIds: string[] = [];
   if (opts.agentId) {
-    const { data: agent, error: agentErr } = await sb
-      .from("agents")
-      .select("knowledge_base_id, tools")
-      .eq("id", opts.agentId)
-      .maybeSingle();
+    const { data: agent, error: agentErr } = await agentKnowledge(sb, opts.agentId);
     // A failed read of the agent's configuration is not "no knowledge base":
     // answered that way the search covered nothing and the model was told
     // the documents had no match.
@@ -713,7 +714,13 @@ export async function retrieveCitationsReport(opts: RetrievalOpts): Promise<Retr
     // brute-force scan more rows.
     const KEYWORD_SCAN_CAP = 5000;
     const KEYWORD_PAGE = 1000;
-    type DocRow = { id: string; name: string; content: string | null; knowledge_base_id: string };
+    type DocRow = {
+      id: string;
+      name: string;
+      content: string | null;
+      knowledge_base_id: string;
+      is_sample: boolean | null;
+    };
     // The checked pager: it reads the error of every page (this loop dropped
     // it and stopped, so a failed page was "no more documents"), advances by
     // what the server actually returned rather than KEYWORD_PAGE (db-max-rows
@@ -725,7 +732,7 @@ export async function retrieveCitationsReport(opts: RetrievalOpts): Promise<Retr
       () =>
         sb
           .from("knowledge_documents")
-          .select("id, name, content, knowledge_base_id, kb_chunks!left(id)")
+          .select("id, name, content, knowledge_base_id, is_sample, kb_chunks!left(id)")
           .in("knowledge_base_id", kbIds)
           .is("kb_chunks", null)
           .limit(1, { referencedTable: "kb_chunks" })
@@ -739,68 +746,33 @@ export async function retrieveCitationsReport(opts: RetrievalOpts): Promise<Retr
       );
     }
     if (pending.length > 0) {
-      const terms = Array.from(
-        new Set(
-          opts.query
-            .toLowerCase()
-            .replace(/[^a-z0-9\s]/g, " ")
-            .split(/\s+/)
-            .filter((t) => t.length >= 3 && !STOP.has(t)),
-        ),
-      );
+      // A sample is indexed by its first search, for the ones after it.
+      const samples = pending.filter((d) => d.is_sample && d.content?.trim()).map((d) => d.id);
+      if (opts.userId && samples.length > 0) {
+        const { indexSamplesOnUse } = await import("@/utils/kb/sampleIndexing.server");
+        void indexSamplesOnUse(samples, opts.userId);
+      }
+      const terms = searchTerms(opts.query, STOP);
       if (terms.length > 0) {
         const { data: kbs } = await sb.from("knowledge_bases").select("id, name").in("id", kbIds);
         const kbMap = new Map((kbs ?? []).map((k) => [k.id, k.name]));
-
-        type Scored = { doc: (typeof pending)[number]; score: number; snippet: string };
-        const scored: Scored[] = [];
-        for (const doc of pending) {
-          const content = (doc.content || "").trim();
-          if (!content) continue;
-          const lower = content.toLowerCase();
-          let score = 0;
-          let bestPos = -1;
-          let bestLocalHits = 0;
-          for (const term of terms) {
-            let from = 0;
-            let count = 0;
-            while (from < lower.length) {
-              const idx = lower.indexOf(term, from);
-              if (idx === -1) break;
-              count += 1;
-              const ws = Math.max(0, idx - SNIPPET_RADIUS);
-              const we = Math.min(lower.length, idx + SNIPPET_RADIUS);
-              let localHits = 0;
-              for (const t of terms) {
-                const found = lower.indexOf(t, ws);
-                if (found !== -1 && found < we) localHits += 1;
-              }
-              if (localHits > bestLocalHits) {
-                bestLocalHits = localHits;
-                bestPos = idx;
-              }
-              from = idx + term.length;
-            }
-            score += Math.min(count, 5);
-          }
-          if (score === 0) continue;
-          const center = bestPos >= 0 ? bestPos : 0;
-          const start = Math.max(0, center - SNIPPET_RADIUS);
-          const end = Math.min(content.length, center + SNIPPET_RADIUS);
-          const snippet =
-            (start > 0 ? "…" : "") +
-            content.slice(start, end).replace(/\s+/g, " ").trim() +
-            (end < content.length ? "…" : "");
-          scored.push({ doc, score, snippet });
-        }
-        scored.sort((a, b) => b.score - a.score);
-        keywordCits = scored.slice(0, topK).map((s, i) => ({
+        const found = pending
+          .flatMap((doc) => {
+            const match = matchUnindexed(doc.content ?? "", terms, SNIPPET_RADIUS);
+            return match ? [{ doc, match }] : [];
+          })
+          .sort((a, b) => b.match.terms - a.match.terms || b.match.score - a.match.score);
+        const most = found[0]?.match.terms ?? 0;
+        keywordCits = found.slice(0, topK).map(({ doc, match }, i) => ({
           index: i + 1,
-          documentId: s.doc.id,
-          documentName: s.doc.name,
-          knowledgeBaseId: s.doc.knowledge_base_id,
-          knowledgeBaseName: kbMap.get(s.doc.knowledge_base_id) ?? "Knowledge Base",
-          snippet: trimSnippet(s.snippet),
+          documentId: doc.id,
+          documentName: doc.name,
+          knowledgeBaseId: doc.knowledge_base_id,
+          knowledgeBaseName: kbMap.get(doc.knowledge_base_id) ?? "Knowledge Base",
+          snippet: (match.terms === most ? match.passages : match.excerpt).slice(
+            0,
+            PARENT_SNIPPET_MAX,
+          ),
         }));
       }
     }

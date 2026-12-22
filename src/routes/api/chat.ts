@@ -1,5 +1,5 @@
 import { auditEvent } from "@/utils/audit.server";
-import { providerFetch } from "@/utils/ssrfGuard.server";
+import { canCallModel, modelFetch } from "@/utils/providers/modelFetch.server";
 import { beginDecision } from "@/utils/provenance/decision.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
@@ -130,6 +130,26 @@ function getServerSupabase(authToken?: string) {
     }),
   );
 }
+
+type ServerSupabase = NonNullable<ReturnType<typeof getServerSupabase>>;
+
+// The reads a turn makes twice: ahead, and where they are used. One function
+// each, so both ask in the same words and the second finds the first's answer.
+const agentSettings = (sb: ServerSupabase, id: string) =>
+  sb
+    .from("agents")
+    .select("name, tools, n8n_webhook_url, temperature, max_tokens")
+    .eq("id", id)
+    .maybeSingle();
+const activeIntegration = (sb: ServerSupabase, type: "llm_gateway" | "n8n") =>
+  sb
+    .from("integrations")
+    .select("config, is_active")
+    .eq("type", type)
+    .eq("is_active", true)
+    .maybeSingle();
+const gatewayIntegration = (sb: ServerSupabase) => activeIntegration(sb, "llm_gateway");
+const n8nIntegration = (sb: ServerSupabase) => activeIntegration(sb, "n8n");
 
 /** A token was sent and it is not good: expired, revoked or not ours. */
 type CallerRefused = { refused: true };
@@ -349,6 +369,23 @@ function withMemoryUsedPreamble(
   });
 }
 
+/** Memory being written, by conversation. */
+const writingMemory = new Map<string, Promise<void>>();
+
+/**
+ * Write a turn's memory after the turn before it: two quick turns would
+ * otherwise fold the same messages into the summary at the same time.
+ */
+async function afterTurn(key: string, work: () => Promise<void>): Promise<void> {
+  const before = writingMemory.get(key) ?? Promise.resolve();
+  const mine = before.then(work).catch((e) => {
+    console.warn("[memory.post] failed:", e instanceof Error ? e.message : e);
+  });
+  writingMemory.set(key, mine);
+  await mine;
+  if (writingMemory.get(key) === mine) writingMemory.delete(key);
+}
+
 // Wrap the SSE stream so the assistant's accumulated text is fed into the
 // memory subsystem on completion: rolling-summary update (STM) + LTM
 // extraction. Best-effort — failures are logged, never surfaced to the user.
@@ -410,10 +447,17 @@ function withPostTurnMemory(
           }
         }
         if (textBuffer.trim()) consumeLine(textBuffer.trim());
-
-        // Post-turn memory work — must be awaited inside the request lifetime
-        // because Worker runtimes kill fire-and-forget promises after the
-        // response stream closes (same reason recordTrace awaits).
+      } catch (err) {
+        controller.error(err);
+        return;
+      }
+      // The answer is whole, so the turn is over for the person reading it.
+      // FOUND BY THE TEST TEAM ON AWS: a one-word reply took eight seconds to
+      // end after its last word. Writing memory asks a model, and the stream
+      // was held open for it. It runs on after the stream has closed: the app
+      // is a server of its own, and nothing stops the work when a reply ends.
+      controller.close();
+      await afterTurn(ctx.conversationId ?? ctx.agentId ?? ctx.userId, async () => {
         const sb = getServerSupabase(ctx.authToken);
         if (sb && assistantText.trim()) {
           if (wantsSTM && ctx.conversationId) {
@@ -446,11 +490,7 @@ function withPostTurnMemory(
             }
           }
         }
-      } catch (err) {
-        controller.error(err);
-        return;
-      }
-      controller.close();
+      });
     },
     cancel(reason) {
       reader.cancel(reason).catch(() => {});
@@ -484,6 +524,10 @@ type TraceContext = {
   promptText: string;
   promptTokensApprox: number;
   startedAt: number;
+  /** When the request arrived, the model was first asked, and text first came. */
+  receivedAt: number;
+  modelAskedAt?: number;
+  firstTextAt?: number;
   requestPayload?: Record<string, unknown>;
   /**
    * The answer as the trace row and the n8n webhook may keep it: with the
@@ -520,6 +564,7 @@ import { providerReportedCost } from "@/utils/observability/providerCost";
 import { CallerCheckFailed, checkFailed } from "@/utils/callerLookup.server";
 import { withNulSafeFetch } from "@/integrations/supabase/nulSafeFetch";
 import { earlyHeadersAfterMs, withEarlyHeaders } from "@/utils/http/earlyHeaders.server";
+import { readAhead, withSharedReads } from "@/utils/http/sharedReads.server";
 
 const DECISION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -762,6 +807,10 @@ async function recordTrace(opts: {
           model: trace.model,
           status,
           latency_ms: latencyMs,
+          // Both from the request's arrival. The first is this app's own
+          // work, the rest of the second the model's (and its tools').
+          before_model_ms: trace.modelAskedAt && trace.modelAskedAt - trace.receivedAt,
+          first_text_ms: trace.firstTextAt && trace.firstTextAt - trace.receivedAt,
           tokens_in: tokensIn,
           tokens_out: tokensOut,
           cost_usd: costUsd,
@@ -790,14 +839,12 @@ async function recordTrace(opts: {
   // Fire-and-forget: alert the user by email if they've crossed an alert
   // threshold or hit their monthly spend cap. Never throws.
   try {
-    const { checkAndNotifyBudget, checkAndNotifyGroupBudgets } =
-      await import("@/lib/email/budgetAlertTrigger.server");
-    void checkAndNotifyBudget(userId);
     // BOTH call sites, deliberately. There are two places that fire budget
     // alerts — here and recordGatewayUsage — and wiring only one is the exact
     // mistake made when the fail-open spend bug was fixed in budgetGuard and
     // left in this file.
-    void checkAndNotifyGroupBudgets(userId);
+    const { budgetAlertsSoon } = await import("@/lib/email/budgetAlertTrigger.server");
+    budgetAlertsSoon(userId);
   } catch (e) {
     console.error("[trace] budget alert check failed to load:", e);
   }
@@ -855,6 +902,7 @@ function withTraceTap(
       const delta =
         parsed.choices?.[0]?.delta?.content ?? parsed.choices?.[0]?.message?.content ?? "";
       if (typeof delta === "string") assistantText += delta;
+      if (delta) trace.firstTextAt ??= Date.now();
       const u = parsed.usage;
       if (u) {
         const tin = Number(u.prompt_tokens ?? u.input_tokens ?? 0);
@@ -992,6 +1040,7 @@ function withTraceTap(
 
 /** The chat turn itself; POST below may send its headers early (R481). */
 async function chatPost(request: Request): Promise<Response> {
+  const receivedAt = Date.now();
   try {
     const body = (await request.json()) as {
       messages: ChatMessage[];
@@ -1164,6 +1213,34 @@ async function chatPost(request: Request): Promise<Response> {
     }
     const userId = caller;
 
+    // Everything below reads what it needs when it needs it, and most of it
+    // needs nothing but the caller and the agent. Asked for here, all at once,
+    // it is there when its turn comes; one after another these reads were most
+    // of the wait before a chat's first word (and before a guardrail's refusal).
+    if (userId && authToken) {
+      const sb = getServerSupabase(authToken);
+      const { agentId } = body;
+      readAhead(
+        () => sb && getEffectiveModelRules(sb, userId),
+        () =>
+          resolveOpenAICompatTransport({
+            userId,
+            provider: (body.provider || "openrouter") as ProviderId,
+          }),
+        () => sb && gatewayIntegration(sb),
+        () => sb && n8nIntegration(sb),
+        () => (sb && agentId ? agentSettings(sb, agentId) : null),
+        () => (sb && agentId ? resolveMemoryConfig({ sb, agentId }) : null),
+        async () => {
+          if (!sb || !agentId) return;
+          const { agentKnowledge } = await import("@/utils/tools/kb.server");
+          await agentKnowledge(sb, agentId);
+        },
+        async () =>
+          (await import("@/utils/kms/keyStore.server")).supabaseKeyStore().memberships(userId),
+      );
+    }
+
     // A server-side run (scheduled swarm, workflow, embed, chat app) for an
     // account that is deleted but still recoverable spends nothing on its
     // behalf. A browser call cannot get here for one: its sessions were ended
@@ -1321,11 +1398,7 @@ async function chatPost(request: Request): Promise<Response> {
       let read: AgentConfigRead = null;
       if (sb) {
         try {
-          read = await sb
-            .from("agents")
-            .select("name, tools, n8n_webhook_url, temperature, max_tokens")
-            .eq("id", body.agentId)
-            .maybeSingle();
+          read = await agentSettings(sb, body.agentId);
         } catch (e) {
           read = failedRead(e);
         }
@@ -1528,12 +1601,7 @@ async function chatPost(request: Request): Promise<Response> {
           // rest in integrations.config — decrypt them server-side here.
           const { resolveIntegrationConfig } =
             await import("@/utils/providers/integrationConfig.server");
-          const { data: gw } = await sb
-            .from("integrations")
-            .select("config, is_active")
-            .eq("type", "llm_gateway")
-            .eq("is_active", true)
-            .maybeSingle();
+          const { data: gw } = await gatewayIntegration(sb);
           if (gw?.is_active && gw.config) {
             const { integrationHosts } = await import("@/utils/providers/integrationHosts");
             const cfg = (await resolveIntegrationConfig(
@@ -1558,12 +1626,7 @@ async function chatPost(request: Request): Promise<Response> {
               };
             }
           }
-          const { data: n8n } = await sb
-            .from("integrations")
-            .select("config, is_active")
-            .eq("type", "n8n")
-            .eq("is_active", true)
-            .maybeSingle();
+          const { data: n8n } = await n8nIntegration(sb);
           if (n8n?.is_active && n8n.config) {
             // In a chat the token goes only to this agent's webhook
             // (n8nNotify below), so that is its destination (R420).
@@ -1619,6 +1682,7 @@ async function chatPost(request: Request): Promise<Response> {
           body.messages.map((m) => messageText(m.content)).join("\n"),
       ),
       startedAt: Date.now(),
+      receivedAt,
       requestPayload: {
         provider,
         model,
@@ -1702,21 +1766,11 @@ async function chatPost(request: Request): Promise<Response> {
           },
         );
       }
-      // PII redaction in input — rewrite the last user message in
-      // place so the upstream LLM never sees the raw values.
       if (Object.keys(decision.redactions).length > 0) {
         guardedPrompt = decision.outboundText;
-        const last = [...body.messages].reverse().find((m) => m.role === "user");
-        if (last) {
-          if (typeof last.content === "string") {
-            last.content = decision.outboundText;
-          } else {
-            // Multi-part: redact only the text segments.
-            last.content = last.content.map((p) =>
-              p.type === "text" ? { ...p, text: decision.outboundText } : p,
-            );
-          }
-        }
+        // The message itself is redacted with the rest of the conversation,
+        // below, part by part. Here each of a message's parts was given the
+        // whole of it, so one with two documents went out as three copies.
         if (trace.requestPayload) {
           trace.requestPayload.guardrailRedactions = decision.redactions;
         }
@@ -2224,7 +2278,7 @@ async function chatPost(request: Request): Promise<Response> {
             ? [{ role: "system" as const, content: effectiveSystemPrompt }]
             : [];
 
-          const upstream = await providerFetch(transport.endpointUrl, {
+          const upstream = await modelFetch(transport, {
             method: "POST",
             headers: {
               Authorization: `Bearer ${transport.apiKey}`,
@@ -2303,7 +2357,7 @@ async function chatPost(request: Request): Promise<Response> {
             for (const img of imageInputs) {
               retryUserParts.push({ type: "image_url", image_url: { url: img.url } });
             }
-            const retry = await providerFetch(transport.endpointUrl, {
+            const retry = await modelFetch(transport, {
               method: "POST",
               headers: {
                 Authorization: `Bearer ${transport.apiKey}`,
@@ -2424,7 +2478,7 @@ async function chatPost(request: Request): Promise<Response> {
       // serve it.
       const wantsToolLoop =
         (allowList && allowList.length > 0) || deferredSkills.length > 0 || offerAsk;
-      if (transport && transport.apiKey && sbForTools && wantsToolLoop) {
+      if (transport && (transport.apiKey || transport.send) && sbForTools && wantsToolLoop) {
         const mergedConfigs = resolveToolConfigs();
         const resolved = await resolveAgentTools(
           {
@@ -2461,6 +2515,7 @@ async function chatPost(request: Request): Promise<Response> {
             streamChatWithTools({
               apiKey: tr.apiKey,
               model: m,
+              provider,
               systemPrompt: systemWithRouting || undefined,
               userMessages: providerMessages,
               tools: resolved.tools,
@@ -2480,6 +2535,7 @@ async function chatPost(request: Request): Promise<Response> {
               endpointUrl: tr.endpointUrl,
               extraHeaders: tr.extraHeaders,
               organizationId: tr.organizationId,
+              send: tr.send,
               onToolEvent: (e) => {
                 toolEvents.push(e);
                 if (trace.requestPayload) trace.requestPayload.toolEvents = toolEvents;
@@ -2491,6 +2547,7 @@ async function chatPost(request: Request): Promise<Response> {
               // kept running (and billing) to the last iteration.
               signal: request.signal,
             });
+          trace.modelAskedAt = Date.now();
           let upstreamWithTools = await callModel(model, transport);
           if (!upstreamWithTools.ok) {
             let t = await upstreamWithTools.text().catch(() => "");
@@ -2507,7 +2564,7 @@ async function chatPost(request: Request): Promise<Response> {
                       gateway: gatewayOverride,
                     }).catch(() => null)
                   : null;
-              if (d.ok && dTransport && (dTransport.apiKey || d.provider === "ollama")) {
+              if (d.ok && canCallModel(dTransport, d.provider)) {
                 modelFallback = {
                   from: `${provider}/${model}`,
                   reason: `${provider} does not know the model ${model}`,
@@ -2589,6 +2646,7 @@ async function chatPost(request: Request): Promise<Response> {
       }
 
       // No tools (or unsupported provider for tools) — plain stream.
+      trace.modelAskedAt = Date.now();
       const upstream = await streamWithProvider({
         userId,
         provider,
@@ -2684,9 +2742,12 @@ export const Route = createFileRoute("/api/chat")({
         // Behind CloudFront, a turn not answered by EARLY_HEADERS_AFTER_MS gets
         // its headers first, and its answer (or its error) as events (R481).
         const after = earlyHeadersAfterMs();
+        // What the turn's checks each look up (who is asking, their groups,
+        // the model rules, the provider's key) is read once between them.
+        const turn = withSharedReads(() => chatPost(request));
         return after === null
-          ? chatPost(request)
-          : withEarlyHeaders(chatPost(request), { afterMs: after, headers: corsHeaders });
+          ? turn
+          : withEarlyHeaders(turn, { afterMs: after, headers: corsHeaders });
       },
     },
   },

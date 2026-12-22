@@ -260,7 +260,7 @@ export const SWARM_TEMPLATES: SwarmTemplate[] = [
     title: "Support Copilot",
     tagline: "Router → KB retrieval → grounded answer → LLM judge → human approval",
     description:
-      "A production-shaped support assistant. An intelligent router sends each request down the right path; product questions are answered strictly from the knowledge base (with reranking, citation checks and PII guardrails), an LLM judge scores the draft for faithfulness, and anything low-confidence or sensitive waits for human approval before it goes out.",
+      "A production-shaped support assistant. An intelligent router sends each request down the right path; product questions are answered strictly from the knowledge base (with reranking, citation checks and PII guardrails), an LLM judge scores the draft for faithfulness, and anything low-confidence or sensitive waits, with its draft, for human approval before it goes out.",
     category: "Customer Support",
     exampleInput:
       "How does retrieval-augmented generation reduce hallucinations, and when should I use it instead of fine-tuning?",
@@ -284,9 +284,9 @@ export const SWARM_TEMPLATES: SwarmTemplate[] = [
           temperature: 0,
           routerPrompt:
             "Classify the customer's request and pick the single best route:\n" +
-            "- 'product' — a how-to, concept, or technical question answerable from product documentation.\n" +
+            "- 'product' — a question the documentation answers: a how-to, a concept, a technical question, or what a policy says (for example 'What is the return window for electronics?').\n" +
             "- 'account' — billing, login, or account-access issues.\n" +
-            "- 'sensitive' — refunds, legal, security, or anything risky a human must own.",
+            "- 'sensitive' — the customer wants something done that a person must decide: a refund or a return of their own, a legal claim, a security matter, or anything risky. Asking what a policy says is not sensitive.",
           inputs: ["input"],
         },
       },
@@ -417,6 +417,34 @@ export const SWARM_TEMPLATES: SwarmTemplate[] = [
         },
       },
       {
+        // FOUND BY THE TEST TEAM (2026-12-22): a sensitive request went to the
+        // approver as the customer's words and nothing else, so the person had
+        // the whole reply still to write. They now get one to check.
+        id: "escalation",
+        type: "agent",
+        position: { x: 580, y: 600 },
+        data: {
+          kind: "agent",
+          label: "Draft for approval",
+          avatar: "✍️",
+          provider: "openrouter",
+          model: FLASH,
+          temperature: 0.2,
+          systemPrompt:
+            "A colleague must decide this request before anything is sent. Draft the reply they can send or change. " +
+            "Search the knowledge base for the policy that applies, once, and use only what it says. " +
+            "Acknowledge the customer's request, say what the policy says when you found one, and say that a colleague is looking at it. " +
+            "Never grant, refuse or promise anything, and never invent a policy. " +
+            "After the reply, on a new line, write 'For the approver:' and in one or two sentences what they should check.",
+          inputs: ["input"],
+          outputVar: "escalation_draft",
+          knowledgeBaseId: SAMPLE_KB_ID,
+          enabledTools: ["kb_search"],
+          skillIds: ["sample:support-tone"],
+          guardrails: { blockPII: true, enableOutputFilters: true, contentSafetyLevel: "medium" },
+        },
+      },
+      {
         id: "approval",
         type: "approval",
         position: { x: 1140, y: 400 },
@@ -428,19 +456,17 @@ export const SWARM_TEMPLATES: SwarmTemplate[] = [
           approvalRisk: "medium",
           // `input` FIRST, and it is the one that is always set.
           //
-          // Three edges reach this node — router/"sensitive", gate/"no", and
-          // the account branch — and each sets a different variable. On the
-          // sensitive route NEITHER draft_answer nor account_reply exists,
-          // because both belong to branches that were skipped. gatherInputs
-          // then falls back to the previous node's output, which for that
-          // route is the ROUTER's output: the literal word "sensitive". The
-          // approver was being asked to approve the string "sensitive".
+          // Three edges reach this node — the sensitive branch, gate/"no", and
+          // the account branch — and each sets a different variable. The
+          // sensitive route once came straight from the router and set none of
+          // them: gatherInputs then falls back to the previous node's output,
+          // which was the literal word "sensitive", and the approver was asked
+          // to approve that.
           //
           // Listing the customer's own message means every route arrives with
-          // something real to approve: the request alone when it was escalated
-          // as sensitive, the request plus the draft when the judge was
-          // unsure, the request plus the account reply otherwise.
-          inputs: ["input", "draft_answer", "account_reply"],
+          // something real to approve: the request, and the draft its branch
+          // wrote for it.
+          inputs: ["input", "draft_answer", "account_reply", "escalation_draft"],
           outputVar: "approved_reply",
         },
       },
@@ -456,7 +482,7 @@ export const SWARM_TEMPLATES: SwarmTemplate[] = [
           // "yes" (draft_answer set) and the approval (approved_reply set) —
           // and the account branch reaches it THROUGH the approval, so its
           // reply would only ever have surfaced second-hand.
-          inputs: ["approved_reply", "draft_answer", "account_reply"],
+          inputs: ["approved_reply", "draft_answer", "account_reply", "escalation_draft"],
         },
       },
     ],
@@ -464,7 +490,8 @@ export const SWARM_TEMPLATES: SwarmTemplate[] = [
       baseEdge("e1", "in", "router"),
       labeledEdge("e2", "router", "retrieve", "product"),
       labeledEdge("e3", "router", "account", "account"),
-      labeledEdge("e4", "router", "approval", "sensitive"),
+      labeledEdge("e4", "router", "escalation", "sensitive"),
+      baseEdge("e12", "escalation", "approval"),
       baseEdge("e5", "retrieve", "answerer"),
       baseEdge("e6", "answerer", "judge"),
       baseEdge("e7", "judge", "gate"),
@@ -528,9 +555,16 @@ export const SWARM_TEMPLATES: SwarmTemplate[] = [
         watchFor: "Exactly one outgoing edge (yes or no) stays live.",
       },
       {
+        nodeId: "escalation",
+        title: "Step 7 — Draft for approval",
+        what: "A request a person must decide, such as a refund, gets a drafted reply that promises nothing, and a line on what to check.",
+        why: "The person decides either way; starting from a draft and the policy behind it takes them seconds instead of minutes.",
+        watchFor: "This branch runs only when the router chose sensitive.",
+      },
+      {
         nodeId: "approval",
-        title: "Step 7 — Human approval",
-        what: "Execution pauses. The approver sees the customer's message, with the drafted reply when there is one (a sensitive request arrives with none), and approves or rejects it. A rejection ends the run with nothing sent.",
+        title: "Step 8 — Human approval",
+        what: "Execution pauses. The approver sees the customer's message with the drafted reply, and approves or rejects it. A rejection ends the run with nothing sent.",
         why: "Human-in-the-loop is the safety valve for anything with real-world consequences.",
         watchFor:
           "The node turns amber and waits — open Pending approvals (the inbox icon at the top, left of the bell) to act.",
@@ -543,7 +577,7 @@ export const SWARM_TEMPLATES: SwarmTemplate[] = [
       },
       {
         nodeId: "out",
-        title: "Step 8 — Output",
+        title: "Step 9 — Output",
         what: "The approved (or auto-passed) reply is the final result of the run.",
         why: "A terminal output node is what your app or webhook reads when the swarm finishes.",
         watchFor: "Final output in the run panel at the bottom of the canvas.",

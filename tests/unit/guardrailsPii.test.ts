@@ -290,3 +290,115 @@ describe("compilePatterns actually calls the detector", () => {
     expect(evaluateInputGuardrails("aaa", g).allowed).toBe(false);
   });
 });
+
+// FOUND BY THE TEST TEAM (2026-12-22): an agent set to redact email addresses,
+// SSNs, cards and phone numbers sent the model a phone number whole. The
+// detector read groups of two to four digits, which is how one country writes.
+describe("a phone number as people write it", () => {
+  const phone = (s: string) => redactPII(s, ["phone"]);
+
+  for (const s of [
+    "+91 98765 43210",
+    "+919876543210",
+    "+91-98765-43210",
+    "+14155550132",
+    "+1 (415) 555-0132",
+    "+49 (0)30 12345678",
+    "415.555.0132",
+    "(415)555-0132",
+    "415-555-0132",
+    "555-0142",
+    "020 7946 0958",
+    "07700 900123",
+    "06 12 34 56 78",
+    "98765 43210",
+    "phone: 9876543210",
+    "Mobile number is 9876543210",
+    '"phone_number": "4155550132"',
+    "call me at 4155550132",
+  ]) {
+    it(`redacts all of ${s}`, () => {
+      const r = phone(`Reach me: ${s}, thanks`);
+      expect(r.counts.phone).toBe(1);
+      expect(r.text).not.toMatch(/\d/);
+      expect(r.text).toMatch(/thanks$/);
+    });
+  }
+
+  for (const s of [
+    "FAR 52.212-4(b) and 15.404-1 to 15.404-3",
+    "order 9876543210",
+    "invoice 0001234567",
+    "revenue 75000, 82000 and 91000",
+    "60000 80000 95000",
+    "between 60000-80000 units",
+    "2024 2025 2026",
+    "09-12-2024 10:30:45",
+    "192.168.10.24",
+    "version 10.0.19045.3208",
+    "$1,250,000.00",
+    "0.123456789012",
+    "ISBN 978-3-16-148410-0",
+    "telephony costs 1200000",
+    "the call centre took 1200000 calls",
+    "epoch 1734862200123",
+  ]) {
+    it(`leaves ${s} alone`, () => expect(phone(s).text).toBe(s));
+  }
+
+  it("with the other three beside it, as the team's message had them", () => {
+    const g = { ...DEFAULT_GUARDRAILS, piiMode: "redact" as const };
+    const d = evaluateInputGuardrails(
+      "Email priya.nair@example.com, phone +91 98765 43210, SSN 123-45-6789, card 4111 1111 1111 1111",
+      g,
+    );
+    expect(d.outboundText).toBe(
+      "Email [REDACTED_EMAIL], phone [REDACTED_PHONE], SSN [REDACTED_SSN], card [REDACTED_CARD]",
+    );
+  });
+
+  it("takes the whole of an address in any alphabet", () => {
+    expect(redactPII("an jürgen.müller@bücher.example, bitte", ["email"]).text).toBe(
+      "an [REDACTED_EMAIL], bitte",
+    );
+  });
+
+  it("reads a long unbroken string in no time", () => {
+    const started = Date.now();
+    for (const s of ["a.", "9", "0 ", "+1", "phone "]) redactPII(s.repeat(50_000), all);
+    expect(Date.now() - started).toBeLessThan(3_000);
+  });
+});
+
+// FOUND BY THE TEST TEAM: "FAR, federal acquisition" on one line was one topic,
+// comma and all, and the agent built on the FAR refused a question about it.
+describe("the topics an agent keeps to", () => {
+  const ask = (q: string, over: object) =>
+    evaluateInputGuardrails(q, { ...DEFAULT_GUARDRAILS, ...over });
+  const far = { allowedTopics: "FAR, federal acquisition\ncontracts" };
+
+  it("are read by line and by comma", () => {
+    for (const q of [
+      "Which FAR section covers advance payments?",
+      "How do acquisitions by a federal agency begin?",
+      "Who signs the contract?",
+    ])
+      expect(ask(q, far).allowed, q).toBe(true);
+    expect(ask("Is a loan fine?", { topicRestrictions: "politics, loan" }).allowed).toBe(false);
+  });
+
+  it("and a refusal says what to do about it", () => {
+    const d = ask("Who will win the election?", far);
+    expect(d.allowed).toBe(false);
+    expect(d.reason).toBe(
+      "This is outside this agent's allowed topics (FAR, federal acquisition, contracts). " +
+        "Name one of them in your question. The agent's owner can add topics under Guardrails.",
+    );
+  });
+
+  it("restricted ones are refused as written, not for sharing a word", () => {
+    const g = { topicRestrictions: "legal advice" };
+    expect(ask("Give me legal advice", g).allowed).toBe(false);
+    expect(ask("Is it legal to give advice on gardens?", g).allowed).toBe(true);
+  });
+});

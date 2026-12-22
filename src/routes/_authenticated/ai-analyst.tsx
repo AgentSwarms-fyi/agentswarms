@@ -109,6 +109,13 @@ import { usePageIntent } from "@/hooks/use-page-intent";
 
 import { supabase } from "@/integrations/supabase/client";
 
+import {
+  analystRunOf,
+  cutOffQuestion,
+  forgetQuestion,
+  startAnalystRun,
+  useAnalystRun,
+} from "@/lib/analystRuns";
 import { saveThread, threadById, threadsOf } from "@/lib/analystThreads";
 
 import { readPageIntent, type PageIntent } from "@/lib/pageIntent";
@@ -466,8 +473,33 @@ function AiAnalystPage() {
   const askedThreadRef = useRef(askedThread);
   askedThreadRef.current = askedThread;
   const [threadLoading, setThreadLoading] = useState(false);
-  const [liveTurn, setLiveTurn] = useState<AnalystTurn | null>(null);
-  const [busy, setBusy] = useState(false);
+  // What this analyst is working on is held outside the page, so it is here
+  // again after a look at another one (analystRuns.ts).
+  const run = useAnalystRun(user?.id, selectedId);
+  const liveTurn = run && run.threadId === (thread?.id ?? null) ? run.turn : null;
+  const [working, setBusy] = useState(false);
+  const busy = working || !!run;
+  // Read again when an analysis this page did not start has ended.
+  const [threadsAttempt, setThreadsAttempt] = useState(0);
+  const startedHere = useRef(false);
+  const hadRun = useRef<string | null>(null);
+  useEffect(() => {
+    const before = hadRun.current;
+    hadRun.current = run ? run.analystId : null;
+    if (!run && before && before === selectedId && !startedHere.current)
+      setThreadsAttempt((n) => n + 1);
+    if (!run) startedHere.current = false;
+  }, [run, selectedId]);
+  // What is on screen when a save comes back, which may be another analysis.
+  const onScreen = useRef<{ analyst: string | null; thread: string | null }>({
+    analyst: null,
+    thread: null,
+  });
+  onScreen.current = { analyst: selectedId, thread: thread?.id ?? null };
+  const [cutOff, setCutOff] = useState<string | null>(null);
+  useEffect(() => {
+    setCutOff(user?.id && selectedId && !run ? cutOffQuestion(user.id, selectedId) : null);
+  }, [user?.id, selectedId, run]);
   const [question, setQuestion] = useState("");
   const threadRef = useRef<HTMLDivElement | null>(null);
 
@@ -476,7 +508,6 @@ function AiAnalystPage() {
   // kept and hidden, which is worse than not keeping it.
   useEffect(() => {
     setThread(null);
-    setLiveTurn(null);
     setThreads([]);
     setThreadsOwner(null);
     if (!selectedId) return;
@@ -501,13 +532,15 @@ function AiAnalystPage() {
       const asked = askedThreadRef.current;
       const wanted =
         asked?.analyst === selectedId ? rows.find((t) => t.id === asked.thread) : undefined;
-      const first = wanted ?? rows[0];
+      // One being worked on is the one to come back to; a new one has no row yet.
+      const going = user?.id ? analystRunOf(user.id, selectedId) : null;
+      const first = wanted ?? (going ? rows.find((t) => t.id === going.threadId) : rows[0]);
       if (first) setThread(first);
     });
     return () => {
       live = false;
     };
-  }, [selectedId]);
+  }, [selectedId, threadsAttempt]);
 
   // Keep the newest content in view while a turn streams in.
   useEffect(() => {
@@ -631,6 +664,12 @@ function AiAnalystPage() {
   const persistTurns = useCallback(
     async (nextTurns: AnalystTurn[], titleFrom: string) => {
       if (!selected || !user?.id) return;
+      // A run can end after another analyst or analysis was opened: it is
+      // saved all the same, and what is on screen is left alone.
+      const showing = () =>
+        onScreen.current.analyst === selected.id &&
+        onScreen.current.thread === (thread?.id ?? null);
+      const listed = () => onScreen.current.analyst === selected.id;
       // Sealed by the server (R447). A thread that could not be read is not
       // saved over: what follows it starts a new one.
       if (thread && !thread.unreadable && thread.id !== "unsaved") {
@@ -642,7 +681,7 @@ function AiAnalystPage() {
         });
         if (error) toast.error(`The analysis ran but could not be saved: ${error.message}`);
         const updated = { ...thread, turns: nextTurns };
-        setThread(updated);
+        if (showing()) setThread(updated);
         setThreads((cur) => cur.map((t) => (t.id === updated.id ? updated : t)));
         return;
       }
@@ -654,14 +693,15 @@ function AiAnalystPage() {
       });
       if (error || !data) {
         toast.error(`The analysis ran but could not be saved: ${error?.message ?? "no row"}`);
-        setThread({ id: "unsaved", analyst_id: selected.id, title: titleFrom, turns: nextTurns });
+        if (showing())
+          setThread({ id: "unsaved", analyst_id: selected.id, title: titleFrom, turns: nextTurns });
       } else {
         const created = {
           ...data,
           turns: (data.turns ?? []) as unknown as AnalystTurn[],
         } as ThreadRow;
-        setThread(created);
-        setThreads((cur) => [created, ...cur]);
+        if (showing()) setThread(created);
+        if (listed()) setThreads((cur) => [created, ...cur]);
       }
     },
     [selected, user?.id, thread],
@@ -674,12 +714,17 @@ function AiAnalystPage() {
   // warehouse queries, two saved threads. One guard now covers every path.
   const askQuestion = useSingleFlight(async (raw: string) => {
     const q = raw.trim();
-    if (!q || busy || !selected) return;
+    if (!q || busy || !selected || !user?.id) return;
     const scope = await resolveScope();
     if (!scope) return;
 
     setQuestion("");
-    setBusy(true);
+    startedHere.current = true;
+    const going = startAnalystRun(user.id, {
+      analystId: selected.id,
+      threadId: thread?.id ?? null,
+      question: q,
+    });
     // One moment of the lake for the whole answer (R581): its steps, the
     // self-check's re-runs and its governed steps read the same snapshot, so
     // a total and the breakdown beside it cannot disagree over rows that
@@ -760,14 +805,13 @@ function AiAnalystPage() {
               };
             }
           : undefined,
-        onUpdate: setLiveTurn,
+        onUpdate: going.update,
       });
       // Persist the finished turn (including failures — the trace is the
       // record), then fold it into the rendered thread.
       await persistTurns([...(thread?.turns ?? []), trimTurnForStorage(turn)], q);
-      setLiveTurn(null);
     } finally {
-      setBusy(false);
+      going.end();
     }
   });
 
@@ -937,7 +981,7 @@ function AiAnalystPage() {
           turn,
           priorTurns: turns.slice(0, turnIndex),
           model: selected.model,
-          onUpdate: (t) => setLiveTurn(null) ?? void t,
+          onUpdate: () => undefined,
         });
         const next = turns.map((t, i) => (i === turnIndex ? trimTurnForStorage(rewritten) : t));
         await persistTurns(next, turn.question);
@@ -1199,7 +1243,6 @@ function AiAnalystPage() {
     if (listed) {
       setAskedThread(null);
       setThread(listed);
-      setLiveTurn(null);
       void recordOpened("analysis", listed.id);
       return;
     }
@@ -1214,7 +1257,6 @@ function AiAnalystPage() {
         return;
       }
       setThread({ ...data, turns: (data.turns ?? []) as unknown as AnalystTurn[] } as ThreadRow);
-      setLiveTurn(null);
       void recordOpened("analysis", data.id);
     });
     return () => {
@@ -1225,7 +1267,6 @@ function AiAnalystPage() {
   function newAnalysis() {
     // The next question starts a fresh thread; older threads stay stored.
     setThread(null);
-    setLiveTurn(null);
   }
 
   /**
@@ -1482,7 +1523,6 @@ function AiAnalystPage() {
                         const pick = threads.find((t) => t.id === id);
                         if (pick) {
                           setThread(pick);
-                          setLiveTurn(null);
                           void recordOpened("analysis", pick.id);
                         }
                       }}
@@ -1571,6 +1611,35 @@ function AiAnalystPage() {
                   This analysis cannot be read: {thread.unreadable}
                 </p>
               ) : null}
+              {cutOff && (
+                <div
+                  className="flex flex-wrap items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs"
+                  data-testid="analyst-cut-off"
+                >
+                  <span className="min-w-0 flex-1">
+                    This question stopped when the page was reloaded or closed: “{cutOff}”
+                  </span>
+                  <Button
+                    size="sm"
+                    className="h-7 text-xs"
+                    disabled={busy}
+                    onClick={() => void askQuestion(cutOff)}
+                  >
+                    Ask again
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 text-xs"
+                    onClick={() => {
+                      if (user?.id && selectedId) forgetQuestion(user.id, selectedId);
+                      setCutOff(null);
+                    }}
+                  >
+                    Dismiss
+                  </Button>
+                </div>
+              )}
               {threadLoading ? (
                 <p className="text-xs text-muted-foreground">Loading the last analysis…</p>
               ) : turnsToRender.length === 0 ? (

@@ -16,8 +16,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: { from: (t: string) => h.db!.from(t) },
 }));
 vi.mock("@/lib/email/budgetAlertTrigger.server", () => ({
-  checkAndNotifyBudget: async () => undefined,
-  checkAndNotifyGroupBudgets: async () => undefined,
+  budgetAlertsSoon: () => undefined,
 }));
 
 import { recordGatewayCall } from "@/utils/observability/recordGatewayUsage.server";

@@ -97,8 +97,8 @@ function SwarmsPatternsPage() {
         different tools or a different model. It is the cheapest way to make one agent stop being
         mediocre at four jobs. The bundled Support Copilot template has this shape: its product path
         retrieves from a knowledge base and has a judge score the answer before it goes out, an
-        account reply always waits for a person, and a sensitive request (refunds, legal, security)
-        goes to a person with no draft at all.
+        account reply always waits for a person, and a request a person must decide (a refund, a
+        legal or security matter) reaches them with a draft that promises nothing.
       </P>
       <P>
         <strong>Watch for</strong> routes that overlap. The router picks exactly one, so two

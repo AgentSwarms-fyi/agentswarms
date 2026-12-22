@@ -5,10 +5,10 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { loadDraft, saveDraft, clearDraft } from "@/lib/formDraft";
 import { supabase } from "@/integrations/supabase/client";
 import { listAgentMemoryItems, type MemoryItemView } from "@/utils/memory.functions";
-import { useInstanceDefaultModel } from "@/hooks/use-instance-default-model";
+import { loadInstanceStatus, useInstanceDefaultModel } from "@/hooks/use-instance-default-model";
 import { allowedProviders, isModelAllowedByRules, useMyModelRules } from "@/hooks/use-iam";
 import { useOllamaModels } from "@/hooks/use-ollama-models";
-import { useProviderModels } from "@/hooks/use-provider-models";
+import { loadProviderModels, useProviderModels } from "@/hooks/use-provider-models";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -431,7 +431,7 @@ const PROVIDERS = [
   { value: "groq", label: "Groq (LPU inference)" },
   { value: "openrouter", label: "OpenRouter" },
   { value: "ollama", label: "Ollama (local)" },
-  { value: "bedrock", label: "AWS Bedrock (your account)" },
+  { value: "bedrock", label: "AWS Bedrock" },
   { value: "vertex", label: "Google Vertex AI (your account)" },
   { value: "anthropic", label: "Anthropic direct (your API key)" },
   { value: "azure_openai", label: "Azure OpenAI (your deployment)" },
@@ -480,13 +480,9 @@ const MODEL_SUGGESTIONS: Record<string, string[]> = {
   ],
   grok: ["grok-4", "grok-3", "grok-3-mini", "grok-2-1212"],
   ollama: ["llama3.1", "mistral", "codellama", "mixtral"],
-  bedrock: [
-    "anthropic.claude-3-5-sonnet-20241022-v2:0",
-    "anthropic.claude-3-5-haiku-20241022-v1:0",
-    "anthropic.claude-3-opus-20240229-v1:0",
-    "meta.llama3-1-70b-instruct-v1:0",
-    "mistral.mistral-large-2407-v1:0",
-  ],
+  // Nothing by heart: what Bedrock offers differs by region, and an id that is
+  // right in one is refused in another. The region's own list is read.
+  bedrock: [],
   vertex: ["gemini-4-hydrogen", "gemini-3.5-flash", "gemini-2.5-flash-lite"],
   anthropic: [
     "claude-haiku-5-5",
@@ -820,6 +816,8 @@ export function AgentForm({
     provider?: string;
     baseUrl?: string;
   }>({ connected: false });
+  // Bedrock through this deployment's own AWS role, rather than keys of theirs.
+  const [bedrockIsInstance, setBedrockIsInstance] = useState(false);
   const [connectedProviders, setConnectedProviders] = useState<Set<string>>(
     new Set(["openrouter"]),
   );
@@ -978,12 +976,17 @@ export function AgentForm({
     // Discover which providers the user has actually connected, plus
     // whether an LLM Gateway is configured + active.
     (async () => {
-      const [{ data: creds }, { data: integ }] = await Promise.all([
+      const [{ data: creds }, { data: integ }, instance] = await Promise.all([
         supabase.from("provider_credentials").select("provider, is_active"),
         supabase.from("integrations").select("provider, type, is_active, config"),
+        loadInstanceStatus(),
       ]);
       // The same list the app warms model lists for (src/lib/connectedProviders.ts).
-      const connected = connectedLlmProviders(creds, integ);
+      const connected = connectedLlmProviders(creds, integ, instance);
+      setBedrockIsInstance(
+        !!instance?.bedrock &&
+          !creds?.some((r) => r.provider === "bedrock" && r.is_active !== false),
+      );
       const gw = integ?.find((r) => r.type === "llm_gateway" && r.is_active);
       if (gw?.config) {
         const config = gw.config as { provider?: string; base_url?: string };
@@ -1667,9 +1670,16 @@ export function AgentForm({
               value={provider}
               onValueChange={(v) => {
                 setProvider(v);
-                setModel(
-                  (v === "ollama" && ollamaLive.models[0]) || MODEL_SUGGESTIONS[v]?.[0] || "",
-                );
+                const first =
+                  (v === "ollama" && ollamaLive.models[0]) || MODEL_SUGGESTIONS[v]?.[0] || "";
+                setModel(first);
+                // No model known by heart for this one: the first it lists.
+                if (!first && v !== "ollama") {
+                  void loadProviderModels(v).then((list) => {
+                    const id = list.find((m) => isModelAllowedByRules(myModelRules, v, m.id))?.id;
+                    if (id) setModel((now) => now || id);
+                  });
+                }
               }}
             >
               <SelectTrigger aria-label="LLM provider">
@@ -1721,11 +1731,15 @@ export function AgentForm({
           {EXTERNAL_PROVIDERS.has(provider) && currentProviderConnected && (
             <div className="rounded-md border border-primary/30 bg-primary/5 p-3 text-xs space-y-1">
               <p className="font-medium text-primary flex items-center gap-1">
-                <Shield className="h-3 w-3" /> Using your own credentials
+                <Shield className="h-3 w-3" />{" "}
+                {provider === "bedrock" && bedrockIsInstance
+                  ? "Connected by this deployment"
+                  : "Using your own credentials"}
               </p>
               <p className="text-muted-foreground">
-                Calls go to your account. Credentials are encrypted at rest and never exposed in
-                exports.
+                {provider === "bedrock" && bedrockIsInstance
+                  ? "Calls use the app's own AWS role and are billed to the AWS account it runs in. The models listed are the ones its region offers."
+                  : "Calls go to your account. Credentials are encrypted at rest and never exposed in exports."}
               </p>
             </div>
           )}
@@ -2682,9 +2696,9 @@ export function AgentForm({
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="space-y-2">
-                <Label>Allowed topics (one per line)</Label>
+                <Label>Allowed topics</Label>
                 <Textarea
-                  aria-label="Allowed topics (one per line)"
+                  aria-label="Allowed topics"
                   rows={3}
                   value={guardrails.allowedTopics}
                   onChange={(e) => updateGuardrail("allowedTopics", e.target.value)}
@@ -2692,13 +2706,14 @@ export function AgentForm({
                   placeholder={"customer support\nproduct information\ntechnical help"}
                 />
                 <p className="text-xs text-muted-foreground">
-                  Leave empty to allow all topics. Agent will decline off-topic requests.
+                  One per line, or separated by commas. A message has to name one of them, so list
+                  the words people use (for example contract, payment). Leave empty to allow all.
                 </p>
               </div>
               <div className="space-y-2">
-                <Label>Restricted topics (one per line)</Label>
+                <Label>Restricted topics</Label>
                 <Textarea
-                  aria-label="Restricted topics (one per line)"
+                  aria-label="Restricted topics"
                   rows={3}
                   value={guardrails.topicRestrictions}
                   onChange={(e) => updateGuardrail("topicRestrictions", e.target.value)}
@@ -2706,7 +2721,7 @@ export function AgentForm({
                   placeholder={"politics\nmedical advice\nlegal advice"}
                 />
                 <p className="text-xs text-muted-foreground">
-                  Topics the agent must refuse to discuss.
+                  One per line, or separated by commas. A message that names one is refused.
                 </p>
               </div>
             </CardContent>

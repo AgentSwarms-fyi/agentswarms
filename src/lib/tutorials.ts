@@ -244,7 +244,7 @@ export const TUTORIALS: Tutorial[] = [
       {
         id: "run",
         title: "Run it on a billing question",
-        how: "Ask a billing question, such as “I was charged twice this month. What should I do?”, and choose Run. The account assistant drafts a reply, then the run stops before sending it. (Ask for a refund and it goes to a person with no draft.)",
+        how: "Ask a billing question, such as “I was charged twice this month. What should I do?”, and choose Run. The account assistant drafts a reply, then the run stops before sending it. (A refund request stops there too, with a draft that promises nothing.)",
         link: { to: "/swarms" },
         cta: "Open Agent Swarms",
       },

@@ -84,15 +84,52 @@ export type RecordGatewayCallArgs = {
    * on the instance default instead (providers/defaultModel.server).
    */
   modelFallback?: { from: string; reason: string } | null;
-  // Which backend actually served the call. Defaults to "openrouter" since
-  // that's the shared default provider for all internal/background calls;
-  // pass the real provider id when a caller knows it (e.g. "openai" for
-  // embeddings).
+  // Which backend actually served the call. Without it the model's own prefix
+  // says ("bedrock/…", servedBy), else "openrouter", the shared default
+  // provider for internal and background calls. Pass the real provider id when
+  // a caller knows it (e.g. "openai" for embeddings).
   provider?: string;
 };
 
 function tokensFromText(t?: string): number {
   return approxTokens(t);
+}
+
+/**
+ * Providers whose id is never the publisher in an OpenRouter model id, so a
+ * "provider/model" string that starts with one names who served the call.
+ * "openai/gpt-4o" does not: that is OpenRouter's own name for it too.
+ */
+const NAMES_ITS_PROVIDER = new Set([
+  "openrouter",
+  "bedrock",
+  "vertex",
+  "azure_openai",
+  "oci_genai",
+  "claude_aws",
+  "gemini",
+  "grok",
+  "groq",
+  "ollama",
+  "vllm",
+]);
+
+/**
+ * Who served a call, and its model there.
+ *
+ * FOUND CONNECTING BEDROCK. Most surfaces hand over "provider/model" and no
+ * provider, and the call was then recorded as OpenRouter's, whose prices know
+ * no such model: it cost nothing on paper, and the monthly budget never saw it.
+ */
+export function servedBy(model: string, provider?: string): { provider: string; model: string } {
+  if (provider) return { provider, model };
+  const slash = model.indexOf("/");
+  const prefix = slash > 0 ? model.slice(0, slash) : "";
+  const rest = model.slice(slash + 1);
+  // "openrouter/free" is a model of OpenRouter's; "openrouter/google/…" names it twice.
+  if (!NAMES_ITS_PROVIDER.has(prefix) || (prefix === "openrouter" && !rest.includes("/")))
+    return { provider: "openrouter", model };
+  return { provider: prefix, model: rest };
 }
 
 export async function recordGatewayCall(args: RecordGatewayCallArgs): Promise<void> {
@@ -108,10 +145,10 @@ export async function recordGatewayCall(args: RecordGatewayCallArgs): Promise<vo
     // recorded llm_provider and the price lookup ignored it, so the same model
     // cost the same on Bedrock, on Anthropic direct and through OpenRouter's
     // margin — three different numbers in reality.
-    const provider = args.provider ?? "openrouter";
+    const { provider, model } = servedBy(args.model, args.provider);
     const priced = priceCall({
       provider,
-      model: args.model,
+      model,
       kind,
       tokensIn,
       tokensOut,
@@ -166,7 +203,7 @@ export async function recordGatewayCall(args: RecordGatewayCallArgs): Promise<vo
       parent_trace_id: args.parentTraceId ?? null,
       agent_name: args.surface,
       llm_provider: provider,
-      llm_model: args.model,
+      llm_model: model,
       prompt: bodyText(args.promptText ? args.promptText.slice(0, 4000) : null),
       tokens_in: tokensIn,
       tokens_out: tokensOut,
@@ -190,13 +227,8 @@ export async function recordGatewayCall(args: RecordGatewayCallArgs): Promise<vo
     // them if they've crossed an alert threshold or hit the hard cap.
     // Must never block or throw — runs after every traced call.
     try {
-      const { checkAndNotifyBudget, checkAndNotifyGroupBudgets } =
-        await import("@/lib/email/budgetAlertTrigger.server");
-      void checkAndNotifyBudget(args.userId);
-      // Team caps warn on the same path. Enforcement for groups already
-      // existed; only the warning did not, so a team went from 0% to blocked
-      // with nobody told.
-      void checkAndNotifyGroupBudgets(args.userId);
+      const { budgetAlertsSoon } = await import("@/lib/email/budgetAlertTrigger.server");
+      budgetAlertsSoon(args.userId);
     } catch (e) {
       console.error("[recordGatewayCall] budget alert check failed to load:", e);
     }

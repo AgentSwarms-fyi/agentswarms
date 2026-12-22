@@ -14,6 +14,9 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { AlertTriangle, Sparkles, Zap, KeyRound } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { isModelAllowedByRules, useMyModelRules } from "@/hooks/use-iam";
+import { loadInstanceStatus } from "@/hooks/use-instance-default-model";
+import { loadProviderModels } from "@/hooks/use-provider-models";
+import type { ProviderModelInfo } from "@/utils/providerModels.functions";
 import { PROVIDER_LABELS, PROVIDER_MODELS } from "@/utils/providers/types";
 import type { ProviderId } from "@/utils/providers/types";
 
@@ -60,18 +63,25 @@ export function ModelFallbackDialog({
   onPickModel,
 }: Props) {
   const [connectedProviders, setConnectedProviders] = useState<Set<ProviderId>>(new Set());
+  const [bedrockModels, setBedrockModels] = useState<ProviderModelInfo[]>([]);
   const [selected, setSelected] = useState<FallbackChoice | null>(null);
 
   useEffect(() => {
     if (!open) return;
     setSelected(null);
     (async () => {
-      const { data } = await supabase.from("provider_credentials").select("provider, is_active");
+      const [{ data }, instance] = await Promise.all([
+        supabase.from("provider_credentials").select("provider, is_active"),
+        loadInstanceStatus(),
+      ]);
       const set = new Set<ProviderId>();
       (data || []).forEach((row) => {
         if (row.is_active) set.add(row.provider as ProviderId);
       });
+      if (instance?.bedrock) set.add("bedrock");
       setConnectedProviders(set);
+      // What Bedrock offers differs by region, so it is asked rather than listed here.
+      if (set.has("bedrock")) setBedrockModels(await loadProviderModels("bedrock"));
     })();
   }, [open]);
 
@@ -100,14 +110,18 @@ export function ModelFallbackDialog({
     const out: { provider: ProviderId; model: string; label: string }[] = [];
     (Object.keys(PROVIDER_MODELS) as Array<keyof typeof PROVIDER_MODELS>).forEach((p) => {
       if (!connectedProviders.has(p as ProviderId)) return;
-      PROVIDER_MODELS[p].forEach((m) => {
+      const models =
+        p === "bedrock"
+          ? bedrockModels.map((m) => ({ id: m.id, label: m.name ?? m.id }))
+          : PROVIDER_MODELS[p];
+      models.forEach((m) => {
         if (failedProvider === p && failedModel === m.id) return;
         if (!isModelAllowedByRules(modelRules, p as ProviderId, m.id)) return;
         out.push({ provider: p as ProviderId, model: m.id, label: m.label });
       });
     });
     return out;
-  }, [connectedProviders, failedProvider, failedModel, modelRules]);
+  }, [connectedProviders, bedrockModels, failedProvider, failedModel, modelRules]);
 
   /**
    * True when policy removed every option, as opposed to there being none.

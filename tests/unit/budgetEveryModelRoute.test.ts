@@ -124,7 +124,7 @@ function sources(dir: string): string[] {
 // A model is called on someone's behalf: a transport resolved, a provider
 // stream, the operator's OpenRouter endpoint, or the JSON helper.
 const MODEL_CALL =
-  /resolveOpenAICompatTransport\(|streamWithProvider\(|fetch\(OPENROUTER_CHAT_URL|providerFetch\(transport\.endpointUrl|llmJsonServer\(|openAICompatChatStream\(/;
+  /resolveOpenAICompatTransport\(|streamWithProvider\(|fetch\(OPENROUTER_CHAT_URL|modelFetch\(transport|llmJsonServer\(|openAICompatChatStream\(/;
 const BUDGET = /budgetRefusal\(|getBudgetDecision\(/;
 
 describe("no route spends without asking the budget", () => {
@@ -189,7 +189,7 @@ describe("no route spends without asking the budget", () => {
     const body = src.slice(src.indexOf("export async function llmJsonServer("));
     const asked = body.indexOf("await budgetRefusal(userId, costScope)");
     expect(asked).toBeGreaterThan(-1);
-    expect(asked).toBeLessThan(body.indexOf("await providerFetch("));
+    expect(asked).toBeLessThan(body.indexOf("await modelFetch("));
     expect(body).toMatch(
       /if \(overBudget\) return \{ ok: false, status: 402, error: overBudget \};/,
     );

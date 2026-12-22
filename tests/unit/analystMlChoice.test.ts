@@ -160,7 +160,7 @@ describe("the choice is stored, offered, and enforced", () => {
   });
 
   it("names the analyst on every scoring call, and the server reads the choice under the caller's session", () => {
-    expect(route.match(/analystId: selected\.id,/g) ?? []).toHaveLength(2);
+    expect(route.match(/accessToken: token,\s*analystId: selected\.id,/g) ?? []).toHaveLength(2);
     expect(fns).toContain("async function analystAllowList(");
     expect(fns).toContain('.select("ml_model_names")');
     expect(

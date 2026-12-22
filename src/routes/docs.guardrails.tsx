@@ -196,14 +196,14 @@ act as (an? )?(unfiltered|jailbroken|DAN)`}</Code>
           [
             "Restricted topics",
             "empty",
-            "one per line, 2,000 characters",
+            "one per line or separated by commas, 2,000 characters",
             "A question containing any of them is refused, quoting the topic, before the model runs.",
           ],
           [
             "Allowed topics",
             "empty",
-            "one per line, 2,000 characters",
-            "The inverse: when set, a question containing none of them is refused. Much stricter; use for narrowly scoped agents.",
+            "one per line or separated by commas, 2,000 characters",
+            "The inverse: when set, a question holding the words of none of them, in any order, singular or plural, is refused, and told to name one. Much stricter; use for narrowly scoped agents.",
           ],
         ]}
       />

@@ -70,14 +70,13 @@ function EtlOperatingPage() {
 
       <H2 id="observability">Observability, logs, audit and IAM</H2>
       <P>
-        The Runs tab is the record: status, trigger, attempt count, pinned parameters, duration,
-        rows loaded and how many targets they went to, and the sandbox&apos;s output with secret
-        values scrubbed — <strong>streamed live</strong> while the run executes, so a long job
-        narrates itself instead of going dark until the end. A failed run also sends an alert, on by
-        default (see the Alerts card under{" "}
-        <DocLink to="/docs/etl/running#pipeline-settings">Settings fields</DocLink>) — a pipeline
-        that fails silently at 3am is the failure mode the runs table exists to prevent. Pipeline
-        creation, edits, deletion, run starts and outcomes are written to the{" "}
+        The Runs tab is the record: status, trigger, attempt count, pinned parameters, duration, the
+        rows each target got, and the sandbox&apos;s output with secret values scrubbed —{" "}
+        <strong>streamed live</strong> while the run executes, so a long job narrates itself instead
+        of going dark until the end. A failed run also sends an alert, on by default (see the Alerts
+        card under <DocLink to="/docs/etl/running#pipeline-settings">Settings fields</DocLink>) — a
+        pipeline that fails silently at 3am is the failure mode the runs table exists to prevent.
+        Pipeline creation, edits, deletion, run starts and outcomes are written to the{" "}
         <DocLink to="/docs/analytics">audit log</DocLink>; runs are server-written rows a client
         cannot forge or edit. Connections honour <DocLink to="/docs/iam">IAM</DocLink>: a connection
         shared with you works in a pipeline exactly as it does in BI, and the AI assist obeys your
@@ -122,7 +121,7 @@ function EtlOperatingPage() {
           ["Duration", "From start to finish, or so far."],
           [
             "Rows",
-            "Rows loaded, the number of ticks for a streaming run, and how many targets they went to.",
+            "Rows loaded and the number of ticks for a streaming run. With one target, its name; with several, how many rows each one got (three on the row, all of them when you point at it).",
           ],
           ["Error", "The last line of the error, in red, when the run failed."],
           [
@@ -131,7 +130,7 @@ function EtlOperatingPage() {
           ],
           [
             "Logs",
-            "Run logs: the sandbox's output with secret values scrubbed, refreshed every few seconds while the run is live, then the error under it.",
+            "Run logs: the sandbox's output with secret values scrubbed, refreshed every few seconds while the run is live, then the error under it. Before the first line it says what the run waits for: a free place, another try, or its sandbox starting, with the seconds so far.",
           ],
         ]}
       />

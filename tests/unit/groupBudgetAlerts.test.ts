@@ -9,7 +9,7 @@
 // rather than merely present.
 import { readFileSync } from "node:fs";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 const TRIGGER = readFileSync("src/lib/email/budgetAlertTrigger.server.ts", "utf8");
 const MIGRATION = readFileSync(
@@ -156,9 +156,13 @@ describe("it is wired to every path that records spend", () => {
       "src/routes/api/chat.ts",
     ]) {
       const src = readFileSync(f, "utf8");
-      expect(src, `${f} does not fire group alerts`).toContain("checkAndNotifyGroupBudgets");
-      expect(src, `${f} still fires only the personal alert`).toContain("checkAndNotifyBudget");
+      expect(src, `${f} does not fire the alerts`).toContain("budgetAlertsSoon(");
     }
+    // Which is both of them, the person's own cap and their teams'.
+    const soon = TRIGGER.slice(TRIGGER.indexOf("export function budgetAlertsSoon"));
+    expect(soon.slice(0, soon.indexOf("\n}"))).toMatch(
+      /void checkAndNotifyBudget\(userId\);[\s\S]*void checkAndNotifyGroupBudgets\(userId\);/,
+    );
   });
 
   it("cannot break the call that triggered it", () => {
@@ -167,11 +171,35 @@ describe("it is wired to every path that records spend", () => {
     expect(FN).toMatch(/try \{/);
     expect(FN).toMatch(/catch \(e\)/);
     expect(FN).toMatch(/checkAndNotifyGroupBudgets\] failed/);
-    for (const f of [
-      "src/utils/observability/recordGatewayUsage.server.ts",
-      "src/routes/api/chat.ts",
-    ]) {
-      expect(readFileSync(f, "utf8")).toMatch(/void checkAndNotifyGroupBudgets\(/);
+  });
+
+  it("checks once for a burst of calls, not once for each", async () => {
+    // A chat turn with tool rounds asked for a check per round, ten reads each.
+    vi.useFakeTimers();
+    const asked: string[] = [];
+    vi.doMock("@/integrations/supabase/client.server", () => ({
+      supabaseAdmin: {
+        from: (table: string) => {
+          asked.push(table);
+          throw new Error("stop here");
+        },
+      },
+    }));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const { budgetAlertsSoon } = await import("@/lib/email/budgetAlertTrigger.server");
+      for (let i = 0; i < 5; i++) budgetAlertsSoon("u1");
+      budgetAlertsSoon("u2");
+      expect(asked).toEqual([]);
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect(asked.filter((t) => t === "budget_settings")).toHaveLength(2);
+      budgetAlertsSoon("u1");
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect(asked.filter((t) => t === "budget_settings")).toHaveLength(3);
+    } finally {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+      vi.doUnmock("@/integrations/supabase/client.server");
     }
   });
 });

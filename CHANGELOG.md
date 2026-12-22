@@ -14,8 +14,67 @@ development branch and may be ahead of the latest tag.
 
 ## Unreleased
 
+### Added
+
+- **On AWS, Amazon Bedrock is connected from the start.** An install from `deploy/aws/terraform`
+  calls it with its own role, so there is no key to create or store, and every model list shows
+  what the region offers. Usage is billed to the deployment's AWS account, for everyone who can
+  sign in until a model rule limits it. The private endpoint costs about $15 a month in two zones:
+  `bedrock_private_endpoint = false` leaves it out, `enable_bedrock = false` leaves out all of it.
+  An administrator opens some models once in the Bedrock console (docs/deploy/AWS.md). Hong Kong
+  has no Bedrock.
+- Bedrock models work everywhere other providers' do, with tools and images: the analyst, Sheets,
+  dashboards, notebooks, swarms and the drafts. `BEDROCK_REGION` calls another region.
+- **AWS: alarms by e-mail and a dashboard**, for the database, the load balancer, the services and
+  the hosts. Confirm the first message AWS sends to the administrator's address, or none arrives.
+  At most about $5 a month; `monitoring = false` leaves them out.
+- **AWS: `scripts/power.sh` stops an install and starts it again**, on ECS and VMs, keeping its
+  data and its address.
+- AWS: when a zone has none of one machine type, the hosts take the next one
+  (`instance_type_fallbacks`). An existing EKS cluster keeps its one type until its node group is
+  replaced.
+- A chat turn's log line says how long the platform took before asking the model, and when the
+  first words went out.
+
+### Changed
+
+- **The Support Copilot template** answers a question about a policy from the knowledge base, where
+  it used to send any question with "return" or "refund" in it to a person. A request a person must
+  decide now reaches them with a draft that promises nothing.
+- A highly available AWS install starts at about $270 a month in us-east-1, from about $250, with
+  the Bedrock endpoint and the alarms.
+- The sample knowledge bases are indexed the first time they are searched.
+
 ### Fixed
 
+- **Personal data: phone numbers as most of the world writes them were not masked**, such as
+  `+91 98765 43210`, `+14155550132` or `415.555.0132`. They are now, as is an e-mail address with
+  letters outside English.
+- **Allowed and restricted topics separated by commas were read as one topic**, so an agent refused
+  the questions it was built for. A topic also matches its words in another order, and in singular
+  or plural.
+- A message that got no answer says why, in the chat, with *Edit message* and *Send again*. The
+  reason used to pass by in a corner, and *Save & resend* did nothing to an unchanged message.
+- **A chat turn reaches the model sooner.** The checks before it read the same few records up to
+  four times, one after another; they now read each once, side by side.
+- **Sheets: one proposal the assistant wrote badly lost all of them**, and showed raw JSON. Each is
+  read by itself, and one that cannot be read is named. The suggestions under the box ask a whole
+  question.
+- **Sheets: Fill with AI could choose a column of formulas and write between them.** It writes only
+  into empty cells, and offers a free column.
+- A search over documents not indexed yet sent 280 characters around one word. It sends a short
+  document whole, or a long one's best passages.
+- The progress of an index build ends with a count, also when it finished while the tab was away.
+- **The AI Analyst keeps a question while you open another page.** Coming back showed nothing of
+  it. A question cut off by a reload is offered again, and the tab asks before it closes on one.
+- The analyst's check of its own work called a table missing that the step had just read.
+- A pipeline run shows the rows each target got, and its log says what the run is waiting for
+  before the first line.
+- A running swarm step shows how long it has taken and what it is writing. A template's *Save my
+  copy* is a button beside its name, where nothing covers it.
+- AWS: `terraform destroy` and a first apply no longer fail on the order of permissions, image
+  copies work from Git Bash, and the app's server reaches Supabase inside the network on every
+  size, not out through the load balancer and back.
 - **The AI Analyst failed with "BI call failed (504)" on AWS without a domain.** CloudFront
   gives up on an answer that sends nothing for 60 seconds, and the analyst's calls sent nothing
   until the model had finished, which takes a reasoning model minutes. The model's answer was

@@ -14,6 +14,7 @@ import type { Database } from "@/integrations/supabase/types";
 import { STAGING_PREFIX } from "@/lib/datasetParse";
 import type { TutorialRows } from "@/lib/tutorialChecks";
 import { SHIPMENTS_TABLE, type TutorialId } from "@/lib/tutorials";
+import { bedrockInstanceRegion } from "@/utils/providers/adapters/bedrock.server";
 
 type Db = SupabaseClient<Database>;
 
@@ -288,7 +289,7 @@ export async function loadTutorialRows(
  * refuse it: a key added halfway through still counts.
  */
 export async function hasModelAccess(db: Db, userId: string): Promise<boolean> {
-  if (process.env.OPENROUTER_API_KEY?.trim()) return true;
+  if (process.env.OPENROUTER_API_KEY?.trim() || bedrockInstanceRegion()) return true;
   const [own, legacy] = await Promise.all([
     db
       .from("provider_credentials")

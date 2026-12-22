@@ -19,7 +19,7 @@ import {
 } from "@/utils/providers/credentials.server";
 import { chooseModel, instanceDefaultModel } from "@/utils/providers/defaultModel.server";
 import { isBiCompatProvider } from "@/utils/providers/modelChoice";
-import { providerFetch } from "@/utils/ssrfGuard.server";
+import { canCallModel, modelFetch } from "@/utils/providers/modelFetch.server";
 import { parseQaPairs, type QaPair } from "@/lib/kbRag";
 
 /** The model Q&A pairs are written with, and the connection that reaches it. */
@@ -43,7 +43,7 @@ export async function qaTarget(
       };
     }
     const t = await resolveOpenAICompatTransport({ userId, provider: c.provider });
-    if (!t || (!t.apiKey && c.provider !== "ollama")) {
+    if (!canCallModel(t, c.provider)) {
       return { ok: false, error: `${c.provider} is not connected for the document's owner.` };
     }
     return { ok: true, target: { transport: t, model: c.model } };
@@ -106,7 +106,7 @@ export async function generateQaPairs(
 
   let res: Response;
   try {
-    res = await providerFetch(transport.endpointUrl, {
+    res = await modelFetch(transport, {
       method: "POST",
       headers: {
         ...(transport.apiKey ? { Authorization: `Bearer ${transport.apiKey}` } : {}),

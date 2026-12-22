@@ -34,7 +34,30 @@ describe("the Support Copilot template is wired for every route it can take", ()
     expect(template).toBeTruthy();
     const labels = template.edges.filter((e) => e.source === "router").map((e) => e.label);
     expect(new Set(labels)).toEqual(new Set(["product", "account", "sensitive"]));
-    expect(template.edges.some((e) => e.source === "router" && e.target === "approval")).toBe(true);
+    const sensitive = template.edges.find((e) => e.source === "router" && e.label === "sensitive");
+    expect(sensitive?.target).toBe("escalation");
+    expect(template.edges.some((e) => e.source === "escalation" && e.target === "approval")).toBe(
+      true,
+    );
+  });
+
+  it("asks what a policy says of the documentation, not of a person", () => {
+    // FOUND BY THE TEST TEAM (2026-12-22): "What is the return window for
+    // electronics?" went to Human approval, because it says "return".
+    const prompt = nodeById("router").data.routerPrompt!;
+    expect(prompt).toMatch(/'product' — [^\n]*what a policy says/);
+    expect(prompt).toContain("Asking what a policy says is not sensitive.");
+  });
+
+  it("the sensitive route shows the approver a draft with the request", () => {
+    const out = gatherInputs(
+      nodeById("approval"),
+      { input: REQUEST, escalation_draft: "We have your request, and a colleague…" },
+      "unused",
+    );
+    expect(out).toContain(REQUEST);
+    expect(out).toContain("a colleague");
+    expect(nodeById("escalation").data.systemPrompt).toContain("Never grant, refuse or promise");
   });
 
   it("the sensitive route shows the approver the customer's request", () => {

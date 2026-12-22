@@ -145,7 +145,7 @@ describe("the readers of /api/chat", () => {
     const chat = readFileSync("src/routes/api/chat.ts", "utf8").replace(/\s+/g, " ");
     expect(chat).toContain("async function chatPost(request: Request): Promise<Response>");
     expect(chat).toContain(
-      "return after === null ? chatPost(request) : withEarlyHeaders(chatPost(request), { afterMs: after, headers: corsHeaders });",
+      "const turn = withSharedReads(() => chatPost(request)); return after === null ? turn : withEarlyHeaders(turn, { afterMs: after, headers: corsHeaders });",
     );
   });
 });

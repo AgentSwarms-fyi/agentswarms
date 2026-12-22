@@ -37,6 +37,8 @@ export type ManagedRunView = {
   nodeStatus: Record<string, NodeStatus>;
   nodeOutput: Record<string, string>;
   runningNodeIds: string[];
+  /** When each step that is running began, in ms. */
+  nodeStartedAt: Record<string, number>;
   finalOutput: string | null;
   error: string | null;
   tokensIn: number;
@@ -127,6 +129,7 @@ export async function startRun(params: StartRunParams): Promise<string> {
       nodeStatus,
       nodeOutput: {},
       runningNodeIds: [],
+      nodeStartedAt: {},
       finalOutput: null,
       error: null,
       tokensIn: 0,
@@ -211,12 +214,14 @@ function applyEvent(run: InternalRun, e: SwarmRunEvent) {
   const events = run.view.events.concat(e);
   const nodeStatus = { ...run.view.nodeStatus };
   const nodeOutput = { ...run.view.nodeOutput };
+  let { nodeStartedAt } = run.view;
   let { tokensIn, tokensOut, costUsd } = run.view;
   let state = run.view.state;
 
   switch (e.type) {
     case "node_start":
       run.runningNodeIds.add(e.nodeId);
+      nodeStartedAt = { ...nodeStartedAt, [e.nodeId]: Date.now() };
       nodeStatus[e.nodeId] = "running";
       break;
     case "node_done":
@@ -259,6 +264,7 @@ function applyEvent(run: InternalRun, e: SwarmRunEvent) {
     nodeStatus,
     nodeOutput,
     runningNodeIds: Array.from(run.runningNodeIds),
+    nodeStartedAt,
     tokensIn,
     tokensOut,
     costUsd,

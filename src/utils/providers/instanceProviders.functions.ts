@@ -10,13 +10,21 @@
 //
 // The key itself is server-side and must stay there, so the client cannot read
 // it — it can only ask whether one exists. That is all this returns: a boolean
-// and the default model id, never the key.
+// for each provider the instance itself connects, and the default model id,
+// never the key.
+//
+// Bedrock is the second such provider (asked for 2026-12-22). On AWS the app
+// has a role that may call it, so it is connected for everyone from the first
+// sign-in, and every picker lists it as it lists a provider of your own.
 import { createServerFn } from "@tanstack/react-start";
+import { bedrockInstanceRegion } from "@/utils/providers/adapters/bedrock.server";
 import { instanceDefaultModel } from "@/utils/providers/defaultModel.server";
 
 export type InstanceProviderStatus = {
   /** True when the deployment has an instance-wide OpenRouter key set. */
   openrouter: boolean;
+  /** True when the deployment calls Bedrock with its own AWS role. */
+  bedrock: boolean;
   /**
    * The instance default model every surface falls back to (Admin ->
    * Developer runtime -> AI services -> Default model; the built-in one until it is set).
@@ -35,6 +43,7 @@ export const getInstanceProviderStatus = createServerFn({ method: "GET" }).handl
     const d = await instanceDefaultModel();
     return {
       openrouter: Boolean(process.env.OPENROUTER_API_KEY),
+      bedrock: bedrockInstanceRegion() !== null,
       defaultModel: { provider: d.provider, model: d.model, spec: d.spec, source: d.source },
     };
   },

@@ -23,6 +23,7 @@ import {
   type OpenAICompatTransport,
 } from "@/utils/providers/credentials.server";
 import { isBiCompatProvider } from "@/utils/providers/modelChoice";
+import { canCallModel } from "@/utils/providers/modelFetch.server";
 import type { ProviderId } from "@/utils/providers/types";
 import { isModelAllowed } from "@/lib/iamRules";
 import { BUILTIN_DEFAULT_SPEC } from "@/lib/openrouterModels";
@@ -105,7 +106,7 @@ export async function modelUnavailable(
   const transport = await resolveOpenAICompatTransport({ userId, provider: t.provider }).catch(
     () => null,
   );
-  if (transport && (transport.apiKey || t.provider === "ollama")) return null;
+  if (canCallModel(transport, t.provider)) return null;
   if (await loadCredentialRowShared(userId, t.provider).catch(() => null)) return null;
   return {
     reason: "not_configured",
@@ -225,7 +226,7 @@ export async function openAiCompatTarget(
     };
   }
   const transport = await resolveOpenAICompatTransport({ userId, provider: c.provider });
-  if (!transport || (!transport.apiKey && c.provider !== "ollama")) {
+  if (!canCallModel(transport, c.provider)) {
     return { ok: false, error: `${c.provider} is not connected for this account.` };
   }
   return { ok: true, transport, model: c.model, spec: c.spec, fellBack: c.fellBack };

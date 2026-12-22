@@ -90,6 +90,8 @@ export const assistReplySchema = z.discriminatedUnion("type", [
     type: z.literal("answer"),
     text: z.string().max(4000),
     actions: z.array(assistActionSchema).max(10).optional(),
+    /** What the reply held that could not be read (assistReply.ts). */
+    unread: z.array(z.object({ what: z.string(), why: z.string() })).optional(),
   }),
 ]);
 export type AssistReply = z.infer<typeof assistReplySchema>;
@@ -100,30 +102,6 @@ export const assistMessageSchema = z.object({
   content: z.string().max(60_000),
 });
 export type AssistMessage = z.infer<typeof assistMessageSchema>;
-
-/**
- * The model's reply as a protocol object: the JSON it was asked for, found
- * even inside a code fence or prose; plain text becomes an answer.
- */
-export function parseAssistReply(text: string): AssistReply {
-  const trimmed = text.trim();
-  const candidates: string[] = [];
-  const fence = /```(?:json)?\s*([\s\S]*?)```/i.exec(trimmed);
-  if (fence) candidates.push(fence[1]);
-  candidates.push(trimmed);
-  const first = trimmed.indexOf("{");
-  const last = trimmed.lastIndexOf("}");
-  if (first >= 0 && last > first) candidates.push(trimmed.slice(first, last + 1));
-  for (const c of candidates) {
-    try {
-      const parsed = assistReplySchema.safeParse(JSON.parse(c));
-      if (parsed.success) return parsed.data;
-    } catch {
-      /* not JSON; try the next reading */
-    }
-  }
-  return { type: "answer", text: trimmed.slice(0, 4000) || "The assistant gave no answer." };
-}
 
 /** An action in plain words, for its card. */
 export function describeAction(a: AssistAction): string {
@@ -199,21 +177,38 @@ export function parseFillAnswer(text: string, n: number): { outputs: string[]; r
   return { outputs, read };
 }
 
+/** Typed answers a column may already hold and still be the one being filled. */
+const STARTED = 10;
+
 /**
  * The column Fill with AI writes into unless told otherwise: the first one
- * right of the selection that is not already full. FOUND IN R137: it took the
- * first EMPTY column, so a column where the person had typed a header and a
- * first answer or two, as Flash Fill has them do, was skipped, and those
- * answers were never used as examples.
+ * right of the selection that is empty, or where the person has typed the
+ * first answers. FOUND IN R137: it took the first EMPTY column, so a column
+ * where the person had typed a header and a first answer or two, as Flash
+ * Fill has them do, was skipped, and those answers were never used as examples.
+ * FOUND BY THE TEST TEAM (2026-12-22): it then took any column with a cell
+ * SHOWN empty, and a column of formulas shows one where its row has no data, so
+ * it offered to write among a workbook's Margin % formulas. It is told what
+ * the cells hold, a column with a formula in it is never taken, and typed cells
+ * are a start only when they are the first rows and few.
  */
 export function fillTargetColumn(
   range: { r0: number; r1: number; c1: number },
-  read: (row: number, col: number) => string,
+  holds: (row: number, col: number) => string,
 ): number {
+  const rows = range.r1 - range.r0 + 1;
   for (let c = range.c1 + 1; c < range.c1 + 50; c++) {
-    for (let r = range.r0; r <= range.r1; r++) if (read(r, c) === "") return c;
+    let first = 0;
+    while (first < rows && holds(range.r0 + first, c) !== "") first++;
+    if (first > STARTED || first > rows - first) continue;
+    let free = true;
+    for (let r = 0; r < rows && free; r++) {
+      const cell = holds(range.r0 + r, c);
+      free = r < first ? !cell.startsWith("=") : cell === "";
+    }
+    if (free) return c;
   }
-  return range.c1 + 1;
+  return range.c1 + 50;
 }
 
 /**

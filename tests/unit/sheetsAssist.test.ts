@@ -12,7 +12,6 @@ import {
   describeAction,
   fillTargetColumn,
   MAX_TOOL_CALLS,
-  parseAssistReply,
   parseFillAnswer,
 } from "@/lib/sheets/assist";
 import {
@@ -25,6 +24,7 @@ import { runTool, workbookContext } from "@/lib/sheets/assistRuntime";
 import { WorkbookEngine, type SheetDef, type TableResolver } from "@/lib/sheets/engine";
 import { PENDING, TABLE_PUSHDOWN } from "@/lib/sheets/formula/evaluate";
 import { GridTableResolver } from "@/lib/sheets/gridTableResolver";
+import { highlightColor, parseAssistReply } from "@/lib/sheets/assistReply";
 import { ASSIST_SYSTEM } from "@/utils/sheets/assistPrompt.server";
 
 // ── The protocol ──
@@ -45,6 +45,118 @@ describe("the model's replies", () => {
     const r = parseAssistReply(bad);
     expect(r.type).toBe("answer");
     expect("actions" in r && r.actions?.length).toBeFalsy();
+  });
+
+  it("keep their proposals when one word is not the protocol's (the test team's highlight)", () => {
+    const sent = String.raw`{"type":"answer","text":"Apply the proposal below to shade rows A2:O62.","actions":[{"kind":"highlight","sheet":"Sheet1","range":"A2:O62","formula":"=OR(TRIM($K2)=\"Returned\",TRIM($K2)=\"Cancelled\")","color":"light red"}]}`;
+    expect(parseAssistReply(sent)).toEqual({
+      type: "answer",
+      text: "Apply the proposal below to shade rows A2:O62.",
+      actions: [
+        {
+          kind: "highlight",
+          sheet: "Sheet1",
+          range: "A2:O62",
+          formula: '=OR(TRIM($K2)="Returned",TRIM($K2)="Cancelled")',
+          color: "red",
+        },
+      ],
+    });
+    expect(["#FFC7CE", "#ffeb9c", "#C6EFCE", "Amber", "blue"].map(highlightColor)).toEqual([
+      "red",
+      "yellow",
+      "green",
+      "yellow",
+      undefined,
+    ]);
+  });
+
+  it("are read for what they mean: nulls, numbers in quotes, cells described, a sheet in the range", () => {
+    const r = parseAssistReply(
+      JSON.stringify({
+        type: "answer",
+        text: "Done",
+        actions: [
+          {
+            kind: "new_sheet",
+            sheet: null,
+            name: "Summary",
+            values: [
+              ["Region", { formula: "=SUM(A1)" }],
+              ["West", null],
+            ],
+          },
+          { kind: "set_formula", cell: "'My sheet'!E2", formula: "=C2*D2", fill_to_row: "40" },
+          { kind: "add_chart", range: "A1:B9", chart: "Column chart", title: null },
+          { kind: "set_values", range: "A1:B1", values: ["Region", 3] },
+        ],
+      }),
+    );
+    expect(r).toEqual({
+      type: "answer",
+      text: "Done",
+      actions: [
+        {
+          kind: "new_sheet",
+          name: "Summary",
+          values: [
+            ["Region", "=SUM(A1)"],
+            ["West", null],
+          ],
+        },
+        { kind: "set_formula", sheet: "My sheet", cell: "E2", formula: "=C2*D2", fill_to_row: 40 },
+        { kind: "add_chart", range: "A1:B9", chart: "column" },
+        { kind: "set_values", range: "A1:B1", values: [["Region", 3]] },
+      ],
+    });
+  });
+
+  it("keep the good proposals and say which could not be read, never as JSON", () => {
+    const r = parseAssistReply(
+      JSON.stringify({
+        type: "answer",
+        text: "x".repeat(5000),
+        actions: [
+          { kind: "format", range: "A1:A9", number_format: "0.00" },
+          { kind: "highlight", range: "A1:A9" },
+          { kind: "drop_table" },
+        ],
+      }),
+    );
+    expect(r).toMatchObject({
+      actions: [{ kind: "format" }],
+      unread: [
+        { what: "a highlight", why: "it did not say its formula" },
+        { what: "a change", why: '"drop_table" is not something the assistant can do' },
+      ],
+    });
+    expect(r.type === "answer" && r.text.length).toBe(4000);
+  });
+
+  it("cut off, empty or shapeless ones say so in words", () => {
+    const cut = parseAssistReply('{"type":"answer","text":"ok","actions":[{"kind":"new_sheet","na');
+    const empty = parseAssistReply("  ");
+    const odd = parseAssistReply('{"type":"thinking"}');
+    for (const r of [cut, empty, odd]) {
+      expect(r.type === "answer" && r.unread?.length).toBe(1);
+      expect(r.type === "answer" && r.text).not.toMatch(/[{}]/);
+    }
+    expect(cut.type === "answer" && cut.text).toContain("stopped before its end");
+  });
+
+  it("a lookup before an answer in one reply runs first, and prose braces are not one", () => {
+    const calls = '{"type":"tools","calls":[{"tool":"read_range","range":"A1:B2"}]}';
+    expect(parseAssistReply(`${calls}\n{"type":"answer","text":"guess"}`).type).toBe("tools");
+    expect(parseAssistReply(`Use {braces}. ${calls}`).type).toBe("tools");
+    expect(parseAssistReply("An array is {1,2,3}.")).toEqual({
+      type: "answer",
+      text: "An array is {1,2,3}.",
+    });
+    // A line break inside a text, and a comma before the bracket.
+    expect(parseAssistReply('{"type":"answer","text":"a\nb",}')).toEqual({
+      type: "answer",
+      text: "a\nb",
+    });
   });
 
   it("at most a few reads at a time", () => {
@@ -89,6 +201,17 @@ describe("the model's replies", () => {
     // With C full it is data: the first column with room after it.
     for (let r = 1; r <= 6; r++) cells[`${r},2`] = "x";
     expect(fillTargetColumn({ r0: 1, r1: 6, c1: 1 }, read)).toBe(4);
+  });
+
+  it("never offers a column of formulas, or one that is only partly empty (the test team's Margin %)", () => {
+    // Notes in L; M:O formulas, O blank where a cell of its row is; P sparse data; Q free.
+    const holds = (r: number, c: number) =>
+      c >= 12 && c <= 14 ? `=G${r + 1}*2` : c === 15 && r % 3 === 0 ? "x" : "";
+    expect(fillTargetColumn({ r0: 1, r1: 61, c1: 11 }, holds)).toBe(16);
+    // Typed answers are a start only while they are few.
+    const typed = (n: number) => (r: number, c: number) => (c === 2 && r <= n ? "a" : "");
+    expect(fillTargetColumn({ r0: 1, r1: 60, c1: 1 }, typed(10))).toBe(2);
+    expect(fillTargetColumn({ r0: 1, r1: 60, c1: 1 }, typed(11))).toBe(3);
   });
 
   it("R138: the trial's answers are the ones written; only the rows it did not cover are asked", async () => {
@@ -556,9 +679,9 @@ describe("what the assistant says about its proposals", () => {
     const { readFileSync } = await import("node:fs");
     const panel = readFileSync("src/components/sheets/AssistPanel.tsx", "utf8");
     expect(panel).toMatch(
-      /if \(actions\.length && !rechecked && round < MAX_TOOL_ROUNDS\) \{\s*const problems = proposalProblems\(actions,/,
+      /if \(\(actions\.length \|\| unread\.length\) && !rechecked && round < MAX_TOOL_ROUNDS\) \{\s*const problems = proposalProblems\(actions,/,
     );
-    expect(panel).toMatch(/if \(problems\.length\) \{\s*rechecked = true;/);
+    expect(panel).toMatch(/if \(wrong\) \{\s*rechecked = true;/);
     expect(panel).toMatch(
       /role: "tool",\s*content: \[\s*"These proposals cannot be carried out as given:"/,
     );

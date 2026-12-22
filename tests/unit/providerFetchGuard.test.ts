@@ -224,10 +224,12 @@ describe("no provider call site fetches a configured URL raw", () => {
       "src/utils/providers/ollama.functions.ts",
       "src/utils/tools/embedding.server.ts",
       "src/utils/tools/kb.server.ts",
-      "src/utils/tools/loop.server.ts",
+      // Every call to a chosen model, the tool loop's included, goes through it.
+      "src/utils/providers/modelFetch.server.ts",
     ]) {
-      expect(readFileSync(f, "utf8"), f).toMatch(/await providerFetch\(/);
+      expect(readFileSync(f, "utf8"), f).toMatch(/providerFetch\(/);
     }
+    expect(readFileSync("src/utils/tools/loop.server.ts", "utf8")).toMatch(/await modelFetch\(/);
   });
 
   it("the tool loop does not retry a refused target", () => {

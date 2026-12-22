@@ -227,7 +227,7 @@ function AgentsPage() {
           ["Temperature", "0 to 2"],
           [
             "Blocked patterns, allowed topics, restricted topics",
-            "2,000 characters each, one entry per line",
+            "2,000 characters each. Patterns one per line; topics one per line or separated by commas",
           ],
           ["Max input length (a guardrail)", "100 to 100,000 characters"],
           ["Short-term memory window", "4 to 60 messages"],
@@ -288,7 +288,7 @@ function AgentsPage() {
               <>
                 Personal data <strong>redact</strong>, Applies to <strong>both</strong>. Enable
                 output filtering and <strong>Citation check</strong>. Restricted topics (one per
-                line): <C>legal advice</C>, <C>competitor pricing</C>.
+                line, or separated by commas): <C>legal advice</C>, <C>competitor pricing</C>.
               </>
             ),
           },

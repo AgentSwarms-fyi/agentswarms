@@ -38,8 +38,23 @@ function urlOf(input: RequestInfo | URL): string {
   return input.url;
 }
 
-/** A fetch for Supabase clients that strips NUL characters from PostgREST writes. */
-export const nulSafeFetch: typeof fetch = (input, init) => {
+type SharedFetch = (
+  url: string,
+  init: RequestInit | undefined,
+  go: () => Promise<Response>,
+) => Promise<Response>;
+let shared: SharedFetch | null = null;
+
+/**
+ * Let a server request reuse a settings read it already made
+ * (src/utils/http/sharedReads.server.ts). Set by that module, which needs Node;
+ * this one also runs in the browser, where every read is made as asked.
+ */
+export function shareReadsThrough(f: SharedFetch): void {
+  shared = f;
+}
+
+const sendWithoutNul: typeof fetch = (input, init) => {
   const body = init?.body;
   // JSON writes the character as the six-character escape; a body without it
   // holds no NUL and is sent as it is.
@@ -60,6 +75,12 @@ export const nulSafeFetch: typeof fetch = (input, init) => {
   // the one used.
   return globalThis.fetch(input, init);
 };
+
+/** A fetch for Supabase clients that strips NUL characters from PostgREST writes. */
+export const nulSafeFetch: typeof fetch = (input, init) =>
+  shared
+    ? shared(urlOf(input), init, () => sendWithoutNul(input, init))
+    : sendWithoutNul(input, init);
 
 /** Supabase client options with `nulSafeFetch` as the client's fetch. */
 export function withNulSafeFetch<O extends object>(

@@ -133,6 +133,10 @@ question ──▶ embed ──▶ nearest chunks ──▶ pasted into the prom
           into. The badge says how many there are, and <strong>Retry</strong> finishes the rest.
           Until then the collection answers from the part that is there.
         </li>
+        <li>
+          <strong>The sample collections</strong> are indexed the first time an agent or a swarm
+          searches one, in the background. That first search answers by keyword.
+        </li>
       </UL>
       <Callout kind="why">
         Embeddings match on <em>meaning</em>, not keywords: "how long do I have to send it back"
@@ -539,7 +543,7 @@ question ──▶ embed ──▶ nearest chunks ──▶ pasted into the prom
             "Snippet radius",
             "280 characters",
             "—",
-            "Either side of a keyword match in a document that has no embeddings yet — the fallback while indexing is incomplete.",
+            "Either side of a keyword match in a document that has no embeddings yet and matched less well than the best one. The best match sends more: a document of up to 4,000 characters whole, a longer one its three best passages, in reading order.",
           ],
         ]}
       />

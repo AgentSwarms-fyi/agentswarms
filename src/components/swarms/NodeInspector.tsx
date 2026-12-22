@@ -74,7 +74,9 @@ import {
   CopyPlus,
   Puzzle,
 } from "lucide-react";
-import { useInstanceDefaultModel } from "@/hooks/use-instance-default-model";
+import { loadInstanceStatus, useInstanceDefaultModel } from "@/hooks/use-instance-default-model";
+import { loadProviderModels } from "@/hooks/use-provider-models";
+import { connectedLlmProviders } from "@/lib/connectedProviders";
 import { useAuth } from "@/hooks/use-auth";
 import { useApproverDirectory } from "@/hooks/use-approver-directory";
 import { runSandboxed, safeStringify } from "@/lib/sandbox/jsSandbox";
@@ -165,7 +167,7 @@ const PROVIDERS: { value: string; label: string }[] = [
   { value: "groq", label: "Groq (LPU inference)" },
   { value: "openrouter", label: "OpenRouter" },
   { value: "ollama", label: "Ollama (local)" },
-  { value: "bedrock", label: "AWS Bedrock (your account)" },
+  { value: "bedrock", label: "AWS Bedrock" },
   { value: "vertex", label: "Google Vertex AI (your account)" },
   { value: "anthropic", label: "Anthropic direct (your API key)" },
   { value: "azure_openai", label: "Azure OpenAI (your deployment)" },
@@ -206,13 +208,9 @@ const MODEL_SUGGESTIONS: Record<string, string[]> = {
   ],
   grok: ["grok-4", "grok-3", "grok-3-mini", "grok-2-1212"],
   ollama: ["llama3.1", "mistral", "codellama", "mixtral"],
-  bedrock: [
-    "anthropic.claude-3-5-sonnet-20241022-v2:0",
-    "anthropic.claude-3-5-haiku-20241022-v1:0",
-    "anthropic.claude-3-opus-20240229-v1:0",
-    "meta.llama3-1-70b-instruct-v1:0",
-    "mistral.mistral-large-2407-v1:0",
-  ],
+  // Nothing by heart: what Bedrock offers differs by region, and an id that is
+  // right in one is refused in another. The region's own list is read.
+  bedrock: [],
   vertex: ["gemini-4-hydrogen", "gemini-3.5-flash", "gemini-2.5-flash-lite"],
   anthropic: [
     "claude-haiku-5-5",
@@ -271,6 +269,7 @@ const TOOL_SUPPORTING_PROVIDERS = new Set<string>([
   "qwen",
   "vllm",
   "nvidia",
+  "bedrock",
 ]);
 function providerLacksToolSupport(provider?: string): boolean {
   if (!provider) return false; // empty defaults to openrouter which supports tools
@@ -508,23 +507,15 @@ export function NodeInspector({
     setListErrors((e) => ({ ...e, [list]: message }));
   useEffect(() => {
     (async () => {
-      const connected = new Set<string>(["openrouter"]);
-      const [{ data: creds, error: credsErr }, { data: integ, error: integErr }] =
+      const [{ data: creds, error: credsErr }, { data: integ, error: integErr }, instance] =
         await Promise.all([
           supabase.from("provider_credentials").select("provider, is_active"),
           supabase.from("integrations").select("provider, type, is_active"),
+          loadInstanceStatus(),
         ]);
       const providersErr = credsErr ?? integErr;
       if (providersErr) noteError("providers", providersErr.message);
-      creds?.forEach((r: { provider: string | null; is_active: boolean | null }) => {
-        if (r.is_active !== false && r.provider) connected.add(r.provider);
-      });
-      integ
-        ?.filter((r: { type: string }) => r.type === "llm_provider")
-        .forEach((r: { provider: string | null; is_active: boolean | null }) => {
-          if (r.is_active !== false && r.provider) connected.add(r.provider);
-        });
-      setConnectedProviders(connected);
+      setConnectedProviders(connectedLlmProviders(creds, integ, instance));
       const [{ data: direct, error: dtErr }, shares] = await Promise.all([
         supabase
           .from("user_data_tables")
@@ -845,7 +836,16 @@ export function NodeInspector({
                   // OpenAI model still selected after switching to Anthropic.
                   const first =
                     (v === "ollama" && ollamaLive.models[0]) || MODEL_SUGGESTIONS[v]?.[0];
-                  onChange({ provider: v, ...(first ? { model: first } : {}) });
+                  if (first || v === "ollama") {
+                    onChange({ provider: v, ...(first ? { model: first } : {}) });
+                    return;
+                  }
+                  // No model known by heart for this one: the first it lists.
+                  onChange({ provider: v, model: "" });
+                  void loadProviderModels(v).then((list) => {
+                    const id = list.find((m) => isModelAllowedByRules(myModelRules, v, m.id))?.id;
+                    if (id) onChange({ provider: v, model: id });
+                  });
                 }}
               >
                 <SelectTrigger aria-label="Provider">
@@ -1044,8 +1044,8 @@ export function NodeInspector({
                 <>
                   {/* Warn when this node's provider doesn't support tool calling.
                     The chat API only runs the tool loop for OpenAI-compatible
-                    providers + the built-in gateway; everything else (Bedrock,
-                    Vertex, Azure, OCI, direct Anthropic) silently ignores
+                    providers, Bedrock and the built-in gateway; everything else
+                    (Vertex, Azure, OCI, direct Anthropic) silently ignores
                     enabledTools and streams plain text. */}
                   {(data.enabledTools ?? []).length > 0 &&
                     providerLacksToolSupport(data.provider) && (
@@ -1054,8 +1054,8 @@ export function NodeInspector({
                           <strong>⚠ Tools may be ignored.</strong> The selected provider (
                           {data.provider}) doesn&apos;t support tool calling in this app yet — only
                           OpenAI-compatible providers (OpenAI, Gemini, Grok, Groq, OpenRouter,
-                          Ollama, Qwen, vLLM, NVIDIA NIM) and the built-in gateway run the tool
-                          loop. This node will stream plain text without invoking tools.
+                          Ollama, Qwen, vLLM, NVIDIA NIM), AWS Bedrock and the built-in gateway run
+                          the tool loop. This node will stream plain text without invoking tools.
                         </p>
                       </div>
                     )}
@@ -2026,10 +2026,10 @@ function GuardrailsSection({
         {/* Topics */}
         <div className="space-y-1 pt-1 border-t border-border/40">
           <Label className="text-[10px] text-muted-foreground">
-            Allowed topics (one per line, optional)
+            Allowed topics (by line or comma, optional)
           </Label>
           <Textarea
-            aria-label="Allowed topics (one per line, optional)"
+            aria-label="Allowed topics (by line or comma, optional)"
             rows={2}
             className="text-xs"
             value={g.allowedTopics ?? ""}
@@ -2039,10 +2039,10 @@ function GuardrailsSection({
         </div>
         <div className="space-y-1">
           <Label className="text-[10px] text-muted-foreground">
-            Restricted topics (one per line, optional)
+            Restricted topics (by line or comma, optional)
           </Label>
           <Textarea
-            aria-label="Restricted topics (one per line, optional)"
+            aria-label="Restricted topics (by line or comma, optional)"
             rows={2}
             className="text-xs"
             value={g.topicRestrictions ?? ""}

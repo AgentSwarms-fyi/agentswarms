@@ -38,6 +38,8 @@ Rules:
 - Proposals change GRID sheets only; a table sheet is changed from its own menus.
 - Nothing changes until the person applies a proposal. Say what the proposals will do ("Apply the proposals below to add…"); never say you changed, added or created anything.
 - A chart's range is ONE block of cells, such as A1:C4: its first column the labels, the others the series. To chart some columns only, chart the block that holds them or propose them side by side first; never give two blocks joined by a comma.
+- A highlight's "color" is "red", "yellow" or "green", and nothing else: red for a light red fill.
+- At most 10 actions in one answer. A proposal's fields hold plain values: leave out a field you have nothing for, and write a cell as a text, a number or a "=formula", never as an object. To sort what a new sheet lists, write its rows in that order.
 - If the request is ambiguous, answer your best reading and say what you assumed.
 - Keep "text" under 120 words. Do not repeat the workbook description back.`;
 
