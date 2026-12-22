@@ -20,9 +20,20 @@ output "log_group" {
   value = aws_cloudwatch_log_group.this.name
 }
 
-output "service_names" {
-  value = concat(
-    [aws_ecs_service.web.name, aws_ecs_service.analytics.name, aws_ecs_service.gateway.name],
-    [for s in aws_ecs_service.internal : s.name],
-  )
+output "autoscaling_group" {
+  value = aws_autoscaling_group.this.name
+}
+
+output "services" {
+  description = "{ name = how many tasks it starts with }."
+  value = merge({
+    (aws_ecs_service.web.name)       = var.web.min
+    (aws_ecs_service.analytics.name) = var.analytics.count
+    (aws_ecs_service.gateway.name)   = var.gateway_count
+  }, { for s in aws_ecs_service.internal : s.name => var.internal_count })
+}
+
+output "scaling_resource_id" {
+  description = "What Application Auto Scaling calls the web service."
+  value       = aws_appautoscaling_target.web.resource_id
 }

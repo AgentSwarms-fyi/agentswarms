@@ -17,5 +17,9 @@ deletion_protection = false
 # An AWS Budget e-mailing admin_email at 80% spent and 100% forecast:
 monthly_budget_usd = 150
 
+# Amazon Bedrock is connected from the start, with a role of its own and no keys.
+# What people use is billed to this account. To leave it out:
+# enable_bedrock = false
+
 # How many daily snapshots of the data disk to keep (the size's default is 7):
 # snapshot_days = 14

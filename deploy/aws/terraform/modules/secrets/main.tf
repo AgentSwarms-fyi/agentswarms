@@ -93,10 +93,11 @@ resource "aws_lambda_function" "bootstrap" {
   handler          = "secrets_bootstrap.handler"
   filename         = data.archive_file.bootstrap.output_path
   source_code_hash = data.archive_file.bootstrap.output_base64sha256
-  timeout          = 30
-  memory_size      = 128
-  tags             = local.tags
-  depends_on       = [aws_iam_role_policy.bootstrap, aws_cloudwatch_log_group.bootstrap]
+  # Two minutes of waiting for IAM (secrets_bootstrap.py), and the work itself.
+  timeout     = 180
+  memory_size = 128
+  tags        = local.tags
+  depends_on  = [aws_iam_role_policy.bootstrap, aws_cloudwatch_log_group.bootstrap]
 }
 
 # Runs on every apply where the secret or the code changed. It answers with

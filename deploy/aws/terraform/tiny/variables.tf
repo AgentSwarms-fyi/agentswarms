@@ -106,6 +106,12 @@ variable "app_env" {
   }
 }
 
+variable "enable_bedrock" {
+  description = "Connect Amazon Bedrock from the start: the app gets short-lived keys to a role that may call this region's models and nothing else, and none are stored. What people use is billed to this account. On by default; false takes the role away and turns the connection off. Off by itself where app_env has an AWS_ACCESS_KEY_ID."
+  type        = bool
+  default     = true
+}
+
 variable "monthly_budget_usd" {
   description = "An AWS Budget with e-mail alerts to admin_email; 0 for none."
   type        = number

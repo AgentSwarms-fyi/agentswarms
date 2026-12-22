@@ -38,6 +38,11 @@ output "monthly_usd_estimate" {
   value       = jsondecode(file("${path.module}/../../spec/sizes.json")).tiers[var.size].monthly_usd.eks
 }
 
+output "monitoring" {
+  description = "The dashboard, and who the alarms write to (they must confirm AWS's first message)."
+  value       = var.monitoring ? { dashboard = module.monitoring[0].dashboard_url, alarms_to = var.admin_email } : null
+}
+
 output "secrets_added" {
   value = module.secrets.added
 }

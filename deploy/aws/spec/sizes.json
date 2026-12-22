@@ -52,7 +52,7 @@
           "docgen": { "cpu": "100m", "memory": "512Mi" }
         }
       },
-      "monthly_usd": { "ecs": 155, "vm": 145, "eks": 225 }
+      "monthly_usd": { "ecs": 170, "vm": 160, "eks": 240 }
     },
     "xsmall": {
       "label": "Extra small: highly available, the fewest pieces",
@@ -99,7 +99,7 @@
           "docgen": { "cpu": "100m", "memory": "512Mi" }
         }
       },
-      "monthly_usd": { "ecs": 290, "vm": 250, "eks": 250 }
+      "monthly_usd": { "ecs": 310, "vm": 270, "eks": 270 }
     },
     "small": {
       "label": "Small: highly available",
@@ -141,7 +141,7 @@
         "sandbox_min": 1,
         "sandbox_max": 4
       },
-      "monthly_usd": { "ecs": 605, "vm": 540, "eks": 600 }
+      "monthly_usd": { "ecs": 625, "vm": 560, "eks": 620 }
     },
     "medium": {
       "label": "Medium: highly available",
@@ -183,7 +183,7 @@
         "sandbox_min": 1,
         "sandbox_max": 6
       },
-      "monthly_usd": { "ecs": 1100, "vm": 1000, "eks": 1100 }
+      "monthly_usd": { "ecs": 1150, "vm": 1050, "eks": 1150 }
     },
     "large": {
       "label": "Large: highly available",

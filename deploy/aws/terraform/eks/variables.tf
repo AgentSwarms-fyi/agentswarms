@@ -62,8 +62,14 @@ variable "architecture" {
 }
 
 variable "instance_type" {
-  description = "Override the tier's EC2 instance type."
+  description = "Override the tier's EC2 instance type, the first choice."
   type        = string
+  default     = null
+}
+
+variable "instance_type_fallbacks" {
+  description = "Instance types the app's nodes may take, in order, when a zone has none of instance_type to give. Null: the next types of the same architecture and vCPUs with at least its memory, those the region has. Some cost more than the first choice (docs/deploy/AWS.md). [] allows none, for the sandboxes' nodes too. Read when the node group is made: an install from an earlier release keeps its one type until the group is replaced."
+  type        = list(string)
   default     = null
 }
 
@@ -140,6 +146,12 @@ variable "app_policy_arns" {
   description = "Managed policies for the app's role, e.g. arn:aws:iam::aws:policy/AWSGlueConsoleFullAccess for the Glue catalog connector."
   type        = list(string)
   default     = []
+}
+
+variable "monitoring" {
+  description = "CloudWatch alarms by e-mail to admin_email (the database, the load balancer, the app's nodes) and one dashboard. AWS mails a link to confirm first. About $4 a month at list price; the first ten alarms and three dashboards of an account are free."
+  type        = bool
+  default     = true
 }
 
 variable "monthly_budget_usd" {
@@ -234,7 +246,13 @@ variable "web_search_region" {
 }
 
 variable "enable_bedrock" {
-  description = "Let the app call Amazon Bedrock with its own role, over a private endpoint (about $15 a month for two zones in us-east-1): no access keys to store. Anyone who may add a Bedrock connection in the app then spends on this account. Check first that the account may call Bedrock (docs/deploy/AWS.md)."
+  description = "Connect Amazon Bedrock by itself: the app lists the region's models and calls them with its own role, with no key to store. What people use is billed to this account; who may use which model is set in the app, under Admin, IAM. The account must be allowed to call the models (docs/deploy/AWS.md). False for no Bedrock through the role."
   type        = bool
-  default     = false
+  default     = true
+}
+
+variable "bedrock_private_endpoint" {
+  description = "Send the model calls to a private address in the VPC that only the app's role may use, about $7.30 a month for each zone in us-east-1. False: they go out through the NAT, over TLS either way."
+  type        = bool
+  default     = true
 }

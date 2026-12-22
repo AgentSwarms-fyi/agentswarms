@@ -58,6 +58,47 @@ while IFS= read -r line; do
   [ -n "$line" ] && setenv "$${line%%=*}" "$${line#*=}"
 done <<<"$SETTINGS"
 
+# Amazon Bedrock, with keys to a role that can do nothing else. A small service
+# hands them to whoever has the token below, which only the app does
+# (bedrock_credentials.py); the address is the one EKS's agent uses, so what
+# reads AWS keys knows it. It answers on this machine only.
+BEDROCK_ROLE="${bedrock_role_arn}"
+UNIT=/etc/systemd/system/agentswarms-bedrock.service
+if [ -n "$BEDROCK_ROLE" ]; then
+  [ -s "$ROOT/.bedrock-token" ] || (umask 077 && openssl rand -hex 32 >"$ROOT/.bedrock-token")
+  echo '${bedrock_server}' | base64 -d >"$ROOT/bin/agentswarms-bedrock"
+  cat >"$UNIT" <<UNIT_FILE
+[Unit]
+Description=Keys to the Bedrock role, for the AgentSwarms app
+Wants=network-online.target
+After=network-online.target
+RequiresMountsFor=$ROOT
+[Service]
+Environment=BEDROCK_ROLE_ARN=$BEDROCK_ROLE AWS_REGION=${region}
+LoadCredential=token:$ROOT/.bedrock-token
+ExecStartPre=+/usr/sbin/ip address replace 169.254.170.23/32 dev lo
+ExecStart=/usr/bin/python3 -I $ROOT/bin/agentswarms-bedrock
+DynamicUser=yes
+CapabilityBoundingSet=
+ProtectHome=yes
+Restart=always
+RestartSec=5
+[Install]
+WantedBy=multi-user.target
+UNIT_FILE
+  systemctl daemon-reload
+  systemctl enable --quiet agentswarms-bedrock
+  systemctl restart agentswarms-bedrock
+  setenv AWS_CONTAINER_CREDENTIALS_FULL_URI "http://169.254.170.23:8470/bedrock"
+  setenv AWS_CONTAINER_AUTHORIZATION_TOKEN "$(cat "$ROOT/.bedrock-token")"
+elif [ -f "$UNIT" ]; then
+  systemctl disable --quiet --now agentswarms-bedrock
+  rm -f "$UNIT" "$ROOT/.bedrock-token"
+  systemctl daemon-reload
+  setenv AWS_CONTAINER_CREDENTIALS_FULL_URI ""
+  setenv AWS_CONTAINER_AUTHORIZATION_TOKEN ""
+fi
+
 if [ "$HAVE" != "$WANT" ]; then
   PASSWORD=""
   if [ -z "$HAVE" ]; then

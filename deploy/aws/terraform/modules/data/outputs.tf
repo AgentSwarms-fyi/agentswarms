@@ -2,6 +2,15 @@ output "kms_key_arn" {
   value = aws_kms_key.this.arn
 }
 
+output "db_identifier" {
+  value = aws_db_instance.this.identifier
+}
+
+output "db_status" {
+  description = "available, stopped and so on, as it was when this was last refreshed."
+  value       = aws_db_instance.this.status
+}
+
 output "db_address" {
   value = aws_db_instance.this.address
 }

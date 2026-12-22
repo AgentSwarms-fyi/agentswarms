@@ -91,6 +91,12 @@ to CloudWatch; pod logs stay in the cluster.
   it yourself and pass `sandbox_image_override`.
 - For `eks`: nothing more. Terraform installs the charts itself.
 - A published release, e.g. `2.2.1` (see [Releasing](../RELEASING.md)).
+- On Windows, where Docker Desktop will not start after the machine or Docker
+  stopped abruptly (its error names an _Inference manager_, or a socket that
+  _cannot be accessed_): quit it, delete `dockerInference`,
+  `dockerEthernetVfkit` and `userAnalyticsOtlpHttp.sock` in
+  `%LOCALAPPDATA%\Docker\run`, and start it again. They are left over from the
+  last run, and it makes them anew.
 
 ### On a new AWS account
 
@@ -101,7 +107,7 @@ these first; each can take from minutes to a couple of days.
 | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **8 vCPUs** of EC2 at once   | Any third host. `xsmall` uses all 8: two hosts and two NAT instances, two vCPUs each. A host that rolls or is added has no room                                 | Ask for 16 (below). `terraform plan` warns when the quota is too small for the size                                                                                  |
 | **CloudFront distributions** | An install with no `domain_name`: creating the distribution answers `AccessDenied`, "your account must be verified before you can add new CloudFront resources" | Use `domain_name`, which needs no CloudFront, or ask AWS Support to verify the account. There is no way to check it beforehand, and no unencrypted way round it here |
-| **Bedrock models**           | Every call to one, if you plan to use Bedrock                                                                                                                   | `aws bedrock get-foundation-model-availability --model-id <id>` must show `AUTHORIZED`. Request access in the Bedrock console, and quota for tokens if it is zero    |
+| **Bedrock models**           | The first call to a model of another company's, and more than a few calls a minute                                                                               | Open each model you will use once in the Bedrock console, and ask for more tokens a minute if the quota is low ([Bedrock](#amazon-bedrock-with-no-keys-to-store))    |
 | **Amazon SES**               | Mail to anybody whose address is not verified in SES: your colleagues' sign-ups and resets                                                                      | Ask for production access; a first answer takes up to 96 hours ([Mail](#mail))                                                                                       |
 
 ```bash
@@ -128,10 +134,10 @@ terraform apply -var release=2.2.1 -var admin_email=you@example.com -var size=de
 
 | Size     | For                  | Highly available                                   | Base cost, a month (us-east-1)                |
 | -------- | -------------------- | -------------------------------------------------- | --------------------------------------------- |
-| `dev`    | trying a target out  | no: one of everything, one NAT, single-AZ database | about $145 (vm), $155 (ecs), $225 (eks)       |
-| `xsmall` | up to about 10 users | yes, 2 AZs, with the fewest pieces                 | about $250 (eks and vm), $290 (ecs)           |
-| `small`  | 10 to 50 users       | yes, 2 AZs                                         | about $540 (vm), $600 (eks), $605 (ecs)       |
-| `medium` | 50 to 250 users      | yes, 3 AZs                                         | about $1,000 (vm), $1,100 (ecs and eks)       |
+| `dev`    | trying a target out  | no: one of everything, one NAT, single-AZ database | about $160 (vm), $170 (ecs), $240 (eks)       |
+| `xsmall` | up to about 10 users | yes, 2 AZs, with the fewest pieces                 | about $270 (eks and vm), $310 (ecs)           |
+| `small`  | 10 to 50 users       | yes, 2 AZs                                         | about $560 (vm), $620 (eks), $625 (ecs)       |
+| `medium` | 50 to 250 users      | yes, 3 AZs                                         | about $1,050 (vm), $1,150 (ecs and eks)       |
 | `large`  | 250 to 1,000 users   | yes, 3 AZs                                         | about $1,800 (vm), $2,000 (eks), $2,100 (ecs) |
 
 For one machine, about $115 a month, see [One machine (tiny)](#one-machine-tiny).
@@ -141,39 +147,44 @@ What `xsmall` on ECS is made of, at list prices in us-east-1 and 730 hours:
 | --------------------------------------------------- | -------- |
 | Two `m6g.large` hosts                               | $112     |
 | Fargate: docgen, js-sandbox, egress proxy, two each | $58      |
-| Three interface endpoints in two zones              | $44      |
+| Four private endpoints in two zones                 | $58      |
 | RDS `db.t4g.micro` Multi-AZ, 20 GB                  | $28      |
 | Load balancer, before its capacity units            | $16      |
 | Four public IPv4 addresses                          | $15      |
 | 96 GB of gp3 disks                                  | $8       |
 | Two `t4g.nano` NAT instances                        | $6       |
-| Secrets Manager and KMS                             | $3       |
-| **Sum**                                             | **$290** |
+| Alarms and the dashboard                            | $5       |
+| Secrets Manager and KMS                             | $2       |
+| **Sum**                                             | **$310** |
 
-`enable_bedrock` adds about $15 for its endpoint.
+One of the four endpoints is Bedrock's, about $15 here: `bedrock_private_endpoint
+= false` leaves it out ([Bedrock](#amazon-bedrock-with-no-keys-to-store)). An
+account's first ten alarms and three dashboards are free, so
+[monitoring](#monitoring-and-alarms) may add less. To pay for less than the whole
+month, [stop it for a while](#stopping-it-for-a-while).
 
 The same base in other regions, in US dollars a month:
 
 | Size     | Target      | N. Virginia `us-east-1` | London `eu-west-2` | Ireland `eu-west-1` | Frankfurt `eu-central-1` | Mumbai `ap-south-1` | Singapore `ap-southeast-1` |
 | -------- | ----------- | ----------------------: | -----------------: | ------------------: | -----------------------: | ------------------: | -------------------------: |
 | `tiny`   | one machine |                    $115 |               $125 |                $125 |                     $130 |                 $80 |                       $140 |
-| `dev`    | vm          |                    $145 |               $165 |                $160 |                     $170 |                $140 |                       $180 |
-| `dev`    | ecs         |                    $155 |               $180 |                $170 |                     $185 |                $140 |                       $195 |
-| `dev`    | eks         |                    $225 |               $240 |                $235 |                     $245 |                $195 |                       $260 |
-| `xsmall` | vm          |                    $250 |               $280 |                $275 |                     $290 |                $235 |                       $315 |
-| `xsmall` | ecs         |                    $290 |               $325 |                $310 |                     $340 |                $255 |                       $365 |
-| `xsmall` | eks         |                    $250 |               $270 |                $265 |                     $275 |                $225 |                       $295 |
-| `small`  | vm          |                    $540 |               $615 |                $585 |                     $630 |                $580 |                       $725 |
-| `small`  | ecs         |                    $605 |               $690 |                $650 |                     $710 |                $620 |                       $810 |
-| `small`  | eks         |                    $600 |               $675 |                $650 |                     $695 |                $615 |                       $785 |
-| `medium` | vm          |                  $1,000 |             $1,150 |              $1,100 |                   $1,200 |              $1,000 |                     $1,250 |
-| `medium` | ecs         |                  $1,100 |             $1,300 |              $1,200 |                   $1,300 |              $1,100 |                     $1,400 |
-| `medium` | eks         |                  $1,100 |             $1,250 |              $1,200 |                   $1,300 |              $1,050 |                     $1,400 |
-| `large`  | vm          |                  $1,800 |             $2,050 |              $2,000 |                   $2,150 |              $1,750 |                     $2,200 |
-| `large`  | ecs         |                  $2,100 |             $2,400 |              $2,300 |                   $2,500 |              $2,000 |                     $2,550 |
-| `large`  | eks         |                  $2,000 |             $2,300 |              $2,200 |                   $2,400 |              $1,850 |                     $2,450 |
+| `dev`    | vm          |                    $160 |               $175 |                $170 |                     $185 |                $155 |                       $195 |
+| `dev`    | ecs         |                    $170 |               $190 |                $180 |                     $195 |                $155 |                       $210 |
+| `dev`    | eks         |                    $240 |               $260 |                $255 |                     $265 |                $220 |                       $285 |
+| `xsmall` | vm          |                    $270 |               $300 |                $295 |                     $310 |                $260 |                       $340 |
+| `xsmall` | ecs         |                    $310 |               $350 |                $335 |                     $360 |                $280 |                       $385 |
+| `xsmall` | eks         |                    $270 |               $290 |                $285 |                     $295 |                $250 |                       $320 |
+| `small`  | vm          |                    $560 |               $635 |                $605 |                     $655 |                $600 |                       $750 |
+| `small`  | ecs         |                    $625 |               $710 |                $670 |                     $730 |                $645 |                       $835 |
+| `small`  | eks         |                    $620 |               $695 |                $670 |                     $715 |                $635 |                       $810 |
+| `medium` | vm          |                  $1,050 |             $1,200 |              $1,150 |                   $1,250 |              $1,050 |                     $1,300 |
+| `medium` | ecs         |                  $1,150 |             $1,300 |              $1,250 |                   $1,350 |              $1,150 |                     $1,450 |
+| `medium` | eks         |                  $1,150 |             $1,300 |              $1,250 |                   $1,350 |              $1,100 |                     $1,400 |
+| `large`  | vm          |                  $1,800 |             $2,100 |              $2,000 |                   $2,150 |              $1,750 |                     $2,200 |
+| `large`  | ecs         |                  $2,100 |             $2,450 |              $2,300 |                   $2,500 |              $2,050 |                     $2,600 |
+| `large`  | eks         |                  $2,000 |             $2,350 |              $2,250 |                   $2,400 |              $1,900 |                     $2,450 |
 
-The numbers are worked out from AWS's public price list, read 2026-12-20, by
+The numbers are worked out from AWS's public price list, read 2026-12-22, by
 [`estimate.py`](../../deploy/aws/scripts/estimate.py), and kept in
 [`estimates.json`](../../deploy/aws/spec/estimates.json): on demand, Graviton,
 730 hours, before tax. For the prices of the day, or the breakdown of every size
@@ -185,8 +196,9 @@ python deploy/aws/scripts/estimate.py --items
 
 Sandboxes, data through the NAT, logs and S3 come on top, and so do model calls.
 The costs are list prices, not a bill: the first week of a real install
-is the check, and the users per size are estimates until a load test measures
-them. Every value in a tier can be overridden; `monthly_budget_usd` adds an AWS Budget that e-mails
+is the check, and the users per size are estimates;
+[one install was measured](#what-one-extra-small-install-carried). Every value in
+a tier can be overridden; `monthly_budget_usd` adds an AWS Budget that e-mails
 `admin_email` at 80% spent and at 100% forecast. `deletion_protection=false`
 makes `terraform destroy` remove everything, the database and buckets
 included: use it for a test, not for anything you want to keep.
@@ -246,6 +258,67 @@ second. It saves on what does not change that:
   (`sandbox_min = 0`): the first notebook after a quiet spell waits the few
   minutes a node takes to join.
 
+### When AWS has none of a machine type
+
+An availability zone can run out of one instance type for hours ("we currently
+do not have sufficient capacity"). A group that knows one type then has no
+machines, and nothing starts. So each group is given stand-ins, and takes the
+first there is: the same architecture and vCPUs, at least the memory, never a
+burstable type, and only those the region offers. The type you asked for is
+always tried first.
+
+| First choice                       | Then, in order, a machine a month (us-east-1)                                       |
+| ---------------------------------- | ----------------------------------------------------------------------------------- |
+| `m6g.large`, $56 (ECS at `xsmall`) | `m7g.large` $60, `m8g.large` $66, `r6g.large` $74, `r7g.large` $78                  |
+| `t4g.large`, $49 (VMs at `xsmall`) | `m6g.large` $56, `m7g.large` $60, `m8g.large` $66, `r6g.large` $74, `r7g.large` $78 |
+| `r7g.large`, $78 (`small`)         | `r6g.large` $74, `r8g.large` $86, `r6gd.large` $84, `r7gd.large` $99                |
+| `r7g.xlarge`, $156 (`medium`)      | `r6g.xlarge` $147, `r8g.xlarge` $172, `r6gd.xlarge` $168, `r7gd.xlarge` $199        |
+| `m7g.2xlarge`, $238 (`large`)      | `m6g.2xlarge` $225, `m8g.2xlarge` $262, `r6g.2xlarge` $294, `r7g.2xlarge` $313      |
+
+- A stand-in stays until it is replaced. To go back to the first choice once AWS
+  has it, end the stand-ins one at a time, waiting for the new one each time:
+  `aws autoscaling terminate-instance-in-auto-scaling-group --instance-id <id> --no-should-decrement-desired-capacity`.
+- `instance_type_fallbacks` is your own list, in order. `[]` allows none: the
+  group then waits for the first choice.
+- The database has one class (`db_instance_class`) and no stand-in. If AWS has
+  none to give, an apply says so: apply again later, or name another class.
+- **EKS** cannot change a node group's types in place. A cluster made by 2.2.1
+  or earlier keeps its one type, and a plan says so; making its nodes again
+  (`terraform apply -replace=aws_eks_node_group.app`) stops the app for some
+  minutes.
+
+### What one extra small install carried
+
+Measured on 22 December 2026, on one `xsmall` install on ECS in Mumbai with
+release 2.2.1 and two `c6g.large` hosts, which have half the memory of the
+size's own. A short load test, one kind of action at a time and no pause
+between them, so by our reckoning one of these callers is as busy as ten people
+or more:
+
+| At the same time          | Done          | Half took less than | One in twenty took over | CPU: web, Supabase, database |
+| ------------------------- | ------------- | ------------------- | ----------------------- | ---------------------------- |
+| 8 running lakehouse SQL   | 5.1 a second  | 1.5 s               | 2.1 s                   | 25%, 35%, 19%                |
+| 16 running lakehouse SQL  | 9.7 a second  | 1.5 s               | 2.3 s                   | 44%, 59%, 28%                |
+| 32 running lakehouse SQL  | 14.6 a second | 1.9 s               | 4.5 s                   | 69%, 93%, 49%                |
+| 20 chatting with an agent | 0.84 a second | 22.8 s              | 24.9 s                  | 17%, 25%, 14%                |
+
+- No request failed. A chat's time is nearly all the model's.
+- Supabase's task filled first. In 2.2.1 the quarter of a CPU reserved for it was
+  also the most it could have; it may now use what its host has free. That has
+  not been measured again.
+- An ETL run hardly loads the hosts: each is a Fargate task of its own, 40 to 60
+  seconds of which is starting it.
+- At rest the database has 100 to 160 MB of its 1 GB free and 110 to 141 MB in
+  swap, which is as it should be, and three quarters of the hosts' CPU and memory
+  is reserved.
+
+From those, **estimates**, not measurements: about 70 people working at the same
+moment if they read dashboards and ask now and then, 20 who work in it all day,
+or 8 who run tool-using agents, notebooks and pipelines without a pause. And up
+to about 250 MB in the database (some 25,000 passages of knowledge), datasets of
+50,000 rows in a dashboard, and a million rows in a pipeline run. Beyond any of
+these, take `small`, or a larger `db_instance_class` first.
+
 ### HTTPS
 
 - **Your domain** (`domain_name`): give `route53_zone_id` and a certificate is
@@ -281,19 +354,52 @@ one, change the secret, then start the services again (`redeploy`, below, on ECS
 
 ### Amazon Bedrock, with no keys to store
 
-`enable_bedrock = true` lets the app call Bedrock with its own role:
+Every target connects Bedrock by itself. After an apply it is there for everyone
+as a model provider, in the deployment's own region, called with the app's own
+AWS role: nothing to create, no key to store. Each list of models shows what the
+region offers, cross-region inference profiles included (`eu.anthropic…`,
+`global.anthropic…`), which is the only way AWS offers some models.
 
-- its role may invoke foundation models, in the region and through inference
-  profiles;
-- the calls go over a private endpoint (`bedrock-runtime`) whose policy admits
-  that role only, so a sandbox in the same VPC cannot use it;
-- in the app, **Integrations → AWS Bedrock** takes a region and no keys.
+**What the AWS account still has to do.** AWS lets an account use every model,
+with three things to settle once:
 
-Anyone who may add a Bedrock connection then spends on this AWS account, which is
-why it is off by default. Models offered only through a cross-region inference
-profile need the profile's id (`us.anthropic…`, `apac.anthropic…`) as the model
-name, and an organisation's policies may refuse the other regions. Without it,
-Bedrock works with an IAM user's access keys, as on any other install.
+| What                                                | Why                                                                                                                                                                                                                                                                                                           |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Open each model you will use once                   | A model of another company's (Anthropic, Meta, Mistral and others) is a subscription in AWS Marketplace, which the first call takes out. The app's role may not, on purpose. An administrator sends one message to it in the Bedrock console's playground; until then the app is told `AccessDeniedException` |
+| Fill in the first-use form, for some of Anthropic's | Models earlier than Claude Opus 4.7 ask what you will use them for, once per account or organisation, in the same place                                                                                                                                                                                       |
+| Ask for quota                                       | A new account may have few tokens a minute, or none, for a model: **Service Quotas → Amazon Bedrock**                                                                                                                                                                                                         |
+
+**Who may use it, and who pays.** Everyone who can sign in, until you say
+otherwise, and **what they use is billed to the AWS account this runs in**. Limit
+it in the app: a rule under **Admin → IAM → Access** names the provider and a
+pattern (`anthropic.claude-haiku*`, or `*` for all), and _Deny by default_ gives
+nobody a model until a rule does ([IAM](../IAM.md)). `monthly_budget_usd` mails
+you before the bill does. Somebody who saves a Bedrock connection with keys of
+their own uses, and pays with, those.
+
+**What the role may do.** List the models, call foundation models, and call the
+inference profiles of this one region. A cross-region profile sends a request on
+to other regions, and a `global` one to any: prompts leave the region with it,
+which a policy of your organisation's may refuse. Imported and custom models and
+provisioned throughput are not in it; add them with `app_policy_arns`.
+
+**How the calls travel.** On `ecs`, `vm` and `eks`, over a private endpoint whose
+policy admits the app's role only, so a sandbox in the same network cannot use
+it. It costs about $15 a month in two zones. `bedrock_private_endpoint = false`
+leaves it out, and the calls go out through the NAT, over TLS. Listing the models
+goes that way in any case.
+
+**Another region, or not at all.** `app_env = { BEDROCK_REGION = "us-east-1" }`
+calls that region instead, through the NAT. In Hong Kong, where AWS has no
+Bedrock, nothing is connected until you name one. `enable_bedrock = false` takes
+the permission, the endpoint and the connection away; Bedrock then works with an
+IAM user's keys, as on any other install.
+
+On **tiny** the containers still cannot use the machine's role. A small service
+on the machine hands the app, and nothing else, hour-long keys to a second role
+that may do only this. It is not made where `app_env` holds an
+`AWS_ACCESS_KEY_ID`: the app uses those keys first, and they may not be allowed
+Bedrock.
 
 ### Web search, with no key to buy
 
@@ -319,7 +425,8 @@ AgentCore fails. Reading a page is not part of AgentCore's search: the app's own
 reader does it, or Firecrawl where there is a key.
 
 The `tiny` size does not have it. Its containers cannot use the machine's AWS
-role, on purpose; connect Firecrawl or Tavily there.
+role, on purpose, and the role lent to the app there is for Bedrock's models
+only; connect Firecrawl or Tavily.
 
 ### Single sign-on, with IAM Identity Center or another provider
 
@@ -515,6 +622,7 @@ What it builds:
 - a Secrets Manager secret the install puts the first admin's password in;
 - a Session Manager document and association that run `agentswarms-converge`
   on the machine whenever `release` or `app_env` changes;
+- a role that may call Bedrock's models and nothing else, for the app;
 - without `domain_name`, a CloudFront distribution in front, which the machine
   answers only when a request carries its secret header.
 
@@ -530,7 +638,8 @@ Caddy routes the one address: `/auth/v1`, `/rest/v1`, `/storage/v1` and
 `/realtime/v1` to Supabase's gateway on port 8000, `/nbgw` to the notebook
 gateway on 8090, and everything else to the app on 8080. The instance metadata
 answers one network hop only, so containers, sandboxes among them, cannot use
-the machine's role.
+the machine's role. The app alone is handed keys to a role of its own, for
+[Bedrock](#amazon-bedrock-with-no-keys-to-store).
 
 **What it gives up.** A hardware fault is minutes of downtime while EC2 moves
 the instance. An AZ outage is downtime until the AZ is back, or until a
@@ -562,6 +671,15 @@ starts it; the admin's password is the old one. A snapshot is taken while the
 database runs, as if the power went, and PostgreSQL replays its log when it
 starts, as after a crash.
 
+**Stopping it for a while.** Stop the instance, and start it again: everything on
+it starts by itself. While it is stopped you pay for its disks and its address,
+about $14 a month.
+
+```bash
+aws ec2 stop-instances --instance-ids "$(terraform output -raw instance_id)"
+aws ec2 start-instances --instance-ids "$(terraform output -raw instance_id)"
+```
+
 ## Day two
 
 - **Upgrade**: `terraform apply -var release=<new>`. The deploy task migrates
@@ -585,7 +703,98 @@ logs`.
   fail, its circuit breaker stops them, and an apply with nothing else changed
   leaves them stopped.
 - **Tear down**: `terraform destroy`. With `deletion_protection` on, the
-  database keeps a final snapshot and the buckets and secret stay.
+  database keeps a final snapshot and the buckets and secret stay. It takes the
+  services down first, then the hosts, and the way out to the internet last: a
+  task still stopping needs it to say so. (Releases up to 2.2.1 could take the
+  NAT away first and wait for ever; there, set each service's desired count to 0
+  and wait for its tasks to go before destroying.) If the install is stopped,
+  start it first.
+
+### Coming from 2.2.1 or earlier
+
+The first apply of a later release does this beside the upgrade itself. Read the
+plan; each has a switch.
+
+| What changes                                                                                             | The switch                                                   |
+| -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Bedrock is connected: a permission for the app's role, and a private endpoint (about $15 a month)        | `enable_bedrock = false`, `bedrock_private_endpoint = false` |
+| Alarms, and a dashboard (at most $5 a month). AWS mails `admin_email` a link to confirm                  | `monitoring = false`                                         |
+| The groups of machines take stand-ins when AWS has none of their type. Those running stay as they are    | `instance_type_fallbacks = []`                               |
+| The app's server reaches Supabase inside the network, not through the public address; browsers as before | none                                                         |
+
+An install that had `enable_bedrock = true` keeps its endpoint.
+
+### Stopping it for a while
+
+On `ecs` and `vm`, one command stops what costs most and one starts it again. The
+database, the buckets, the key, the secrets and the address all stay.
+
+```bash
+cd deploy/aws/terraform/ecs        # or vm
+bash ../../../aws/scripts/power.sh stop
+bash ../../../aws/scripts/power.sh start
+bash ../../../aws/scripts/power.sh status
+```
+
+Run it where you run Terraform, with the same AWS sign-in, after one apply of a
+release that has it (it reads `terraform output power`). It works in Git Bash on
+Windows.
+
+- **Stopping** takes 10 to 20 minutes: the services, then the machines, the NAT
+  and the database, each once the one before is gone. It ends running notebooks,
+  sandboxes and pipeline runs, and schedules do not run until it is started.
+- **Starting** takes 15 to 25 minutes, most of it the database. AWS gives a
+  stopped database's machine to others, so now and then it has none for it
+  (`InsufficientDBInstanceCapacity`). The script asks again every 45 seconds for
+  half an hour; if it gives up, nothing is lost: run it again later.
+- **AWS starts a stopped database by itself after seven days.** For longer, run
+  `stop` again each week: it stops the database alone.
+- **Do not apply or destroy while it is stopped.** A plan warns you. Start it
+  first.
+
+The times are estimates, and the script has been tested against a stand-in for
+the AWS CLI, not yet on a real account.
+
+What is still billed on `xsmall`, about $100 of its $310 a month: the private
+endpoints ($58), the load balancer ($16), the public addresses ($15), the
+database's disk, the alarms, the key and the secrets. NAT gateways (`small` and
+up), Valkey (`medium` and up) and the VMs' internal load balancer stay too.
+
+EKS has no such command: its control plane is $73 a month whether or not
+anything runs on it.
+
+### Monitoring and alarms
+
+`ecs`, `vm` and `eks` come with CloudWatch alarms, which write to `admin_email`,
+and one dashboard (`terraform output monitoring` has its address).
+**AWS mails that address a link to confirm first; until somebody follows it, no
+alarm is sent.** An alarm writes when it starts, not when it is over. None of them
+is on while a healthy install is at rest.
+
+| Alarm              | It writes when                                                                     | On `xsmall`        | Where   |
+| ------------------ | ---------------------------------------------------------------------------------- | ------------------ | ------- |
+| `db-memory`        | less than 7.5% of the database's memory is free, for 10 minutes                    | under 77 MB        | all     |
+| `db-swap`          | it has more than a fifth of its memory in swap (512 MB at most), for 15 minutes    | over 205 MB        | all     |
+| `db-connections`   | it has over 80% of the connections its class allows, for 10 minutes                | over 67            | all     |
+| `db-write-latency` | writing to its disk takes over 50 ms, for 10 minutes                               |                    | all     |
+| `db-credits`       | it has used six hours more CPU than its class earns (burstable classes, `db.t…`)   | 72 credits         | all     |
+| `slow`             | one request in twenty to Supabase takes over 3 seconds, for 10 minutes             |                    | all     |
+| `errors`           | over 1% of requests, and more than five, fail with a 5XX answer in 5 minutes       |                    | all     |
+| `unhealthy-…`      | a copy of the app, Supabase or the notebook gateway fails its check for 10 minutes |                    | all     |
+| `app-hosts-cpu`    | the machines are over 80% busy, for 15 minutes                                     |                    | all     |
+| `web-cpu`          | web is over 75% of the CPU reserved for it, for 10 minutes: it has no more to add  |                    | ecs     |
+| `supabase-cpu`     | Supabase is over 100% of the CPU reserved for it, for 10 minutes                   | over a quarter CPU | ecs     |
+| `hosts-full`       | a task has waited 15 minutes for a host with room                                  |                    | ecs     |
+| `fargate-quota`    | Fargate runs over 80% of the vCPUs the account may use                             |                    | ecs, vm |
+
+The database's thresholds follow its class (`db_instance_class`). The dashboard
+shows the same figures over time, with memory, what the hosts have reserved, and
+what chats cost in models each hour.
+
+At list price it is up to $5 a month: $0.10 for each metric an alarm watches, and
+$3 for the dashboard. An account's first ten alarms and three dashboards are
+free. `monitoring = false` leaves all of it out. For money, set
+`monthly_budget_usd`.
 
 ## What it builds, and why
 
@@ -594,7 +803,9 @@ logs`.
 Four subnets per AZ:
 
 - **public**: the load balancer and the NAT gateways;
-- **app**: the app, Supabase's services and the egress proxy;
+- **app**: the app, Supabase's services and the egress proxy. The app's server
+  calls Supabase here directly, on `ecs` and `vm`, and browsers through the load
+  balancer;
 - **sandbox**: users' code on VMs and ECS, with no route out at all;
 - **data**: RDS, and Valkey on ECS at `medium` and `large`, with no route out.
 
@@ -788,6 +999,7 @@ instead of the roots. Each override is in `deploy/aws/emulator`:
 | No AWS-managed CloudFront prefix list, read by the `tiny` root itself                                                            | `overrides/root-tiny.tf.tmpl` points it at the same stand-in                                                                         |
 | RunInstances refuses an instance with no zone, though AWS takes it from the subnet                                               | The same override names the subnet's zone                                                                                            |
 | Reading a burstable (`t4g`) instance asks for its CPU credits, which the emulator does not implement                             | The same override runs an `m7g.xlarge` instead                                                                                       |
+| Which types a region offers, private endpoints by zone, CloudWatch alarms and SNS have not been tried on it                      | The run passes `instance_type_fallbacks=[]`, `bedrock_private_endpoint=false` and `monitoring=false`                                 |
 | Reading an SSM document asks for its permissions, which the emulator does not implement                                          | A `tiny` run targets everything but the converge document and its association                                                        |
 
 The proxy changes signed requests, so the emulator runs with request signing

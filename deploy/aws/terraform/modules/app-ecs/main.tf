@@ -35,10 +35,13 @@ locals {
 
   app_env = [for k, v in merge(
     {
-      PORT                     = "8080"
-      PUBLIC_APP_URL           = var.public_url
-      SITE_URL                 = var.public_url
-      SUPABASE_URL             = var.public_url
+      PORT           = "8080"
+      PUBLIC_APP_URL = var.public_url
+      SITE_URL       = var.public_url
+      # The server's own calls to Supabase stay in the VPC, on the gateway the
+      # load balancer sends browsers to. One chat turn makes dozens of them;
+      # each used to go out through the NAT and back in at the front door.
+      SUPABASE_URL             = var.supabase_url
       PUBLIC_SUPABASE_URL      = var.public_url
       PUBLIC_SUPABASE_REALTIME = "off"
       ADMIN_EMAIL              = coalesce(var.admin_email, "")
@@ -61,7 +64,7 @@ locals {
       HTTP_KEEPALIVE_TIMEOUT_MS = "125000"
       SCHEDULER_LEASE_TTL_MS    = "120000"
     },
-    var.enable_bedrock ? { BEDROCK_USE_APP_ROLE = "true" } : {},
+    var.bedrock_env,
     var.web_search_region != "" ? { AGENTCORE_SEARCH_REGION = var.web_search_region } : {},
     var.mail_env,
     var.sandbox_env,
@@ -162,7 +165,7 @@ resource "aws_ecs_account_setting_default" "trunking" {
 resource "aws_launch_template" "this" {
   name_prefix   = "${var.name}-ecs-"
   image_id      = data.aws_ssm_parameter.ami.value
-  instance_type = var.instance_type
+  instance_type = var.instance_types[0]
   iam_instance_profile {
     arn = aws_iam_instance_profile.instance.arn
   }
@@ -199,8 +202,8 @@ resource "aws_launch_template" "this" {
     # trunk them, so one holds two or three tasks whatever its memory: the tasks
     # wait for a place that never comes, and nothing says why.
     precondition {
-      condition     = !can(regex("^t[0-9]", var.instance_type))
-      error_message = "${var.instance_type} cannot run this: burstable (t) types do not support ENI trunking, so a host takes two or three tasks at most. Use m6g.large or larger."
+      condition     = !anytrue([for t in var.instance_types : can(regex("^t[0-9]", t))])
+      error_message = "${join(", ", [for t in var.instance_types : t if can(regex("^t[0-9]", t))])} cannot run this: burstable (t) types do not support ENI trunking, so a host takes two or three tasks at most. Use m6g.large or larger."
     }
   }
 }
@@ -212,9 +215,26 @@ resource "aws_autoscaling_group" "this" {
   desired_capacity      = var.instances.desired
   vpc_zone_identifier   = var.subnet_ids
   protect_from_scale_in = true
-  launch_template {
-    id      = aws_launch_template.this.id
-    version = "$Latest"
+  # The first type there is one of, in order (modules/instance-types): a zone
+  # that is out of one type is not left without hosts. No weights: a capacity
+  # provider counts instances, and refuses a group that weighs them.
+  mixed_instances_policy {
+    instances_distribution {
+      on_demand_percentage_above_base_capacity = 100
+      on_demand_allocation_strategy            = "prioritized"
+    }
+    launch_template {
+      launch_template_specification {
+        launch_template_id = aws_launch_template.this.id
+        version            = "$Latest"
+      }
+      dynamic "override" {
+        for_each = var.instance_types
+        content {
+          instance_type = override.value
+        }
+      }
+    }
   }
   instance_refresh {
     strategy = "Rolling"
@@ -238,6 +258,12 @@ resource "aws_autoscaling_group" "this" {
   lifecycle {
     ignore_changes = [desired_capacity]
   }
+  # A host needs these to join the cluster, and to say that its tasks have
+  # stopped when all of this is destroyed. The network is in subnet_ids.
+  depends_on = [
+    aws_iam_role_policy_attachment.instance,
+    aws_vpc_security_group_egress_rule.instance,
+  ]
 }
 
 resource "aws_ecs_capacity_provider" "this" {
@@ -337,24 +363,12 @@ resource "aws_iam_role_policy" "app_sandboxes" {
   policy = var.sandbox_policy_json
 }
 
-# Bedrock with the app's own role (enable_bedrock): in-region models, and the
-# inference profiles some models are only offered through, whose requests go to
-# the same model in the profile's other regions.
-data "aws_iam_policy_document" "bedrock" {
-  statement {
-    actions = ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"]
-    resources = [
-      "arn:aws:bedrock:*::foundation-model/*",
-      "arn:aws:bedrock:${local.region}:*:inference-profile/*",
-    ]
-  }
-}
-
+# Bedrock with the app's own role (enable_bedrock, modules/bedrock).
 resource "aws_iam_role_policy" "bedrock" {
-  count  = var.enable_bedrock ? 1 : 0
+  count  = length(var.bedrock_statements) > 0 ? 1 : 0
   name   = "bedrock"
   role   = aws_iam_role.app.id
-  policy = data.aws_iam_policy_document.bedrock.json
+  policy = jsonencode({ Version = "2012-10-17", Statement = var.bedrock_statements })
 }
 
 # Web search through Bedrock AgentCore (web_search_region). The tool is AWS's
@@ -518,7 +532,7 @@ resource "aws_ecs_task_definition" "gateway" {
     portMappings           = [{ containerPort = 8090, protocol = "tcp" }]
     environment = [
       { name = "PORT", value = "8090" },
-      { name = "SUPABASE_URL", value = var.public_url },
+      { name = "SUPABASE_URL", value = var.supabase_url },
       { name = "HTTP_KEEPALIVE_TIMEOUT_MS", value = "125000" },
     ]
     secrets = [
@@ -598,6 +612,20 @@ resource "aws_service_discovery_service" "this" {
 
 # ── Services ────────────────────────────────────────────────────────────────
 
+# What every task needs besides its definition: a way out of its security
+# group, and the execution role's right to pull its image and read its secrets.
+# Nothing in a service names these, so Terraform made them beside the services
+# (a first task could start before it was allowed to) and destroyed them first
+# (tasks still stopping lost their way out). The services wait for this instead.
+resource "terraform_data" "tasks_can_run" {
+  depends_on = [
+    aws_iam_role_policy_attachment.execution,
+    aws_iam_role_policy.execution_secrets,
+    aws_vpc_security_group_egress_rule.all,
+    aws_vpc_security_group_egress_rule.internal_https,
+  ]
+}
+
 resource "aws_ecs_service" "web" {
   name                               = "web"
   cluster                            = var.cluster_arn
@@ -634,7 +662,7 @@ resource "aws_ecs_service" "web" {
   force_new_deployment = true
   triggers             = var.redeploy == "" ? {} : { redeploy = var.redeploy }
   propagate_tags       = "SERVICE"
-  depends_on           = [aws_ecs_cluster_capacity_providers.this]
+  depends_on           = [aws_ecs_cluster_capacity_providers.this, terraform_data.tasks_can_run]
   tags                 = local.tags
   lifecycle {
     ignore_changes = [desired_count]
@@ -668,7 +696,7 @@ resource "aws_ecs_service" "analytics" {
   force_new_deployment = true
   triggers             = var.redeploy == "" ? {} : { redeploy = var.redeploy }
   propagate_tags       = "SERVICE"
-  depends_on           = [aws_ecs_cluster_capacity_providers.this]
+  depends_on           = [aws_ecs_cluster_capacity_providers.this, terraform_data.tasks_can_run]
   tags                 = local.tags
 }
 
@@ -701,7 +729,7 @@ resource "aws_ecs_service" "gateway" {
   force_new_deployment = true
   triggers             = var.redeploy == "" ? {} : { redeploy = var.redeploy }
   propagate_tags       = "SERVICE"
-  depends_on           = [aws_ecs_cluster_capacity_providers.this]
+  depends_on           = [aws_ecs_cluster_capacity_providers.this, terraform_data.tasks_can_run]
   tags                 = local.tags
 }
 
@@ -727,6 +755,7 @@ resource "aws_ecs_service" "internal" {
   force_new_deployment = true
   triggers             = var.redeploy == "" ? {} : { redeploy = var.redeploy }
   propagate_tags       = "SERVICE"
+  depends_on           = [terraform_data.tasks_can_run]
   tags                 = local.tags
 }
 

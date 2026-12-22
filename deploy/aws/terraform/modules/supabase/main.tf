@@ -351,6 +351,19 @@ resource "aws_ecs_task_definition" "deploy" {
   tags = local.tags
 }
 
+# What every task here needs besides its definition: a way out of its security
+# group, and the execution role's right to pull its image and read its secrets.
+# Nothing else names these, so Terraform made them beside the first task and
+# destroyed them while tasks were still stopping.
+resource "terraform_data" "tasks_can_run" {
+  depends_on = [
+    aws_iam_role_policy_attachment.execution,
+    aws_iam_role_policy.execution_secrets,
+    aws_iam_role_policy.storage,
+    aws_vpc_security_group_egress_rule.all,
+  ]
+}
+
 data "archive_file" "run_task" {
   type        = "zip"
   source_file = "${path.module}/../../../lambda/run-task/run_task.py"
@@ -429,30 +442,41 @@ resource "aws_lambda_invocation" "deploy" {
     container       = "deploy"
     timeout_s       = 780
   })
+  depends_on = [terraform_data.tasks_can_run]
 }
 
 # ── The long-running services ───────────────────────────────────────────────
+
+locals {
+  # Its CPU, shared out by what each does: most requests are PostgREST's.
+  service_cpu = { for name, eighths in { rest = 3, auth = 2, storage = 2, gateway = 1 } : name => floor(var.service_cpu * eighths / 8) }
+}
 
 resource "aws_ecs_task_definition" "service" {
   count                    = var.create_service ? 1 : 0
   family                   = "${var.name}-supabase"
   requires_compatibilities = [var.service_launch == "FARGATE" ? "FARGATE" : "EC2"]
   network_mode             = "awsvpc"
-  cpu                      = tostring(var.service_cpu)
-  memory                   = tostring(var.service_memory)
-  execution_role_arn       = aws_iam_role.execution.arn
-  task_role_arn            = aws_iam_role.storage.arn
+  # On EC2 its CPU is what it is promised, not a ceiling: named here it would be
+  # one, and Supabase filled its quarter of a CPU first of everything while its
+  # host sat idle. The containers' shares reserve the same and let it use what is
+  # free, as the app's own do. Fargate has nothing to spare, and wants it named.
+  cpu                = var.service_launch == "FARGATE" ? tostring(var.service_cpu) : null
+  memory             = tostring(var.service_memory)
+  execution_role_arn = aws_iam_role.execution.arn
+  task_role_arn      = aws_iam_role.storage.arn
   runtime_platform {
     operating_system_family = "LINUX"
     cpu_architecture        = var.architecture
   }
   container_definitions = jsonencode([
-    { name = "auth", image = var.images.gotrue, essential = true, environment = local.gotrue_env, secrets = local.gotrue_secrets, healthCheck = local.health.auth, logConfiguration = local.log },
-    { name = "rest", image = var.images.postgrest, essential = true, environment = local.rest_service_env, secrets = local.rest_secrets, logConfiguration = local.log },
-    { name = "storage", image = var.images.storage, essential = true, entryPoint = local.storage_start.entryPoint, command = local.storage_start.command, environment = local.storage_env, secrets = local.storage_secrets, healthCheck = local.health.storage, logConfiguration = local.log },
+    { name = "auth", image = var.images.gotrue, cpu = local.service_cpu.auth, essential = true, environment = local.gotrue_env, secrets = local.gotrue_secrets, healthCheck = local.health.auth, logConfiguration = local.log },
+    { name = "rest", image = var.images.postgrest, cpu = local.service_cpu.rest, essential = true, environment = local.rest_service_env, secrets = local.rest_secrets, logConfiguration = local.log },
+    { name = "storage", image = var.images.storage, cpu = local.service_cpu.storage, essential = true, entryPoint = local.storage_start.entryPoint, command = local.storage_start.command, environment = local.storage_env, secrets = local.storage_secrets, healthCheck = local.health.storage, logConfiguration = local.log },
     {
       name         = "gateway"
       image        = var.images.nginx
+      cpu          = local.service_cpu.gateway
       essential    = true
       portMappings = [{ containerPort = 8000, protocol = "tcp" }]
       # The image renders /etc/nginx/templates at start; ECS has no files to
@@ -545,5 +569,5 @@ resource "aws_ecs_service" "this" {
   tags                 = local.tags
   force_new_deployment = true
   triggers             = var.redeploy == "" ? {} : { redeploy = var.redeploy }
-  depends_on           = [aws_lambda_invocation.deploy]
+  depends_on           = [aws_lambda_invocation.deploy, terraform_data.tasks_can_run]
 }

@@ -582,7 +582,8 @@ describe("what a first install on a real account met (2026-12-20)", () => {
 
   it("refuses a host type that cannot hold its tasks, at plan time", () => {
     expect(module("app-ecs")).toMatch(
-      /precondition \{\s*condition\s*=\s*!can\(regex\("\^t\[0-9\]"/,
+      // Every type the group may take, not only the first.
+      /precondition \{\s*condition\s*=\s*!anytrue\(\[for t in var\.instance_types : can\(regex\("\^t\[0-9\]"/,
     );
     for (const name of SCALABLE) expect(tier(name).ecs.instance_type, name).not.toMatch(/^t\d/);
   });

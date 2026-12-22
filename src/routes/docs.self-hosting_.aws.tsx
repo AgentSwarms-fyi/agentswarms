@@ -183,6 +183,13 @@ function SelfHostingAwsPage() {
         </li>
         <li>A published release, such as 2.2.1.</li>
         <li>
+          On Windows, where Docker Desktop will not start after the machine or Docker stopped
+          abruptly (its error names an <em>Inference manager</em>, or a socket that{" "}
+          <em>cannot be accessed</em>): quit it, delete <C>dockerInference</C>,{" "}
+          <C>dockerEthernetVfkit</C> and <C>userAnalyticsOtlpHttp.sock</C> in{" "}
+          <C>%LOCALAPPDATA%\Docker\run</C>, and start it again.
+        </li>
+        <li>
           A region with Graviton instances. <C>region</C> defaults to <C>us-east-1</C>, and every
           size runs on ARM64 (<C>t4g</C> and <C>m6g</C> at the small sizes, <C>r7g</C> and{" "}
           <C>m7g</C> above), which costs less for the same work. For x86, set{" "}
@@ -231,8 +238,15 @@ function SelfHostingAwsPage() {
           ],
           [
             "Bedrock models",
-            "Every call to one, if you plan to use Amazon Bedrock.",
-            "Request model access in the Bedrock console, and token quota if it is zero.",
+            "The first call to a model of another company's, and more than a few calls a minute.",
+            <>
+              Open each model you will use once in the Bedrock console, and ask for more tokens a
+              minute if the quota is low (see{" "}
+              <DocLink to="/docs/self-hosting/aws" hash="bedrock">
+                Amazon Bedrock
+              </DocLink>
+              , below).
+            </>,
           ],
           [
             "Amazon SES",
@@ -263,25 +277,25 @@ terraform apply -var release=2.2.1 -var admin_email=you@example.com -var size=de
             <C key="s">dev</C>,
             "Trying a target out",
             "No: one of everything, one NAT, a single-AZ database",
-            "About $145 (vm), $155 (ecs), $225 (eks)",
+            "About $160 (vm), $170 (ecs), $240 (eks)",
           ],
           [
             <C key="s">xsmall</C>,
             "Up to about 10 users",
             "Yes, 2 AZs, with the fewest pieces",
-            "About $250 (eks and vm), $290 (ecs)",
+            "About $270 (eks and vm), $310 (ecs)",
           ],
           [
             <C key="s">small</C>,
             "10 to 50 users",
             "Yes, 2 AZs",
-            "About $540 (vm), $600 (eks), $605 (ecs)",
+            "About $560 (vm), $620 (eks), $625 (ecs)",
           ],
           [
             <C key="s">medium</C>,
             "50 to 250 users",
             "Yes, 3 AZs",
-            "About $1,000 (vm), $1,100 (ecs and eks)",
+            "About $1,050 (vm), $1,150 (ecs and eks)",
           ],
           [
             <C key="s">large</C>,
@@ -294,7 +308,7 @@ terraform apply -var release=2.2.1 -var admin_email=you@example.com -var size=de
       <H3 id="regions">What it costs in your region</H3>
       <P>
         The same base in US dollars a month, on demand and before tax, from AWS&rsquo;s public price
-        list on 20 December 2026.
+        list on 22 December 2026.
       </P>
       <Table
         headers={[
@@ -309,39 +323,39 @@ terraform apply -var release=2.2.1 -var admin_email=you@example.com -var size=de
         ]}
         rows={[
           [<C key="s">tiny</C>, "one machine", "$115", "$125", "$125", "$130", "$80", "$140"],
-          [<C key="s">dev</C>, "vm", "$145", "$165", "$160", "$170", "$140", "$180"],
-          [<C key="s">dev</C>, "ecs", "$155", "$180", "$170", "$185", "$140", "$195"],
-          [<C key="s">dev</C>, "eks", "$225", "$240", "$235", "$245", "$195", "$260"],
-          [<C key="s">xsmall</C>, "vm", "$250", "$280", "$275", "$290", "$235", "$315"],
-          [<C key="s">xsmall</C>, "ecs", "$290", "$325", "$310", "$340", "$255", "$365"],
-          [<C key="s">xsmall</C>, "eks", "$250", "$270", "$265", "$275", "$225", "$295"],
-          [<C key="s">small</C>, "vm", "$540", "$615", "$585", "$630", "$580", "$725"],
-          [<C key="s">small</C>, "ecs", "$605", "$690", "$650", "$710", "$620", "$810"],
-          [<C key="s">small</C>, "eks", "$600", "$675", "$650", "$695", "$615", "$785"],
-          [<C key="s">medium</C>, "vm", "$1,000", "$1,150", "$1,100", "$1,200", "$1,000", "$1,250"],
+          [<C key="s">dev</C>, "vm", "$160", "$175", "$170", "$185", "$155", "$195"],
+          [<C key="s">dev</C>, "ecs", "$170", "$190", "$180", "$195", "$155", "$210"],
+          [<C key="s">dev</C>, "eks", "$240", "$260", "$255", "$265", "$220", "$285"],
+          [<C key="s">xsmall</C>, "vm", "$270", "$300", "$295", "$310", "$260", "$340"],
+          [<C key="s">xsmall</C>, "ecs", "$310", "$350", "$335", "$360", "$280", "$385"],
+          [<C key="s">xsmall</C>, "eks", "$270", "$290", "$285", "$295", "$250", "$320"],
+          [<C key="s">small</C>, "vm", "$560", "$635", "$605", "$655", "$600", "$750"],
+          [<C key="s">small</C>, "ecs", "$625", "$710", "$670", "$730", "$645", "$835"],
+          [<C key="s">small</C>, "eks", "$620", "$695", "$670", "$715", "$635", "$810"],
+          [<C key="s">medium</C>, "vm", "$1,050", "$1,200", "$1,150", "$1,250", "$1,050", "$1,300"],
           [
             <C key="s">medium</C>,
             "ecs",
-            "$1,100",
+            "$1,150",
             "$1,300",
-            "$1,200",
-            "$1,300",
-            "$1,100",
-            "$1,400",
+            "$1,250",
+            "$1,350",
+            "$1,150",
+            "$1,450",
           ],
           [
             <C key="s">medium</C>,
             "eks",
-            "$1,100",
-            "$1,250",
-            "$1,200",
+            "$1,150",
             "$1,300",
-            "$1,050",
+            "$1,250",
+            "$1,350",
+            "$1,100",
             "$1,400",
           ],
-          [<C key="s">large</C>, "vm", "$1,800", "$2,050", "$2,000", "$2,150", "$1,750", "$2,200"],
-          [<C key="s">large</C>, "ecs", "$2,100", "$2,400", "$2,300", "$2,500", "$2,000", "$2,550"],
-          [<C key="s">large</C>, "eks", "$2,000", "$2,300", "$2,200", "$2,400", "$1,850", "$2,450"],
+          [<C key="s">large</C>, "vm", "$1,800", "$2,100", "$2,000", "$2,150", "$1,750", "$2,200"],
+          [<C key="s">large</C>, "ecs", "$2,100", "$2,450", "$2,300", "$2,500", "$2,050", "$2,600"],
+          [<C key="s">large</C>, "eks", "$2,000", "$2,350", "$2,250", "$2,400", "$1,900", "$2,450"],
         ]}
       />
       <P>
@@ -352,11 +366,17 @@ terraform apply -var release=2.2.1 -var admin_email=you@example.com -var size=de
         AWS account.
       </P>
       <P>
-        Sandboxes, data through the NAT, logs, S3 and model calls come on top. The costs are list
-        prices, not a bill: the first week of a real install is the check. <C>monthly_budget_usd</C>{" "}
-        adds an AWS Budget that e-mails <C>admin_email</C> at 80% spent and at 100% forecast.{" "}
-        <C>deletion_protection=false</C> makes <C>terraform destroy</C> remove everything, the
-        database and buckets included: use it for a test, not for anything you want to keep.
+        The base includes a private endpoint for Bedrock (about $15 in two zones;{" "}
+        <C>bedrock_private_endpoint = false</C> leaves it out) and{" "}
+        <DocLink to="/docs/self-hosting/aws" hash="monitoring">
+          monitoring
+        </DocLink>{" "}
+        (at most $5). Sandboxes, data through the NAT, logs, S3 and model calls come on top. The
+        costs are list prices, not a bill: the first week of a real install is the check.{" "}
+        <C>monthly_budget_usd</C> adds an AWS Budget that e-mails <C>admin_email</C> at 80% spent
+        and at 100% forecast. <C>deletion_protection=false</C> makes <C>terraform destroy</C> remove
+        everything, the database and buckets included: use it for a test, not for anything you want
+        to keep.
       </P>
       <H3 id="xsmall">The smallest highly available size</H3>
       <P>
@@ -409,10 +429,90 @@ terraform apply -var release=2.2.1 -var admin_email=you@example.com -var size=de
           },
         ]}
       />
-      <Callout kind="info">
-        The users each size suits are estimates until a load test measures them. Watch the first
-        weeks: CPU on the hosts, memory on the tasks or pods, connections on the database.
+      <H3 id="stand-ins">When AWS has none of a machine type</H3>
+      <P>
+        An Availability Zone can run out of one instance type for hours. A group that knows one type
+        then has no machines, and nothing starts. So each group is given stand-ins and takes the
+        first there is: the same architecture and vCPUs, at least the memory, never a burstable
+        type, and only those the region offers. The type you asked for is always tried first.
+      </P>
+      <Table
+        headers={["First choice", "Then, in order, a machine a month (us-east-1)"]}
+        rows={[
+          [
+            "m6g.large, $56 (ECS at xsmall)",
+            "m7g.large $60, m8g.large $66, r6g.large $74, r7g.large $78",
+          ],
+          [
+            "t4g.large, $49 (VMs at xsmall)",
+            "m6g.large $56, m7g.large $60, m8g.large $66, r6g.large $74, r7g.large $78",
+          ],
+          [
+            "r7g.large, $78 (small)",
+            "r6g.large $74, r8g.large $86, r6gd.large $84, r7gd.large $99",
+          ],
+          [
+            "r7g.xlarge, $156 (medium)",
+            "r6g.xlarge $147, r8g.xlarge $172, r6gd.xlarge $168, r7gd.xlarge $199",
+          ],
+          [
+            "m7g.2xlarge, $238 (large)",
+            "m6g.2xlarge $225, m8g.2xlarge $262, r6g.2xlarge $294, r7g.2xlarge $313",
+          ],
+        ]}
+      />
+      <P>
+        A stand-in stays until it is replaced. <C>instance_type_fallbacks</C> is your own list, in
+        order, and <C>[]</C> allows none. The database has one class and no stand-in: if AWS has
+        none to give, apply again later or name another <C>db_instance_class</C>. On EKS a node
+        group&apos;s types cannot change in place, so a cluster made by 2.2.1 or earlier keeps its
+        one type until its nodes are made again (
+        <C>terraform apply -replace=aws_eks_node_group.app</C>, some minutes offline).
+      </P>
+
+      <H3 id="capacity">What one extra small install carried</H3>
+      <P>
+        Measured on 22 December 2026 on one <C>xsmall</C> install on ECS in Mumbai, with release
+        2.2.1 and two <C>c6g.large</C> hosts, which have half the memory of the size&apos;s own. A
+        short load test, one kind of action at a time and no pause between them, so by our reckoning
+        one of these callers is as busy as ten people or more:
+      </P>
+      <Table
+        headers={[
+          "At the same time",
+          "Done",
+          "Half took less than",
+          "One in twenty took over",
+          "CPU: web, Supabase, database",
+        ]}
+        rows={[
+          ["8 running lakehouse SQL", "5.1 a second", "1.5 s", "2.1 s", "25%, 35%, 19%"],
+          ["16 running lakehouse SQL", "9.7 a second", "1.5 s", "2.3 s", "44%, 59%, 28%"],
+          ["32 running lakehouse SQL", "14.6 a second", "1.9 s", "4.5 s", "69%, 93%, 49%"],
+          ["20 chatting with an agent", "0.84 a second", "22.8 s", "24.9 s", "17%, 25%, 14%"],
+        ]}
+      />
+      <P>
+        No request failed, and a chat&apos;s time is nearly all the model&apos;s. Supabase&apos;s
+        task filled first: in 2.2.1 the quarter of a CPU reserved for it was also the most it could
+        have. It may now use what its host has free, which has not been measured again. An ETL run
+        hardly loads the hosts: each is a Fargate task of its own, and starting it takes 40 to 60
+        seconds.
+      </P>
+      <Callout kind="info" title="Estimates, not measurements">
+        From those figures: about 70 people working at the same moment if they read dashboards and
+        ask now and then, 20 who work in it all day, or 8 who run tool-using agents, notebooks and
+        pipelines without a pause. And up to about 250 MB in the database, datasets of 50,000 rows
+        in a dashboard, and a million rows in a pipeline run. Beyond any of these, take <C>small</C>
+        , or a larger <C>db_instance_class</C> first. The users the other sizes suit are estimates
+        too: watch the first weeks on the{" "}
+        <DocLink to="/docs/self-hosting/aws" hash="monitoring">
+          dashboard
+        </DocLink>
+        .
       </Callout>
+
+      <H3 id="the-apply">What an apply does</H3>
       <P>An apply takes 25 to 40 minutes, most of it RDS and, on EKS, the cluster. In order:</P>
       <Steps
         items={[
@@ -471,13 +571,97 @@ terraform apply ... -var 'external_secrets={OPENROUTER_API_KEY="<the secret's AR
 
       <H3 id="bedrock">Amazon Bedrock with no keys to store</H3>
       <P>
-        <C>enable_bedrock = true</C> lets the app call Bedrock with its own AWS role, over a private
-        endpoint that admits that role only (about $15 a month). In the app, the AWS Bedrock
-        integration then takes a region and no keys. Anyone who may add a Bedrock connection spends
-        on this AWS account, so it is off unless you turn it on. Models offered only through a
-        cross-region inference profile need the profile&apos;s id, such as <C>us.anthropic.…</C>, as
-        the model name.
+        Every target connects Bedrock by itself. After an apply it is there for everyone as a model
+        provider, in the deployment&apos;s own region, called with the app&apos;s own AWS role:
+        nothing to create, no key to store. Each list of models shows what the region offers,
+        cross-region inference profiles included (<C>eu.anthropic.…</C>, <C>global.anthropic.…</C>),
+        which is the only way AWS offers some models.
       </P>
+      <P>
+        AWS lets an account use every model. Three things are left to settle once, by an
+        administrator of the AWS account:
+      </P>
+      <Table
+        headers={["What", "Why"]}
+        rows={[
+          [
+            "Open each model you will use once",
+            <>
+              A model of another company&apos;s (Anthropic, Meta, Mistral and others) is a
+              subscription in AWS Marketplace, which the first call takes out. The app&apos;s role
+              may not, on purpose. Send one message to the model in the Bedrock console&apos;s
+              playground; until then the app is told <C>AccessDeniedException</C>.
+            </>,
+          ],
+          [
+            "Fill in the first-use form, for some of Anthropic's",
+            "Models earlier than Claude Opus 4.7 ask what you will use them for, once per account or organisation, in the same place.",
+          ],
+          [
+            "Ask for quota",
+            <>
+              A new account may have few tokens a minute, or none, for a model:{" "}
+              <em>Service Quotas → Amazon Bedrock</em>.
+            </>,
+          ],
+        ]}
+      />
+      <Callout kind="warn" title="What people use is billed to the AWS account">
+        Everyone who can sign in may use it, until you say otherwise. Limit it under Admin → IAM →
+        Access: a model rule names the provider and a pattern (<C>anthropic.claude-haiku*</C>, or{" "}
+        <C>*</C> for all), and <em>Deny by default</em> gives nobody a model until a rule does (
+        <DocLink to="/docs/iam">Access control</DocLink>). <C>monthly_budget_usd</C> mails you
+        before the bill does. Somebody who saves a Bedrock connection with keys of their own uses,
+        and pays with, those.
+      </Callout>
+      <FieldList
+        items={[
+          {
+            name: "What the role may do",
+            body: (
+              <>
+                List the models, call foundation models, and call the inference profiles of this one
+                region. A cross-region profile sends a request on to other regions, and a{" "}
+                <C>global</C> one to any: prompts leave the region with it. Imported and custom
+                models are not in it; add them with <C>app_policy_arns</C>.
+              </>
+            ),
+          },
+          {
+            name: "How the calls travel",
+            body: (
+              <>
+                On <C>ecs</C>, <C>vm</C> and <C>eks</C>, over a private endpoint that admits the
+                app&apos;s role only, so a sandbox in the same network cannot use it. It costs about
+                $15 a month in two zones; <C>bedrock_private_endpoint = false</C> leaves it out, and
+                the calls go out through the NAT, over TLS.
+              </>
+            ),
+          },
+          {
+            name: "Another region, or not at all",
+            body: (
+              <>
+                <C>{`app_env = { BEDROCK_REGION = "us-east-1" }`}</C> calls that region instead. In
+                Hong Kong, where AWS has no Bedrock, nothing is connected until you name one.{" "}
+                <C>enable_bedrock = false</C> takes the permission, the endpoint and the connection
+                away.
+              </>
+            ),
+          },
+          {
+            name: "On tiny",
+            body: (
+              <>
+                The containers still cannot use the machine&apos;s role. A small service on the
+                machine hands the app, and nothing else, hour-long keys to a second role that may do
+                only this. It is not made where <C>app_env</C> holds an <C>AWS_ACCESS_KEY_ID</C>:
+                the app uses those keys first.
+              </>
+            ),
+          },
+        ]}
+      />
 
       <H3 id="web-search">Web search with no key to buy</H3>
       <P>
@@ -507,7 +691,8 @@ terraform apply ... -var 'external_secrets={OPENROUTER_API_KEY="<the secret's AR
           Integrations → Web search
         </DocLink>
         . The <C>tiny</C> size does not have it: its containers cannot use the machine&apos;s AWS
-        role, on purpose, so connect Firecrawl or Tavily there.
+        role, on purpose, and the one lent to the app there is for Bedrock&apos;s models only.
+        Connect Firecrawl or Tavily there.
       </P>
 
       <H3 id="sso">Single sign-on, with IAM Identity Center or another provider</H3>
@@ -854,6 +1039,13 @@ terraform apply -var release=2.2.1 -var admin_email=you@example.com   -var name=
         password is the one the old install had. Point your domain at the new address, then destroy
         the old stack.
       </P>
+      <H3 id="tiny-stop">Stopping it for a while</H3>
+      <P>
+        Stop the instance, and start it again: everything on it starts by itself. While it is
+        stopped you pay for its disks and its address, about $14 a month.
+      </P>
+      <Code lang="bash">{`aws ec2 stop-instances --instance-ids "$(terraform output -raw instance_id)"
+aws ec2 start-instances --instance-ids "$(terraform output -raw instance_id)"`}</Code>
       <H3 id="tiny-upgrades">Upgrades and settings</H3>
       <P>
         Change <C>release</C> and apply. Session Manager runs <C>agentswarms-converge</C> on the
@@ -950,19 +1142,194 @@ SIZE=xsmall bash deploy/aws/emulator/run.sh ecs apply /tmp/emu-ecs   # a size ot
             body: (
               <>
                 <C>terraform destroy</C>. With <C>deletion_protection</C> on, the database keeps a
-                final snapshot and the buckets and the secret stay.
+                final snapshot and the buckets and the secret stay. It takes the services down
+                first, then the hosts, and the way out to the internet last. (Releases up to 2.2.1
+                could take the NAT away first and wait for ever; there, set each service&apos;s
+                desired count to 0 and wait for its tasks to go before destroying.) If the install
+                is stopped, start it first.
               </>
             ),
           },
         ]}
       />
 
+      <H3 id="from-2-2-1">Coming from 2.2.1 or earlier</H3>
+      <P>
+        The first apply of a later release does this beside the upgrade itself. Read the plan; each
+        has a switch.
+      </P>
+      <Table
+        headers={["What changes", "The switch"]}
+        rows={[
+          [
+            "Bedrock is connected: a permission for the app's role, and a private endpoint (about $15 a month). An install that had enable_bedrock on keeps its endpoint",
+            <>
+              <C>enable_bedrock = false</C>, <C>bedrock_private_endpoint = false</C>
+            </>,
+          ],
+          [
+            "Alarms, and a dashboard (at most $5 a month). AWS mails admin_email a link to confirm",
+            <C key="m">monitoring = false</C>,
+          ],
+          [
+            "The groups of machines take stand-ins when AWS has none of their type. Those running stay as they are",
+            <C key="f">instance_type_fallbacks = []</C>,
+          ],
+          [
+            "On ecs and vm, the app's server reaches Supabase inside the network, not through the public address. Browsers as before",
+            "None",
+          ],
+        ]}
+      />
+
+      <H3 id="stopping">Stopping it for a while</H3>
+      <P>
+        On <C>ecs</C> and <C>vm</C>, one command stops what costs most and one starts it again. The
+        database, the buckets, the key, the secrets and the address all stay. Run it where you run
+        Terraform, with the same AWS sign-in, after one apply of a release that has it. It works in
+        Git Bash on Windows.
+      </P>
+      <Code lang="bash">{`cd deploy/aws/terraform/ecs        # or vm
+bash ../../../aws/scripts/power.sh stop
+bash ../../../aws/scripts/power.sh start
+bash ../../../aws/scripts/power.sh status`}</Code>
+      <UL>
+        <li>
+          <strong>Stopping</strong> takes 10 to 20 minutes: the services, then the machines, the NAT
+          and the database, each once the one before is gone. It ends running notebooks, sandboxes
+          and pipeline runs, and schedules do not run until it is started.
+        </li>
+        <li>
+          <strong>Starting</strong> takes 15 to 25 minutes, most of it the database. AWS gives a
+          stopped database&apos;s machine to others, so now and then it has none for it (
+          <C>InsufficientDBInstanceCapacity</C>). The script asks again every 45 seconds for half an
+          hour; if it gives up, nothing is lost: run it again later.
+        </li>
+        <li>
+          <strong>AWS starts a stopped database by itself after seven days.</strong> For longer, run{" "}
+          <C>stop</C> again each week: it stops the database alone.
+        </li>
+        <li>
+          <strong>Do not apply or destroy while it is stopped.</strong> A plan warns you. Start it
+          first.
+        </li>
+      </UL>
+      <P>
+        The times are estimates, and the script has been tested against a stand-in for the AWS CLI,
+        not yet on a real account. What is still billed on <C>xsmall</C>, about $100 of its $310 a
+        month: the private endpoints, the load balancer, the public addresses, the database&apos;s
+        disk, the alarms, the key and the secrets. NAT gateways (<C>small</C> and up), Valkey (
+        <C>medium</C> and up) and the VMs&apos; internal load balancer stay too. EKS has no such
+        command: its control plane is $73 a month whether or not anything runs on it.
+      </P>
+
+      <H2 id="monitoring">Monitoring and alarms</H2>
+      <P>
+        <C>ecs</C>, <C>vm</C> and <C>eks</C> come with CloudWatch alarms, which write to{" "}
+        <C>admin_email</C>, and one dashboard (<C>terraform output monitoring</C> has its address).
+        None of the alarms is on while a healthy install is at rest.
+      </P>
+      <Callout kind="warn" title="Confirm the first message">
+        AWS mails <C>admin_email</C> a link to confirm. Until somebody follows it, no alarm is sent.
+        An alarm writes when it starts, not when it is over.
+      </Callout>
+      <Table
+        headers={["Alarm", "It writes when", "On xsmall", "Where"]}
+        rows={[
+          [
+            <C key="a">db-memory</C>,
+            "less than 7.5% of the database's memory is free, for 10 minutes",
+            "under 77 MB",
+            "all",
+          ],
+          [
+            <C key="a">db-swap</C>,
+            "it has more than a fifth of its memory in swap (512 MB at most), for 15 minutes",
+            "over 205 MB",
+            "all",
+          ],
+          [
+            <C key="a">db-connections</C>,
+            "it has over 80% of the connections its class allows, for 10 minutes",
+            "over 67",
+            "all",
+          ],
+          [
+            <C key="a">db-write-latency</C>,
+            "writing to its disk takes over 50 ms, for 10 minutes",
+            "",
+            "all",
+          ],
+          [
+            <C key="a">db-credits</C>,
+            "it has used six hours more CPU than its class earns (burstable classes, db.t…)",
+            "72 credits",
+            "all",
+          ],
+          [
+            <C key="a">slow</C>,
+            "one request in twenty to Supabase takes over 3 seconds, for 10 minutes",
+            "",
+            "all",
+          ],
+          [
+            <C key="a">errors</C>,
+            "over 1% of requests, and more than five, fail with a 5XX answer in 5 minutes",
+            "",
+            "all",
+          ],
+          [
+            <C key="a">unhealthy-…</C>,
+            "a copy of the app, Supabase or the notebook gateway fails its check for 10 minutes",
+            "",
+            "all",
+          ],
+          [
+            <C key="a">app-hosts-cpu</C>,
+            "the machines are over 80% busy, for 15 minutes",
+            "",
+            "all",
+          ],
+          [
+            <C key="a">web-cpu</C>,
+            "web is over 75% of the CPU reserved for it, for 10 minutes: it has no more to add",
+            "",
+            "ecs",
+          ],
+          [
+            <C key="a">supabase-cpu</C>,
+            "Supabase is over 100% of the CPU reserved for it, for 10 minutes",
+            "over a quarter CPU",
+            "ecs",
+          ],
+          [
+            <C key="a">hosts-full</C>,
+            "a task has waited 15 minutes for a host with room",
+            "",
+            "ecs",
+          ],
+          [
+            <C key="a">fargate-quota</C>,
+            "Fargate runs over 80% of the vCPUs the account may use",
+            "",
+            "ecs, vm",
+          ],
+        ]}
+      />
+      <P>
+        The database&apos;s thresholds follow its class (<C>db_instance_class</C>). The dashboard
+        shows the same figures over time, with memory, what the hosts have reserved, and what chats
+        cost in models each hour. At list price it is up to $5 a month: $0.10 for each metric an
+        alarm watches, and $3 for the dashboard. An account&apos;s first ten alarms and three
+        dashboards are free. <C>monitoring = false</C> leaves all of it out.
+      </P>
+
       <H2 id="what-it-builds">What it builds, and why</H2>
       <FieldList
         items={[
           {
             name: "Network",
-            body: "Four subnets per AZ: public (the load balancer and NAT), app, sandbox (no route out at all; used on VMs and ECS) and data (RDS, and Valkey on ECS at medium and large). There a sandbox reaches the egress proxy, the app for its callbacks, and the VPC endpoints for ECR, Logs and S3. On EKS the sandbox pods run on a tainted node pool in the app subnets, and NetworkPolicy keeps them to the egress proxy and the app. The app subnets reach the internet through a NAT gateway per AZ, or on dev and xsmall through a NAT instance per AZ that replaces itself.",
+            body: "Four subnets per AZ: public (the load balancer and NAT), app, sandbox (no route out at all; used on VMs and ECS) and data (RDS, and Valkey on ECS at medium and large). There a sandbox reaches the egress proxy, the app for its callbacks, and the VPC endpoints for ECR, Logs and S3. On EKS the sandbox pods run on a tainted node pool in the app subnets, and NetworkPolicy keeps them to the egress proxy and the app. On VMs and ECS the app's server calls Supabase inside the app subnets, and browsers through the load balancer. The app subnets reach the internet through a NAT gateway per AZ, or on dev and xsmall through a NAT instance per AZ that replaces itself.",
           },
           {
             name: "Sandboxes",

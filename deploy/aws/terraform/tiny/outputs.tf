@@ -22,6 +22,11 @@ output "connect" {
   value       = "aws ssm start-session --region ${var.region} --target ${aws_instance.this.id}"
 }
 
+output "instance_id" {
+  description = "The machine, for stopping and starting it (docs/deploy/AWS.md, \"One machine\")."
+  value       = aws_instance.this.id
+}
+
 output "data_volume_id" {
   description = "The data disk, which the daily snapshots are of."
   value       = aws_ebs_volume.data.id

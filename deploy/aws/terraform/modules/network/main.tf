@@ -98,7 +98,10 @@ resource "aws_nat_gateway" "this" {
   allocation_id = aws_eip.nat[count.index].id
   subnet_id     = aws_subnet.public[count.index].id
   tags          = merge(local.tags, { Name = "${var.name}-nat-${local.azs[count.index]}" })
-  depends_on    = [aws_internet_gateway.this]
+  # Its way out is the public route, not only the internet gateway: destroyed
+  # together, the route went first, and what was still stopping behind the NAT
+  # lost its way to AWS (see the group below).
+  depends_on = [aws_internet_gateway.this, aws_route_table_association.public]
 }
 
 # ── NAT instances (nat = "instance") ────────────────────────────────────────
@@ -317,7 +320,18 @@ resource "aws_autoscaling_group" "nat" {
     value               = var.name
     propagate_at_launch = true
   }
-  depends_on = [aws_internet_gateway.this]
+  # Everything this instance needs to forward: the public subnets' route out,
+  # and the permission to take the interface over. Terraform destroys in the
+  # reverse of these, so they outlive the group, and the group outlives every
+  # service that goes out through it. Without them a destroy took the route away
+  # in its first seconds: the hosts could no longer tell ECS that their tasks
+  # had stopped, and the services sat in DRAINING until Terraform gave up.
+  depends_on = [
+    aws_internet_gateway.this,
+    aws_route_table_association.public,
+    aws_iam_role_policy.nat,
+    aws_iam_role_policy_attachment.nat_ssm,
+  ]
 }
 
 resource "aws_route_table" "public" {
@@ -400,6 +414,21 @@ resource "aws_security_group" "endpoints" {
   tags = local.tags
 }
 
+# An endpoint can be made only in the zones its service is in, which for some
+# services is not all of a region's: asking for another fails the apply.
+data "aws_vpc_endpoint_service" "app_only" {
+  for_each     = toset([for s in var.interface_endpoints : s if contains(keys(var.app_only_endpoints), s)])
+  service      = each.value
+  service_type = "Interface"
+}
+
+locals {
+  endpoint_subnets = { for s in var.interface_endpoints : s => [
+    for i in range(min(var.interface_endpoint_azs, var.az_count)) : aws_subnet.sandbox[i].id
+    if !contains(keys(data.aws_vpc_endpoint_service.app_only), s) || contains(try(data.aws_vpc_endpoint_service.app_only[s].availability_zones, []), local.azs[i])
+  ] }
+}
+
 resource "aws_vpc_endpoint" "interface" {
   for_each            = toset(var.interface_endpoints)
   vpc_id              = aws_vpc.this.id
@@ -408,7 +437,7 @@ resource "aws_vpc_endpoint" "interface" {
   private_dns_enabled = true
   # Each AZ is another ENI per endpoint and another $7.30 a month; a sandbox
   # in an AZ without one uses the others' (and pays cross-AZ data for it).
-  subnet_ids         = slice(aws_subnet.sandbox[*].id, 0, min(var.interface_endpoint_azs, var.az_count))
+  subnet_ids         = local.endpoint_subnets[each.value]
   security_group_ids = [aws_security_group.endpoints[0].id]
   # Only the named roles, where a list is given (app_only_endpoints).
   policy = contains(keys(var.app_only_endpoints), each.value) ? jsonencode({

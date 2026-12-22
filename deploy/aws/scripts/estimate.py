@@ -146,6 +146,19 @@ def fargate(p, size, count):
     return count * HOURS * (size["cpu"] / 1024 * p["fargate-vcpu"] + size["memory"] / 1024 * p["fargate-gb"])
 
 
+def monitoring(t, target):
+    """The alarms and the dashboard (modules/monitoring), at the same price in every region.
+
+    An account's first ten alarms and three dashboards are free, so a small one
+    pays less than this.
+    """
+    alarms = 4 + (1 if t["rds"]["instance_class"].startswith("db.t") else 0)  # the database
+    alarms += 1 + 3 + 3  # slow, unhealthy (three target groups), errors (made of three metrics)
+    alarms += 1  # the machines' CPU
+    alarms += {"ecs": 4, "vm": 1, "eks": 0}[target]  # two services, a full cluster, Fargate's quota
+    return 0.10 * alarms + 3.00
+
+
 def month(p, t):
     """{target: {item: dollars a month}} for a size, as the Terraform builds it."""
     if "machine" in t:
@@ -169,7 +182,8 @@ def month(p, t):
         # The app's secret and the database's, and the key they share.
         "secrets and keys": 2 * 0.40 + 1.00,
     }
-    endpoints = {"private endpoints": 3 * t["interface_endpoint_azs"] * p["endpoint"] * HOURS}
+    # ECR (two), CloudWatch Logs and Bedrock.
+    endpoints = {"private endpoints": 4 * t["interface_endpoint_azs"] * p["endpoint"] * HOURS}
     egress = fargate(p, {"cpu": 256, "memory": 512}, t["ecs"]["egress_count"])
     ecs, vm, eks = t["ecs"], t["vm"], t["eks"]
     out = {
@@ -178,6 +192,7 @@ def month(p, t):
             **endpoints,
             "hosts": ecs["instances"]["desired"] * (p[ecs["instance_type"]] * HOURS + 40 * p["gp3"]),
             "fargate": egress + sum(fargate(p, s, ecs["internal_count"]) for s in ecs["internal"].values()),
+            "monitoring": monitoring(t, "ecs"),
         },
         "vm": {
             **shared,
@@ -186,10 +201,14 @@ def month(p, t):
             "fargate": egress,
             # The second one, inside the network, that sandboxes call back on.
             "internal load balancer": p["alb"] * HOURS,
+            "monitoring": monitoring(t, "vm"),
         },
         "eks": {
             **shared,
             "control plane": p["eks"] * HOURS,
+            # Bedrock's; pods reach the rest through the NAT.
+            "private endpoints": t["azs"] * p["endpoint"] * HOURS,
+            "monitoring": monitoring(t, "eks"),
             "hosts": eks["desired"] * (p[eks["instance_type"]] * HOURS + 60 * p["gp3"])
             + eks["sandbox_min"] * (p[eks["sandbox_instance_type"]] * HOURS + 60 * p["gp3"]),
         },

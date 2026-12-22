@@ -145,6 +145,9 @@ VARS=(-var release=1.7.0 -var admin_email=emulated@example.com -var deletion_pro
 [ "$ROOT_NAME" != "tiny" ] && VARS+=(-var "size=${SIZE:-dev}")
 # Mail is wired through, but SES is not emulated: no identity is asked for.
 [ "$ROOT_NAME" != "tiny" ] && VARS+=(-var email_identity_exists=true)
+# Questions and services the emulator was not tried with: which types a region
+# offers, which zones have Bedrock's endpoint, alarms and their topic.
+[ "$ROOT_NAME" != "tiny" ] && VARS+=(-var 'instance_type_fallbacks=[]' -var bedrock_private_endpoint=false -var monitoring=false)
 # A Fargate sandbox's image is copied into ECR with docker buildx at apply;
 # against the emulator, name one instead.
 [ "$ROOT_NAME" = "ecs" ] || [ "$ROOT_NAME" = "vm" ] && VARS+=(-var sandbox_image_override=000000000000.dkr.ecr.us-east-1.amazonaws.com/agentswarms/notebook-runtime:1.7.0)
@@ -167,8 +170,8 @@ if [ "$ROOT_NAME" = "tiny" ]; then
   # targeted destroy removes what depends on a target, not what it uses.
   for t in aws_eip_association.this aws_volume_attachment.data aws_dlm_lifecycle_policy.this \
     aws_iam_role_policy_attachment.snapshots aws_iam_role_policy_attachment.ssm \
-    aws_iam_role_policy.this aws_route53_record.this aws_budgets_budget.this \
-    aws_vpc.this aws_iam_role.this aws_iam_role.snapshots aws_secretsmanager_secret.admin \
+    aws_iam_role_policy.this aws_iam_role_policy.bedrock aws_route53_record.this aws_budgets_budget.this \
+    aws_vpc.this aws_iam_role.this aws_iam_role.bedrock aws_iam_role.snapshots aws_secretsmanager_secret.admin \
     aws_eip.this aws_ebs_volume.data random_password.origin_header aws_cloudfront_distribution.this; do
     TARGETS+=(-target="$t")
   done

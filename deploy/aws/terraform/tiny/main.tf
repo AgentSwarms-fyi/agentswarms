@@ -16,6 +16,9 @@
 # Changing `release` and applying upgrades it: Session Manager runs the
 # installer again on the machine, after a snapshot. Changing `app_env` applies
 # the settings the same way.
+#
+# Amazon Bedrock is connected from the start, with a role that may do nothing
+# else (enable_bedrock).
 
 locals {
   tier          = jsondecode(file("${path.module}/../../spec/sizes.json")).tiers.tiny
@@ -29,8 +32,12 @@ locals {
   public_url    = "https://${local.host}"
   tags          = merge(var.tags, { "agentswarms:stack" = var.name, "agentswarms:target" = "tiny" })
 
-  # What the install sets in the app's .env, then app_env on top.
+  # What the install sets in the app's .env, then app_env on top. The setting for
+  # Bedrock is there when it is off too: the machine keeps a line it is not told
+  # to change.
   settings = merge(
+    { AWS_REGION = var.region, BEDROCK_USE_APP_ROLE = "" },
+    module.bedrock.app_env,
     {
       # Behind Caddy, or CloudFront then Caddy: the client's address is that
       # many hops back in X-Forwarded-For.
@@ -84,6 +91,18 @@ locals {
     ":80 {\n\t@direct not header X-Origin-Verify ${random_password.origin_header[0].result}\n\trespond @direct 403\n\timport routes\n}",
   ])
 
+  converge = templatefile("${path.module}/converge.sh.tftpl", {
+    name             = local.name
+    region           = var.region
+    repository       = var.repository
+    volume_id        = aws_ebs_volume.data.id
+    admin_email      = var.admin_email
+    admin_secret_arn = aws_secretsmanager_secret.admin.arn
+    public_url       = local.public_url
+    bedrock_role_arn = module.bedrock.enabled ? aws_iam_role.bedrock[0].arn : ""
+    bedrock_server   = filebase64("${path.module}/bedrock_credentials.py")
+  })
+
   boot = templatefile("${path.module}/boot.sh.tftpl", {
     volume_serial         = replace(aws_ebs_volume.data.id, "-", "")
     compose_version       = "v5.8.0"
@@ -93,19 +112,22 @@ locals {
     caddyfile             = local.caddyfile
     release               = var.release
     settings              = local.settings_b64
-    converge = templatefile("${path.module}/converge.sh.tftpl", {
-      name             = local.name
-      region           = var.region
-      repository       = var.repository
-      volume_id        = aws_ebs_volume.data.id
-      admin_email      = var.admin_email
-      admin_secret_arn = aws_secretsmanager_secret.admin.arn
-      public_url       = local.public_url
-    })
+    converge              = local.converge
   })
 }
 
 data "aws_partition" "this" {}
+
+# Bedrock with a role of the app's own, unless enable_bedrock is false. Keys of
+# your own among the settings come first in the app, and may not be allowed
+# Bedrock: with them there, it is yours to turn on.
+module "bedrock" {
+  source           = "../modules/bedrock"
+  enabled          = var.enable_bedrock && !contains(keys(var.app_env), "AWS_ACCESS_KEY_ID")
+  private_endpoint = false
+  region           = var.region
+  app_env          = var.app_env
+}
 
 data "aws_availability_zones" "available" {
   state = "available"
@@ -229,7 +251,8 @@ resource "aws_iam_role_policy_attachment" "ssm" {
 
 # What the install itself does: set the admin's password, and snapshot the
 # data disk before an upgrade. The containers cannot use this role: the
-# instance metadata answers one network hop only, and theirs is two.
+# instance metadata answers one network hop only, and theirs is two. The app
+# is handed keys to the Bedrock role instead (bedrock_credentials.py).
 resource "aws_iam_role_policy" "this" {
   name = "install"
   role = aws_iam_role.this.id
@@ -254,6 +277,23 @@ resource "aws_iam_role_policy" "this" {
       },
     ]
   })
+}
+
+resource "aws_iam_role" "bedrock" {
+  count = module.bedrock.enabled ? 1 : 0
+  name  = "${local.name}-bedrock"
+  assume_role_policy = jsonencode({
+    Version   = "2012-10-17"
+    Statement = [{ Effect = "Allow", Action = "sts:AssumeRole", Principal = { AWS = aws_iam_role.this.arn } }]
+  })
+  tags = local.tags
+}
+
+resource "aws_iam_role_policy" "bedrock" {
+  count  = module.bedrock.enabled ? 1 : 0
+  name   = "bedrock"
+  role   = aws_iam_role.bedrock[0].id
+  policy = jsonencode({ Version = "2012-10-17", Statement = module.bedrock.statements })
 }
 
 resource "aws_iam_instance_profile" "this" {
@@ -325,6 +365,10 @@ resource "aws_eip_association" "this" {
 # The association runs when it is created and whenever its parameters change:
 # a new `release` or new `app_env`. On the first boot the install is already
 # running, and this one says so and stops.
+#
+# It brings agentswarms-converge itself too: the machine has the one of its first
+# boot, which knows nothing of what later releases of this add. Written beside
+# the old one and moved over it, so a run in progress keeps reading its own.
 
 resource "aws_ssm_document" "converge" {
   name          = "${local.name}-converge"
@@ -351,7 +395,10 @@ resource "aws_ssm_document" "converge" {
       inputs = {
         timeoutSeconds = "3600"
         runCommand = [
-          "if [ -x /opt/agentswarms/bin/agentswarms-converge ]; then /opt/agentswarms/bin/agentswarms-converge '{{ Release }}' '{{ Settings }}'; else echo 'The first boot is still installing; it installs this release.'; fi",
+          "C=/opt/agentswarms/bin/agentswarms-converge",
+          "if [ ! -x $C ]; then echo 'The first boot is still installing; it installs this release.'; exit 0; fi",
+          "echo '${base64encode(local.converge)}' | base64 -d >$C.new && chmod 0755 $C.new && mv $C.new $C || exit 1",
+          "$C '{{ Release }}' '{{ Settings }}'",
         ]
       }
     }]

@@ -27,6 +27,11 @@ output "app_subnet_ids" {
   ]
 }
 
+output "nat_autoscaling_groups" {
+  description = "One group of one NAT instance each; none where AWS's NAT gateways do it."
+  value       = aws_autoscaling_group.nat[*].name
+}
+
 output "sandbox_subnet_ids" {
   value      = aws_subnet.sandbox[*].id
   depends_on = [aws_route_table_association.sandbox, aws_vpc_endpoint.interface, aws_vpc_endpoint.s3]

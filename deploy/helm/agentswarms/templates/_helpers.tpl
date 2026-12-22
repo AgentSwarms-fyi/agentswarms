@@ -36,12 +36,21 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version }}
 {{- printf "http://agentswarms-web.%s.svc.cluster.local" .Release.Namespace -}}
 {{- end -}}
 
+{{/*
+Supabase for the server's own calls, inside the cluster: through the public
+address each one went out to the load balancer and back in. Browsers are given
+the public one.
+*/}}
+{{- define "as.supabaseUrl" -}}
+{{- printf "http://supabase-gateway.%s.svc.cluster.local" .Release.Namespace -}}
+{{- end -}}
+
 {{/* The app's settings, shared by web and analytics. */}}
 {{- define "as.appEnv" -}}
 - { name: PORT, value: "8080" }
 - { name: PUBLIC_APP_URL, value: {{ .Values.publicUrl | quote }} }
 - { name: SITE_URL, value: {{ .Values.publicUrl | quote }} }
-- { name: SUPABASE_URL, value: {{ .Values.publicUrl | quote }} }
+- { name: SUPABASE_URL, value: {{ include "as.supabaseUrl" . | quote }} }
 - { name: PUBLIC_SUPABASE_URL, value: {{ .Values.publicUrl | quote }} }
 - { name: PUBLIC_SUPABASE_REALTIME, value: "off" }
 - { name: ADMIN_EMAIL, value: {{ .Values.adminEmail | quote }} }

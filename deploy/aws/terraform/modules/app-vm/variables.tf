@@ -140,9 +140,10 @@ variable "extra_app_policy_arns" {
   default = []
 }
 
-variable "instance_type" {
-  type    = string
-  default = "r7g.large"
+variable "instance_types" {
+  description = "The machines' types, in the order to try them (modules/instance-types)."
+  type        = list(string)
+  default     = ["r7g.large"]
 }
 
 variable "instances" {
@@ -193,8 +194,14 @@ variable "web_search_region" {
   default     = ""
 }
 
-variable "enable_bedrock" {
-  description = "Let the app's role invoke Bedrock models, and tell the app it may (BEDROCK_USE_APP_ROLE)."
-  type        = bool
-  default     = false
+variable "bedrock_env" {
+  description = "The app's Bedrock settings (modules/bedrock app_env)."
+  type        = map(string)
+  default     = {}
+}
+
+variable "bedrock_statements" {
+  description = "What the app's role needs to use Bedrock (modules/bedrock statements)."
+  type        = any
+  default     = []
 }

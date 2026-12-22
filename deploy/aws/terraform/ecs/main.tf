@@ -45,6 +45,24 @@ module "preflight" {
   }
 }
 
+# The hosts' types: the size's (or yours), then what can stand in for it when a
+# zone has none to give.
+module "instance_types" {
+  source       = "../modules/instance-types"
+  first        = coalesce(var.instance_type, local.tier.ecs.instance_type)
+  architecture = var.architecture
+  fallbacks    = var.instance_type_fallbacks
+}
+
+# Bedrock with the app's own role, unless enable_bedrock is false.
+module "bedrock" {
+  source           = "../modules/bedrock"
+  enabled          = var.enable_bedrock
+  private_endpoint = var.bedrock_private_endpoint
+  region           = var.region
+  app_env          = var.app_env
+}
+
 module "network" {
   source            = "../modules/network"
   name              = local.name
@@ -55,8 +73,8 @@ module "network" {
   nat               = coalesce(var.nat, local.tier.nat)
   nat_instance_type = var.nat_instance_type
   # Bedrock's private address, for the app's role only.
-  interface_endpoints    = concat(["ecr.api", "ecr.dkr", "logs"], var.enable_bedrock ? ["bedrock-runtime"] : [])
-  app_only_endpoints     = var.enable_bedrock ? { "bedrock-runtime" = [local.app_role_arn] } : {}
+  interface_endpoints    = concat(["ecr.api", "ecr.dkr", "logs"], module.bedrock.endpoints)
+  app_only_endpoints     = { for e in module.bedrock.endpoints : e => [local.app_role_arn] }
   interface_endpoint_azs = local.tier.interface_endpoint_azs
   tags                   = local.tags
 }
@@ -133,18 +151,22 @@ module "sandboxes" {
 }
 
 module "supabase" {
-  source               = "../modules/supabase"
-  name                 = local.name
-  release              = var.release
-  source_registry      = var.source_registry
-  architecture         = var.architecture
-  public_url           = module.edge.public_url
-  vpc_id               = module.network.vpc_id
-  subnet_ids           = module.network.app_subnet_ids
-  cluster_arn          = module.sandboxes.cluster_arn
-  namespace_id         = module.sandboxes.namespace_id
-  namespace_name       = module.sandboxes.namespace_name
-  gateway_clients      = { alb = module.edge.alb_security_group_id, app = module.app.app_security_group_id }
+  source          = "../modules/supabase"
+  name            = local.name
+  release         = var.release
+  source_registry = var.source_registry
+  architecture    = var.architecture
+  public_url      = module.edge.public_url
+  vpc_id          = module.network.vpc_id
+  subnet_ids      = module.network.app_subnet_ids
+  cluster_arn     = module.sandboxes.cluster_arn
+  namespace_id    = module.sandboxes.namespace_id
+  namespace_name  = module.sandboxes.namespace_name
+  gateway_clients = {
+    alb              = module.edge.alb_security_group_id
+    app              = module.app.app_security_group_id
+    notebook-gateway = module.app.gateway_security_group_id
+  }
   db_host              = module.data.db_address
   db_master_username   = module.data.db_master_username
   db_master_secret_arn = module.data.db_master_secret_arn
@@ -190,6 +212,7 @@ module "app" {
   architecture          = var.architecture
   public_url            = module.edge.public_url
   public_host           = module.edge.public_host
+  supabase_url          = module.supabase.internal_url
   behind_cloudfront     = var.domain_name == null
   admin_email           = var.admin_email
   vpc_id                = module.network.vpc_id
@@ -216,14 +239,15 @@ module "app" {
   extra_env             = merge(local.tier.app_env, var.app_env)
   extra_app_policy_arns = var.app_policy_arns
   external_secrets      = var.external_secrets
-  enable_bedrock        = var.enable_bedrock
+  bedrock_env           = module.bedrock.app_env
+  bedrock_statements    = module.bedrock.statements
   web_search_region     = module.web_search.region
   mail_by_app           = module.mail.enabled
   mail_env              = module.mail.app_env
   mail_secrets          = module.mail.app_secrets
   mail_statements       = module.mail.statements
   redeploy              = var.redeploy
-  instance_type         = coalesce(var.instance_type, local.tier.ecs.instance_type)
+  instance_types        = module.instance_types.types
   instances             = local.tier.ecs.instances
   web                   = local.tier.ecs.web
   analytics             = local.tier.ecs.analytics
@@ -234,6 +258,43 @@ module "app" {
   # they run on: they cannot be registered, and no service rolls, before it.
   schema_deploy = module.supabase.deployed
   tags          = local.tags
+}
+
+# Alarms by e-mail to admin_email, and a dashboard, unless monitoring is false.
+module "monitoring" {
+  count    = var.monitoring ? 1 : 0
+  source   = "../modules/monitoring"
+  name     = local.name
+  email    = var.admin_email
+  database = { id = module.data.db_identifier, class = coalesce(var.db_instance_class, local.tier.rds.instance_class) }
+  load_balancer = {
+    arn_suffix    = module.edge.alb_arn_suffix
+    target_groups = module.edge.target_group_arn_suffixes
+  }
+  hosts = { app = module.app.autoscaling_group }
+  cluster = {
+    name              = module.sandboxes.cluster_name
+    capacity_provider = module.app.capacity_provider_name
+    # Web adds copies at 60%, so 75% for ten minutes is a size at its most.
+    # Supabase's copies stay as many as they are, and may use more than they are
+    # promised while their host has it to spare: over 100% they live on that.
+    services = {
+      web      = { cpu = 75, minutes = 10 }
+      supabase = { cpu = 100, minutes = 10 }
+    }
+  }
+  fargate       = true
+  app_log_group = module.app.log_group
+  tags          = local.tags
+}
+
+# Stopped with scripts/power.sh, its services are at zero and there is no way
+# out: an apply now would start them where they cannot start.
+check "not_stopped" {
+  assert {
+    condition     = !contains(["stopping", "stopped"], module.data.db_status)
+    error_message = "This install is stopped (its database is ${module.data.db_status}). Start it before applying: bash ../../scripts/power.sh start"
+  }
 }
 
 # A monthly budget for the account, with an e-mail at 80% spent and at 100%

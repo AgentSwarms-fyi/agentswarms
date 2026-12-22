@@ -31,8 +31,13 @@ output "target_group_arns" {
   }
 }
 
-output "app_target_group_arn_suffix" {
-  value = aws_lb_target_group.app.arn_suffix
+output "target_group_arn_suffixes" {
+  description = "What the load balancer's metrics call its target groups."
+  value = {
+    app      = aws_lb_target_group.app.arn_suffix
+    supabase = aws_lb_target_group.supabase.arn_suffix
+    gateway  = aws_lb_target_group.gateway.arn_suffix
+  }
 }
 
 output "listener_rules" {

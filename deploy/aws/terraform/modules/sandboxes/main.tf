@@ -449,6 +449,14 @@ resource "aws_ecs_service" "egress" {
   }
   propagate_tags = "SERVICE"
   tags           = local.tags
+  # Its way out, and its right to pull its image and read its token: made
+  # before its first task, and there until its last one has stopped.
+  depends_on = [
+    aws_iam_role_policy_attachment.egress_execution,
+    aws_iam_role_policy.egress_execution_secret,
+    aws_vpc_security_group_egress_rule.egress_out,
+    aws_vpc_security_group_egress_rule.egress_dns,
+  ]
 }
 
 # ── What the app needs to run sandboxes ─────────────────────────────────────

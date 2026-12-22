@@ -42,6 +42,11 @@ TOKEN="$(aws ecr get-login-password --region "$REGION")"
 PLUGINS="${DOCKER_CONFIG:-$HOME/.docker}/cli-plugins"
 command -v cygpath >/dev/null 2>&1 && PLUGINS="$(cygpath -m "$PLUGINS")"
 DOCKER_CONFIG="$(mktemp -d)"
+# In Git Bash that is a path only its own programs know (/tmp/...). Bash rewrites
+# such a path for Windows' docker as it starts it, unless MSYS_NO_PATHCONV is set,
+# as many people have it: docker then found no configuration, so no token, and
+# ECR answered 401 Unauthorized. A path both understand needs no rewriting.
+command -v cygpath >/dev/null 2>&1 && DOCKER_CONFIG="$(cygpath -m "$DOCKER_CONFIG")"
 export DOCKER_CONFIG
 trap 'rm -rf "$DOCKER_CONFIG"' EXIT
 chmod 700 "$DOCKER_CONFIG"

@@ -34,5 +34,11 @@ monthly_budget_usd = 500
 # destroy and never enter the state (docs/deploy/AWS.md).
 # external_secrets = { OPENROUTER_API_KEY = "arn:aws:secretsmanager:us-east-1:123456789012:secret:agentswarms-keys/openrouter-AbCdEf" }
 
-# Amazon Bedrock with the app's own role, over a private endpoint: no keys.
-# enable_bedrock = true
+# Amazon Bedrock is connected from the start, with the app's own role and no keys,
+# over a private endpoint. What people use is billed to this account. To leave it
+# out, or only the endpoint (calls then go out through the NAT, over TLS):
+# enable_bedrock           = false
+# bedrock_private_endpoint = false
+
+# Alarms go to admin_email, who confirms AWS's first message. To do without:
+# monitoring = false

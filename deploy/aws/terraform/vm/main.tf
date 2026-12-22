@@ -49,6 +49,24 @@ module "preflight" {
   }
 }
 
+# The hosts' types: the size's (or yours), then what can stand in for it when a
+# zone has none to give.
+module "instance_types" {
+  source       = "../modules/instance-types"
+  first        = coalesce(var.instance_type, local.tier.vm.instance_type)
+  architecture = var.architecture
+  fallbacks    = var.instance_type_fallbacks
+}
+
+# Bedrock with the app's own role, unless enable_bedrock is false.
+module "bedrock" {
+  source           = "../modules/bedrock"
+  enabled          = var.enable_bedrock
+  private_endpoint = var.bedrock_private_endpoint
+  region           = var.region
+  app_env          = var.app_env
+}
+
 module "network" {
   source            = "../modules/network"
   name              = local.name
@@ -59,8 +77,8 @@ module "network" {
   nat               = coalesce(var.nat, local.tier.nat)
   nat_instance_type = var.nat_instance_type
   # Bedrock's private address, for the app's role only.
-  interface_endpoints    = concat(["ecr.api", "ecr.dkr", "logs"], var.enable_bedrock ? ["bedrock-runtime"] : [])
-  app_only_endpoints     = var.enable_bedrock ? { "bedrock-runtime" = [local.app_role_arn] } : {}
+  interface_endpoints    = concat(["ecr.api", "ecr.dkr", "logs"], module.bedrock.endpoints)
+  app_only_endpoints     = { for e in module.bedrock.endpoints : e => [local.app_role_arn] }
   interface_endpoint_azs = local.tier.interface_endpoint_azs
   tags                   = local.tags
 }
@@ -216,11 +234,38 @@ module "app" {
   })
   extra_app_policy_arns = var.app_policy_arns
   external_secrets      = var.external_secrets
-  enable_bedrock        = var.enable_bedrock
+  bedrock_env           = module.bedrock.app_env
+  bedrock_statements    = module.bedrock.statements
   web_search_region     = module.web_search.region
-  instance_type         = coalesce(var.instance_type, local.tier.vm.instance_type)
+  instance_types        = module.instance_types.types
   instances             = { min = local.tier.vm.min, max = local.tier.vm.max, desired = local.tier.vm.desired }
   tags                  = local.tags
+}
+
+# Alarms by e-mail to admin_email, and a dashboard, unless monitoring is false.
+module "monitoring" {
+  count    = var.monitoring ? 1 : 0
+  source   = "../modules/monitoring"
+  name     = local.name
+  email    = var.admin_email
+  database = { id = module.data.db_identifier, class = coalesce(var.db_instance_class, local.tier.rds.instance_class) }
+  load_balancer = {
+    arn_suffix    = module.edge.alb_arn_suffix
+    target_groups = module.edge.target_group_arn_suffixes
+  }
+  hosts         = { app = module.app.autoscaling_group }
+  fargate       = true
+  app_log_group = module.app.log_group
+  tags          = local.tags
+}
+
+# Stopped with scripts/power.sh, its services are at zero and there is no way
+# out: an apply now would start them where they cannot start.
+check "not_stopped" {
+  assert {
+    condition     = !contains(["stopping", "stopped"], module.data.db_status)
+    error_message = "This install is stopped (its database is ${module.data.db_status}). Start it before applying: bash ../../scripts/power.sh start"
+  }
 }
 
 resource "aws_budgets_budget" "this" {

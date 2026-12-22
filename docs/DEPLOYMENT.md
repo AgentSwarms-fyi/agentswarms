@@ -200,7 +200,7 @@ needed.** To update: `git pull && docker compose up -d --build`.
 > **On AWS, deploy it with Terraform:** [AgentSwarms on AWS](deploy/AWS.md) builds
 > this (VMs behind a load balancer), or the same on Amazon ECS or EKS, with RDS,
 > S3, HTTPS and sandboxes on Fargate, from `deploy/aws/terraform`, highly
-> available from the `xsmall` size (about $250 a month) up. The rest of this
+> available from the `xsmall` size (about $270 a month) up. The rest of this
 > section is how the pieces fit, for any cloud.
 
 ### Scale up before you scale out
@@ -2274,6 +2274,12 @@ inside such a network, and the failure looks like a timeout rather than a
 missing setting. The link-local / cloud-metadata block is applied to the target
 before any proxy is chosen, so a proxy can never become a path to the metadata
 service.
+
+**How long a chat turn took.** Each turn writes one `[chat-turn]` line to the app's log, with its
+status, model, tokens and `duration_ms`. `before_model_ms` is the time from the request to the first
+call to the model: the platform's own checks, searches and reads. `first_text_ms` is when the first
+words of the answer went out. A high `before_model_ms` points at the database or a slow tool; a gap
+between the two is the model's.
 
 **Private model endpoints.** Bedrock, Vertex AI and OCI Generative AI each take
 an optional **Private endpoint URL** in Provider Integrations — an AWS

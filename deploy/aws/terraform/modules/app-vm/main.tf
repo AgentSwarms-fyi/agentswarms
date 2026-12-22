@@ -17,10 +17,12 @@ locals {
 
   app_env = merge(
     {
-      PORT                      = "8080"
-      PUBLIC_APP_URL            = var.public_url
-      SITE_URL                  = var.public_url
-      SUPABASE_URL              = var.public_url
+      PORT           = "8080"
+      PUBLIC_APP_URL = var.public_url
+      SITE_URL       = var.public_url
+      # The server's own calls to Supabase stay on this machine, at the gateway
+      # beside it (boot.sh.tftpl) that the load balancer sends browsers to.
+      SUPABASE_URL              = local.supabase_url
       PUBLIC_SUPABASE_URL       = var.public_url
       PUBLIC_SUPABASE_REALTIME  = "off"
       ADMIN_EMAIL               = coalesce(var.admin_email, "")
@@ -43,12 +45,13 @@ locals {
     },
     var.sandbox_env,
     { NOTEBOOK_APP_INTERNAL_URL = "http://${aws_lb.internal.dns_name}" },
-    var.enable_bedrock ? { BEDROCK_USE_APP_ROLE = "true" } : {},
+    var.bedrock_env,
     var.web_search_region != "" ? { AGENTCORE_SEARCH_REGION = var.web_search_region } : {},
     var.mail_env,
     var.extra_env,
   )
   external_secrets = merge(var.mail_secrets, var.external_secrets)
+  supabase_url     = "http://supabase-gateway:8000"
 
   boot = templatefile("${path.module}/boot.sh.tftpl", {
     region             = local.region
@@ -56,6 +59,7 @@ locals {
     release            = var.release
     source_registry    = var.source_registry
     public_url         = var.public_url
+    supabase_url       = local.supabase_url
     db_host            = var.db_host
     storage_bucket     = var.storage_bucket
     log_group          = aws_cloudwatch_log_group.this.name
@@ -141,24 +145,12 @@ resource "aws_iam_role_policy" "sandboxes" {
   policy = var.sandbox_policy_json
 }
 
-# Bedrock with the app's own role (enable_bedrock): in-region models, and the
-# inference profiles some models are only offered through, whose requests go to
-# the same model in the profile's other regions.
-data "aws_iam_policy_document" "bedrock" {
-  statement {
-    actions = ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"]
-    resources = [
-      "arn:aws:bedrock:*::foundation-model/*",
-      "arn:aws:bedrock:${local.region}:*:inference-profile/*",
-    ]
-  }
-}
-
+# Bedrock with the app's own role (enable_bedrock, modules/bedrock).
 resource "aws_iam_role_policy" "bedrock" {
-  count  = var.enable_bedrock ? 1 : 0
+  count  = length(var.bedrock_statements) > 0 ? 1 : 0
   name   = "bedrock"
   role   = aws_iam_role.instance.id
-  policy = data.aws_iam_policy_document.bedrock.json
+  policy = jsonencode({ Version = "2012-10-17", Statement = var.bedrock_statements })
 }
 
 # Web search through Bedrock AgentCore (web_search_region). The tool is AWS's
@@ -289,7 +281,7 @@ resource "aws_lb_listener" "internal" {
 resource "aws_launch_template" "this" {
   name_prefix   = "${var.name}-vm-"
   image_id      = data.aws_ssm_parameter.ami.value
-  instance_type = var.instance_type
+  instance_type = var.instance_types[0]
   iam_instance_profile {
     arn = aws_iam_instance_profile.this.arn
   }
@@ -330,9 +322,25 @@ resource "aws_autoscaling_group" "this" {
     var.target_group_arns.gateway,
     aws_lb_target_group.internal.arn,
   ]
-  launch_template {
-    id      = aws_launch_template.this.id
-    version = aws_launch_template.this.latest_version
+  # The first type there is one of, in order (modules/instance-types): a zone
+  # that is out of one type is not left without machines.
+  mixed_instances_policy {
+    instances_distribution {
+      on_demand_percentage_above_base_capacity = 100
+      on_demand_allocation_strategy            = "prioritized"
+    }
+    launch_template {
+      launch_template_specification {
+        launch_template_id = aws_launch_template.this.id
+        version            = aws_launch_template.this.latest_version
+      }
+      dynamic "override" {
+        for_each = var.instance_types
+        content {
+          instance_type = override.value
+        }
+      }
+    }
   }
   instance_refresh {
     strategy = "Rolling"
@@ -352,6 +360,13 @@ resource "aws_autoscaling_group" "this" {
   lifecycle {
     ignore_changes = [desired_capacity]
   }
+  # What a machine does in its first minute: reads its secret, writes its log,
+  # is reached by Session Manager. The network is in subnet_ids.
+  depends_on = [
+    aws_iam_role_policy.instance,
+    aws_iam_role_policy_attachment.ssm,
+    aws_vpc_security_group_egress_rule.instance,
+  ]
 }
 
 resource "aws_autoscaling_policy" "cpu" {

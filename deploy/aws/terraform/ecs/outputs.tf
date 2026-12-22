@@ -41,6 +41,29 @@ output "monthly_usd_estimate" {
   value       = jsondecode(file("${path.module}/../../spec/sizes.json")).tiers[var.size].monthly_usd.ecs
 }
 
+output "power" {
+  description = "What scripts/power.sh stops and starts, and the numbers it goes back to (docs/deploy/AWS.md, \"Stopping it for a while\")."
+  value = join("\n", concat(
+    [
+      "url=${module.edge.public_url}",
+      "region=${var.region}",
+      "cluster=${module.sandboxes.cluster_name}",
+      "database=${module.data.db_identifier}",
+      "hosts=${module.app.autoscaling_group} ${local.tier.ecs.instances.min} ${local.tier.ecs.instances.max} ${local.tier.ecs.instances.desired}",
+      "scaling=${module.app.scaling_resource_id}",
+    ],
+    [for g in module.network.nat_autoscaling_groups : "nat=${g}"],
+    [for name, count in module.app.services : "service=${name} ${count} first"],
+    ["service=egress-proxy ${local.tier.ecs.egress_count} first", "service=supabase ${local.tier.ecs.supabase.count} last"],
+    [for a in flatten(module.monitoring[*].alarms) : "alarm=${a}"],
+  ))
+}
+
+output "monitoring" {
+  description = "The dashboard, and who the alarms write to (they must confirm AWS's first message)."
+  value       = var.monitoring ? { dashboard = module.monitoring[0].dashboard_url, alarms_to = var.admin_email } : null
+}
+
 output "secrets_added" {
   description = "Secret keys the last apply generated (names only)."
   value       = module.secrets.added

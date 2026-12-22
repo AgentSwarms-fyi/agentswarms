@@ -107,7 +107,7 @@ EOF
 
 cat >/etc/agentswarms/gateway.env <<EOF
 PORT=8090
-SUPABASE_URL=${public_url}
+SUPABASE_URL=${supabase_url}
 SUPABASE_SERVICE_ROLE_KEY=$(s service_role_key)
 NOTEBOOK_RUNTIME_SECRET=$(s notebook_runtime_secret)
 HTTP_KEEPALIVE_TIMEOUT_MS=125000

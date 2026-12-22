@@ -42,6 +42,27 @@ output "monthly_usd_estimate" {
   value       = jsondecode(file("${path.module}/../../spec/sizes.json")).tiers[var.size].monthly_usd.vm
 }
 
+output "power" {
+  description = "What scripts/power.sh stops and starts, and the numbers it goes back to (docs/deploy/AWS.md, \"Stopping it for a while\")."
+  value = join("\n", concat(
+    [
+      "url=${module.edge.public_url}",
+      "region=${var.region}",
+      "cluster=${module.sandboxes.cluster_name}",
+      "database=${module.data.db_identifier}",
+      "hosts=${module.app.autoscaling_group} ${local.tier.vm.min} ${local.tier.vm.max} ${local.tier.vm.desired}",
+    ],
+    [for g in module.network.nat_autoscaling_groups : "nat=${g}"],
+    ["service=egress-proxy ${local.tier.ecs.egress_count} first"],
+    [for a in flatten(module.monitoring[*].alarms) : "alarm=${a}"],
+  ))
+}
+
+output "monitoring" {
+  description = "The dashboard, and who the alarms write to (they must confirm AWS's first message)."
+  value       = var.monitoring ? { dashboard = module.monitoring[0].dashboard_url, alarms_to = var.admin_email } : null
+}
+
 output "secrets_added" {
   value = module.secrets.added
 }

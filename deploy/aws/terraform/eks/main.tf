@@ -70,6 +70,31 @@ module "preflight" {
   }
 }
 
+# The hosts' types: the size's (or yours), then what can stand in for it when a
+# zone has none to give.
+module "instance_types" {
+  source       = "../modules/instance-types"
+  first        = coalesce(var.instance_type, local.tier.eks.instance_type)
+  architecture = var.architecture
+  fallbacks    = var.instance_type_fallbacks
+}
+
+# Bedrock with the app's own role, unless enable_bedrock is false.
+module "bedrock" {
+  source           = "../modules/bedrock"
+  enabled          = var.enable_bedrock
+  private_endpoint = var.bedrock_private_endpoint
+  region           = var.region
+  app_env          = var.app_env
+}
+
+module "sandbox_instance_types" {
+  source       = "../modules/instance-types"
+  first        = local.tier.eks.sandbox_instance_type
+  architecture = var.architecture
+  fallbacks    = try(length(var.instance_type_fallbacks) == 0, false) ? [] : null
+}
+
 module "network" {
   source            = "../modules/network"
   name              = local.name
@@ -80,9 +105,9 @@ module "network" {
   nat               = coalesce(var.nat, local.tier.nat)
   nat_instance_type = var.nat_instance_type
   # Only Bedrock's, for the app's role only: pods reach the rest through the NAT.
-  interface_endpoint_azs = var.enable_bedrock ? local.tier.azs : 0
-  interface_endpoints    = var.enable_bedrock ? ["bedrock-runtime"] : []
-  app_only_endpoints     = var.enable_bedrock ? { "bedrock-runtime" = ["arn:aws:iam::${data.aws_caller_identity.bedrock.account_id}:role/${var.name}-app"] } : {}
+  interface_endpoint_azs = local.tier.azs
+  interface_endpoints    = module.bedrock.endpoints
+  app_only_endpoints     = { for e in module.bedrock.endpoints : e => ["arn:aws:iam::${data.aws_caller_identity.bedrock.account_id}:role/${var.name}-app"] }
   public_subnet_tags     = { "kubernetes.io/role/elb" = "1" }
   app_subnet_tags        = { "kubernetes.io/role/internal-elb" = "1" }
   tags                   = local.tags
@@ -194,7 +219,7 @@ resource "aws_eks_node_group" "app" {
   node_role_arn   = aws_iam_role.node.arn
   subnet_ids      = module.network.app_subnet_ids
   ami_type        = local.ami
-  instance_types  = [coalesce(var.instance_type, local.tier.eks.instance_type)]
+  instance_types  = module.instance_types.types
   disk_size       = 60
   scaling_config {
     min_size     = local.tier.eks.min
@@ -206,10 +231,20 @@ resource "aws_eks_node_group" "app" {
   }
   labels = { "agentswarms.io/pool" = "app" }
   tags   = local.tags
+  # EKS cannot change a group's types in place: Terraform would delete the group,
+  # and the app with it, and then make another. So a change of type is asked for
+  # by name (-replace, docs/deploy/AWS.md); the check below says when one waits.
   lifecycle {
-    ignore_changes = [scaling_config[0].desired_size]
+    ignore_changes = [scaling_config[0].desired_size, instance_types]
   }
   depends_on = [aws_iam_role_policy_attachment.node]
+}
+
+check "app_nodes_are_the_type_asked_for" {
+  assert {
+    condition     = aws_eks_node_group.app.instance_types[0] == module.instance_types.types[0]
+    error_message = "The app's nodes are still ${aws_eks_node_group.app.instance_types[0]}, not ${module.instance_types.types[0]}. Replacing them stops the app for some minutes: terraform apply -replace=aws_eks_node_group.app"
+  }
 }
 
 # Users' code, and nothing else: the taint keeps every other pod off.
@@ -219,7 +254,7 @@ resource "aws_eks_node_group" "sandboxes" {
   node_role_arn   = aws_iam_role.node.arn
   subnet_ids      = module.network.app_subnet_ids
   ami_type        = local.ami
-  instance_types  = [local.tier.eks.sandbox_instance_type]
+  instance_types  = module.sandbox_instance_types.types
   disk_size       = 60
   # The smallest sizes start from none: the first sandbox after a quiet spell
   # waits the few minutes a node takes to join (its log says so), and nothing
@@ -240,7 +275,7 @@ resource "aws_eks_node_group" "sandboxes" {
   }
   tags = local.tags
   lifecycle {
-    ignore_changes = [scaling_config[0].desired_size]
+    ignore_changes = [scaling_config[0].desired_size, instance_types]
   }
   depends_on = [aws_iam_role_policy_attachment.node]
 }
@@ -402,6 +437,21 @@ module "mail" {
   tags            = local.tags
 }
 
+# Alarms by e-mail to admin_email, and a dashboard, unless monitoring is false.
+module "monitoring" {
+  count    = var.monitoring ? 1 : 0
+  source   = "../modules/monitoring"
+  name     = local.name
+  email    = var.admin_email
+  database = { id = module.data.db_identifier, class = coalesce(var.db_instance_class, local.tier.rds.instance_class) }
+  load_balancer = {
+    arn_suffix    = module.edge.alb_arn_suffix
+    target_groups = module.edge.target_group_arn_suffixes
+  }
+  hosts = { app = aws_eks_node_group.app.resources[0].autoscaling_groups[0].name }
+  tags  = local.tags
+}
+
 # ── Pod Identity: an IAM role per Kubernetes service account ────────────────
 
 locals {
@@ -427,16 +477,7 @@ locals {
             Resource = "${module.data.lake_bucket_arn}/*"
           },
           { Effect = "Allow", Action = ["kms:Decrypt", "kms:GenerateDataKey", "kms:Encrypt"], Resource = module.data.kms_key_arn },
-          ], var.enable_bedrock ? [{
-            # In-region models, and the inference profiles some models are only
-            # offered through, whose requests go on to the profile's regions.
-            Effect = "Allow"
-            Action = ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"]
-            Resource = [
-              "arn:aws:bedrock:*::foundation-model/*",
-              "arn:aws:bedrock:${var.region}:*:inference-profile/*",
-            ]
-            }] : [], module.web_search.region != "" ? [{
+          ], module.bedrock.statements, module.web_search.region != "" ? [{
             Effect   = "Allow"
             Action   = ["bedrock-agentcore:InvokeWebSearch"]
             Resource = ["arn:aws:bedrock-agentcore:${module.web_search.region}:aws:tool/web-search.v1"]
@@ -715,7 +756,7 @@ resource "helm_release" "agentswarms" {
     extraEnv = merge(module.mail.app_env, local.tier.app_env, var.app_env, {
       TRUSTED_PROXY_HOPS     = var.domain_name == null ? "2" : "1"
       EARLY_HEADERS_AFTER_MS = var.domain_name == null ? "45000" : ""
-    }, var.enable_bedrock ? { BEDROCK_USE_APP_ROLE = "true" } : {}, module.web_search.region != "" ? { AGENTCORE_SEARCH_REGION = module.web_search.region } : {})
+    }, module.bedrock.app_env, module.web_search.region != "" ? { AGENTCORE_SEARCH_REGION = module.web_search.region } : {})
   })]
   depends_on = [
     helm_release.load_balancer_controller,

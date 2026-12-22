@@ -26,7 +26,7 @@ spec:
           ports: [{ name: http, containerPort: 8090 }]
           env:
             - { name: PORT, value: "8090" }
-            - { name: SUPABASE_URL, value: {{ .Values.publicUrl | quote }} }
+            - { name: SUPABASE_URL, value: {{ include "as.supabaseUrl" . | quote }} }
             - { name: HTTP_KEEPALIVE_TIMEOUT_MS, value: "125000" }
             {{- include "as.secretEnv" (dict "root" . "env" "SUPABASE_SERVICE_ROLE_KEY" "key" "service_role_key") | nindent 12 }}
             {{- include "as.secretEnv" (dict "root" . "env" "NOTEBOOK_RUNTIME_SECRET" "key" "notebook_runtime_secret") | nindent 12 }}

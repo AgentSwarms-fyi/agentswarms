@@ -22,6 +22,7 @@ import time
 import urllib.request
 
 import boto3
+from botocore.exceptions import ClientError
 
 # name -> bytes of randomness, hex-encoded (twice as many characters).
 RANDOM = {
@@ -45,6 +46,33 @@ RANDOM = {
 
 # Ten years: the keys are rotated by rotating jwt_secret, not by expiry.
 KEY_LIFETIME_S = 10 * 365 * 24 * 3600
+
+
+# Seconds to wait before each new try of a refused call, for one invocation
+# altogether: two minutes, inside the function's timeout (modules/secrets).
+WAITS_S = (10,) * 12
+
+
+def when_allowed(waits: list, call, **request):
+    """One AWS call, waiting out IAM: a policy attached seconds ago can still be refused.
+
+    Terraform attaches this function's policy and invokes it right after, and IAM
+    takes a moment to agree with itself everywhere; the key it encrypts with is a
+    moment old too. Only that refusal is tried again, and only the refused call:
+    what was read or generated before it is kept, so nothing is made twice. A
+    permission that is really missing fails once `waits` is used up, with AWS's
+    words; any other error fails at once.
+    """
+    while True:
+        try:
+            return call(**request)
+        except ClientError as e:
+            refused = e.response["Error"]["Code"] in ("AccessDeniedException", "AccessDenied")
+            if not refused or not waits:
+                raise
+            wait_s = waits.pop()
+            print(f"{e.operation_name} refused; trying again in {wait_s}s")
+            time.sleep(wait_s)
 
 
 def b64url(data: bytes) -> str:
@@ -90,7 +118,7 @@ def pkcs1_of(pkcs8: bytes) -> bytes:
     return pkcs8[start:end]
 
 
-def saml_key(kms_key_id: str, client=None) -> str:
+def saml_key(kms_key_id: str, client=None, waits: list | None = None) -> str:
     """A 2048-bit RSA key for GoTrue to sign SAML requests with: base64 PKCS#1.
 
     Made by KMS, since the runtime's standard library makes none. It is part of
@@ -98,7 +126,12 @@ def saml_key(kms_key_id: str, client=None) -> str:
     it is made once and never again.
     """
     kms = client or boto3.client("kms")
-    pair = kms.generate_data_key_pair(KeyId=kms_key_id, KeyPairSpec="RSA_2048")
+    pair = when_allowed(
+        waits if waits is not None else [],
+        kms.generate_data_key_pair,
+        KeyId=kms_key_id,
+        KeyPairSpec="RSA_2048",
+    )
     return base64.b64encode(pkcs1_of(pair["PrivateKeyPlaintext"])).decode()
 
 
@@ -127,10 +160,12 @@ def fill(current: dict, make_saml_key=None) -> tuple[dict, list[str]]:
     return out, added
 
 
-def ensure(secret_id: str, client=None, make_saml_key=None) -> list[str]:
+def ensure(secret_id: str, client=None, make_saml_key=None, waits: list | None = None) -> list[str]:
     sm = client or boto3.client("secretsmanager")
+    waits = waits if waits is not None else []
     try:
-        raw = sm.get_secret_value(SecretId=secret_id).get("SecretString") or "{}"
+        # A refusal here is not an empty secret: it raises, or it is waited out.
+        raw = when_allowed(waits, sm.get_secret_value, SecretId=secret_id).get("SecretString") or "{}"
         current = json.loads(raw)
     except sm.exceptions.ResourceNotFoundException:
         # The secret exists (the stack made it) but has no value yet.
@@ -139,7 +174,7 @@ def ensure(secret_id: str, client=None, make_saml_key=None) -> list[str]:
         raise ValueError(f"{secret_id} holds something other than a JSON object; refusing to overwrite it")
     out, added = fill(current, make_saml_key)
     if added:
-        sm.put_secret_value(SecretId=secret_id, SecretString=json.dumps(out))
+        when_allowed(waits, sm.put_secret_value, SecretId=secret_id, SecretString=json.dumps(out))
     return added
 
 
@@ -162,19 +197,21 @@ def cfn_respond(event, context, status, reason="", data=None):
 
 
 def handler(event, context):
+    waits = list(WAITS_S)
     # CloudFormation custom resource: answer the presigned URL, and on Delete
     # do nothing (the stack deletes the secret itself, when it does).
     if "RequestType" in event and "ResponseURL" in event:
         try:
             added = []
             if event["RequestType"] in ("Create", "Update"):
-                added = ensure(event["ResourceProperties"]["SecretId"])
+                added = ensure(event["ResourceProperties"]["SecretId"], waits=waits)
             cfn_respond(event, context, "SUCCESS", data={"Added": ",".join(added)})
         except Exception as e:  # noqa: BLE001 - CloudFormation must hear back either way
             cfn_respond(event, context, "FAILED", reason=str(e)[:500])
         return
     # Terraform's aws_lambda_invocation: {"secret_id": "...", "kms_key_id": "..."}
     key = event.get("kms_key_id")
-    added = ensure(event["secret_id"], make_saml_key=(lambda: saml_key(key)) if key else None)
+    make_saml_key = (lambda: saml_key(key, waits=waits)) if key else None
+    added = ensure(event["secret_id"], make_saml_key=make_saml_key, waits=waits)
     # Names only, never values: the answer is kept in Terraform's state.
     return {"added": added}
