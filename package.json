@@ -120,7 +120,7 @@
     "lucide-react": "^1.49.0",
     "mammoth": "1.13.0",
     "mermaid": "^11.17.2",
-    "mysql2": "^3.24.5",
+    "mysql2": "^3.27.0",
     "node-sql-parser": "^5.4.0",
     "nodemailer": "^10.2.1",
     "oracledb": "^26.1.0",
