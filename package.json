@@ -124,7 +124,7 @@
     "node-sql-parser": "^5.4.0",
     "nodemailer": "^10.2.1",
     "oracledb": "^26.1.0",
-    "papaparse": "^5.7.0",
+    "papaparse": "^5.7.1",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "4.10.38",
     "pg": "^8.23.1",
