@@ -374,7 +374,8 @@ export function chunkMaker(model: string) {
       }
       case "contentBlockDelta": {
         const delta = recordOf(f.payload.delta);
-        if (typeof delta.text === "string") return delta.text ? [chunk({ content: delta.text })] : [];
+        if (typeof delta.text === "string")
+          return delta.text ? [chunk({ content: delta.text })] : [];
         const input = recordOf(delta.toolUse).input;
         const index = toolIndex.get(block);
         if (typeof input === "string" && input && index !== undefined)
@@ -386,7 +387,9 @@ export function chunkMaker(model: string) {
       case "metadata": {
         const usage = usageOf(f.payload.usage);
         // OpenAI's last chunk: no choices, the usage alone.
-        return usage ? [{ id: "chatcmpl-bedrock", object: "chat.completion.chunk", model, choices: [], usage }] : [];
+        return usage
+          ? [{ id: "chatcmpl-bedrock", object: "chat.completion.chunk", model, choices: [], usage }]
+          : [];
       }
       default:
         return [];
@@ -461,7 +464,8 @@ export function bedrockModels(foundation: unknown, profiles: readonly unknown[])
     const maker = str(m.providerName);
     const name = str(m.modelName) || id;
     bases.set(id, {
-      name: maker && !name.toLowerCase().startsWith(maker.toLowerCase()) ? `${maker} ${name}` : name,
+      name:
+        maker && !name.toLowerCase().startsWith(maker.toLowerCase()) ? `${maker} ${name}` : name,
       readsImages: inputs.includes("IMAGE"),
       onDemand: types.includes("ON_DEMAND"),
     });
@@ -480,7 +484,11 @@ export function bedrockModels(foundation: unknown, profiles: readonly unknown[])
       models.map((m) => bases.get(baseModelId(str(recordOf(m).modelArn)))).find(Boolean) ??
       bases.get(id.replace(/^[a-z-]+\./, ""));
     if (!base) continue;
-    out.set(id, { id, name: str(s.inferenceProfileName) || base.name, readsImages: base.readsImages });
+    out.set(id, {
+      id,
+      name: str(s.inferenceProfileName) || base.name,
+      readsImages: base.readsImages,
+    });
   }
   return [...out.values()].sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
 }

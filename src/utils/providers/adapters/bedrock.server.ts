@@ -5,10 +5,7 @@
 // streamed or whole, with tools, images and token counts
 // (../bedrockConverse.ts has the translation). A Bedrock connection is then a
 // provider like any other, not one that can only chat.
-import {
-  createAwsCredentialChain,
-  type AwsCredentialChain,
-} from "@/utils/aws/credentials.server";
+import { createAwsCredentialChain, type AwsCredentialChain } from "@/utils/aws/credentials.server";
 import { signAwsRequest } from "@/utils/aws/sigv4";
 
 import {
@@ -202,10 +199,7 @@ function refusal(status: number, message: string): Response {
 }
 
 /** Bedrock's frames as OpenAI's server-sent events. */
-function openAiStream(
-  body: ReadableStream<Uint8Array>,
-  model: string,
-): ReadableStream<Uint8Array> {
+function openAiStream(body: ReadableStream<Uint8Array>, model: string): ReadableStream<Uint8Array> {
   const reader = body.getReader();
   const encoder = new TextEncoder();
   const chunks = chunkMaker(model);

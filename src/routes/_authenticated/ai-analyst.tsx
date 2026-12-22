@@ -540,7 +540,7 @@ function AiAnalystPage() {
     return () => {
       live = false;
     };
-  }, [selectedId, threadsAttempt]);
+  }, [selectedId, threadsAttempt, user?.id]);
 
   // Keep the newest content in view while a turn streams in.
   useEffect(() => {
