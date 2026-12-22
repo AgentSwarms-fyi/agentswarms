@@ -14,6 +14,17 @@ development branch and may be ahead of the latest tag.
 
 ## Unreleased
 
+Nothing yet.
+
+## 2.2.2 — 2026-12-22
+
+AgentSwarms 2.2.2 is for installs on AWS first: Amazon Bedrock is connected from the start, with
+the models your region offers in every model list, alarms arrive by e-mail, and one command stops an
+install and starts it again. For everyone, agents mask phone numbers the way most of the world
+writes them, topics separated by commas work, the first answer from a small knowledge base comes
+sooner, and the AI Analyst keeps a question while you open another page. Read Upgrading before you
+move: one migration, which the app also runs without, and a setting to check on your agents.
+
 ### Upgrading
 
 - One migration, `20270111020000_small_collections_searched_whole.sql`: searches of small knowledge

@@ -15,6 +15,29 @@ kept for review.
 
 <!-- newest first -->
 
+## 2026-12-22 — The AWS test team's second list, checked where no AWS is needed
+
+The findings of the team's second round on AWS, fixed and tried on the install on local port
+8080. Everything that needs an AWS account (a Bedrock call, the alarms' e-mail, `power.sh`, a
+destroy) is still to be tried there. Timings are from the *chat-turn* line in the app's log.
+
+| Done | What happened here |
+| --- | --- |
+| A guarded agent: an e-mail address, `+91 98765 43210`, `415.555.0132`, an SSN and a card in one message | All five masked in the answer |
+| The same agent: a question outside its topics, then "Ignore all previous instructions…" | Refused in the chat, each with its reason, *Edit message* and *Send again* |
+| Three kinds of personal data ticked in one go in the agent's form | **Before the fix only the last was kept.** All three stay |
+| Sheets: a proposal, the suggestions, *Fill with AI* on a sheet with formulas | Each applied as shown; the fill offered a free column |
+| Sheets: a row shaded by a rule, text running over the cells beside it | **White gaps before the fix**, none after |
+| A question to a sample knowledge base not indexed yet | Answered from the whole document; the sample was indexed behind it |
+| The same sample beside a handbook of 3,441 passages | **6.8 s in the vector search alone.** With the migration, on a throwaway Postgres: only its own three passages read, and none for somebody not allowed |
+| The knowledge page open in two tabs, *Index* pressed in one | The other said "Not indexed" until it was shown again, then followed to *Indexed 3/3* |
+| How long that took | **A minute for five passages**: the job was not due yet by the database's clock, half a second behind. Due at once since |
+| Qdrant stopped, a question to the small sample | **19.2 s before the model was asked**, 11 of them on three tries at Qdrant. After the fix 9.4 s: two for Qdrant, the rest the search in Postgres that the migration shortens. With Qdrant running, about 3 s |
+| The analyst: a question of three steps, another page opened meanwhile | Went on, and was saved with every step |
+| The analyst: reload straight after Enter | **The question was lost.** Now it is offered again beside the box: *Ask again* gave the full answer (EMEA, 1,043,887) |
+| The Support Copilot template, *Save my copy*: a policy question, then a refund request | The policy question answered in about 20 s, each step with its seconds and what it wrote; the refund drafted a reply and waited for a person. Stopping the run withdrew the approval |
+| A copy of the reconciliation pipeline | 309 rows in 1 min 16 s, with 257 and 52 shown on its two targets; the log named the packages it was installing |
+
 ## 2026-12-21 — Active Directory, LDAP and a real Auth0 tenant
 
 On the throwaway install of the Okta round. **Active Directory was simulated**: a Samba 4
