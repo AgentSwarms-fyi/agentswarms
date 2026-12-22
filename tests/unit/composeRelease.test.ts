@@ -76,8 +76,13 @@ describe("Compose runs a release by its version", () => {
     expect(() => parseVersion("local")).toThrow();
     for (const v of ["1.7.0", "1.7.1", "2.0.0-rc.1"])
       expect(imageTags(v, ["1.7.0"])).not.toContain("local");
-    expect(readFileSync(".github/workflows/release.yml", "utf8")).toContain(
-      'for t in $TAGS; do tags+=(-t "$REPOSITORY:$t"); done',
+    // The run pushes the version, and publishing the release moves the tags
+    // that `imageTags` gives; nothing else names one.
+    const run = readFileSync(".github/workflows/release.yml", "utf8");
+    expect(run).toContain('-t "$REPOSITORY:$VERSION"');
+    expect(run).not.toMatch(/-t "\$REPOSITORY:(?!\$VERSION")/);
+    expect(readFileSync(".github/workflows/release-published.yml", "utf8")).toContain(
+      'move-tags.sh "$VERSION" "$TAGS" ',
     );
     expect(readFileSync(".env.example", "utf8")).toMatch(/^AGENTSWARMS_VERSION=""$/m);
   });
