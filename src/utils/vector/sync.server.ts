@@ -24,7 +24,13 @@
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { externalIndex, storeKindByKnowledgeBase, vectorStoreIsExternal } from "./store.server";
-import { parseEmbedding, type IndexMaintenance, type VectorPoint, type VectorStore } from "./types";
+import {
+  parseEmbedding,
+  type IndexMaintenance,
+  type VectorMatch,
+  type VectorPoint,
+  type VectorStore,
+} from "./types";
 
 type Index = VectorStore & IndexMaintenance;
 
@@ -178,6 +184,50 @@ async function verdictForSearch(
     );
   });
   return Promise.race([answer, late]).finally(() => clearTimeout(timer));
+}
+
+/** How long a question waits for the index before Postgres is searched as well. */
+const SEARCH_WAIT_MS = 2_000;
+
+/**
+ * What the index finds, or Postgres's copy where the index fails or is slow.
+ *
+ * MEASURED ON THE PAGE (2026-12-22): Qdrant stopped since it was last checked,
+ * and the next question spent 11 seconds on its three tries before Postgres was
+ * asked. Now Postgres is asked after two, and whichever answers first is taken:
+ * both hold the same vectors. A search that failed is remembered as a failed
+ * check is, so the questions after it go straight to Postgres.
+ */
+export async function searchIndexOrPostgres(
+  knowledgeBaseIds: string[],
+  index: () => Promise<VectorMatch[]>,
+  postgres: () => Promise<VectorMatch[]>,
+): Promise<VectorMatch[]> {
+  const fromIndex = index().catch((e) => {
+    const error = e instanceof Error ? e.message : String(e);
+    console.warn("[vector] the index did not answer; searching Postgres's copy:", error);
+    for (const id of knowledgeBaseIds)
+      verdicts.set(id, {
+        knowledgeBaseId: id,
+        expected: 0,
+        held: 0,
+        checkedAt: Date.now(),
+        error,
+      });
+    return null;
+  });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), SEARCH_WAIT_MS);
+  });
+  const inTime = await Promise.race([fromIndex, late]).finally(() => clearTimeout(timer));
+  if (inTime) return inTime;
+  const fromPostgres = postgres();
+  return Promise.any([
+    fromPostgres,
+    fromIndex.then((found) => found ?? Promise.reject(new Error("the index failed"))),
+    // Both failed: Postgres's reason is the one to give.
+  ]).catch(() => fromPostgres);
 }
 
 /** Every chunk id with an embedding in this knowledge base. */

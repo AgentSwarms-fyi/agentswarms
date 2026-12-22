@@ -361,6 +361,72 @@ describe("retrieval searches the index only for what it holds in full", () => {
   });
 });
 
+describe("a search the index does not answer", () => {
+  const hit = (id: string) => [{ id, score: 0.9 }] as never;
+
+  it("is asked of Postgres after two seconds, and the first answer is taken", async () => {
+    vi.useFakeTimers();
+    try {
+      let index = (_: never) => {};
+      const never = () => new Promise<never>((r) => (index = r as typeof index));
+      const postgres = vi.fn(async () => hit("from Postgres"));
+      let out: unknown;
+      void sync.searchIndexOrPostgres(["kbA"], never, postgres).then((v) => (out = v));
+      await vi.advanceTimersByTimeAsync(1_950);
+      expect(postgres).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(100);
+      expect(out).toEqual(hit("from Postgres"));
+
+      // Slow, and still first.
+      out = undefined;
+      const slow = () => new Promise<never>(() => {});
+      void sync.searchIndexOrPostgres(["kbA"], never, slow).then((v) => (out = v));
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect(out).toBeUndefined();
+      index(hit("from the index"));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(out).toEqual(hit("from the index"));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("leaves Postgres alone when the index answers", async () => {
+    const postgres = vi.fn(async () => hit("from Postgres"));
+    const found = await sync.searchIndexOrPostgres(["kbA"], async () => [], postgres);
+    expect(found, "nothing found is an answer").toEqual([]);
+    expect(postgres).not.toHaveBeenCalled();
+  });
+
+  it("goes to Postgres at once when it fails, and so do the questions after it", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const f = fakeIndex();
+    h.index = f.idx;
+    h.db.kb_chunks = chunks("kbA", 2);
+    f.mirror(h.db.kb_chunks);
+    // In step when it was last looked at: the index is trusted.
+    expect([...(await sync.knowledgeBasesOutOfStep(["kbA"]))]).toEqual([]);
+    const down = async () => {
+      throw new Error("Qdrant at http://qdrant:6333 is unreachable");
+    };
+    expect(
+      await sync.searchIndexOrPostgres(["kbA"], down, async () => hit("from Postgres")),
+    ).toEqual(hit("from Postgres"));
+    expect([...(await sync.knowledgeBasesOutOfStep(["kbA"]))]).toEqual(["kbA"]);
+    expect(f.calls.counts, "found out without asking again").toBe(1);
+  });
+
+  it("gives Postgres's reason when neither answers", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const fails = (why: string) => async () => {
+      throw new Error(why);
+    };
+    await expect(
+      sync.searchIndexOrPostgres(["kbA"], fails("index"), fails("database")),
+    ).rejects.toThrow("database");
+  });
+});
+
 describe("a repair copies from Postgres, by id, and never empties the collection", () => {
   it("removes a stale point and copies a missing one, touching nothing else", async () => {
     // A chunk deleted while the index was down leaves its point behind; one
@@ -512,8 +578,8 @@ describe("retrieval is wired to it", () => {
     );
     // An index that does not answer is searched in Postgres, not dropped to
     // keyword-only: Postgres has every vector.
-    expect(kb).toMatch(
-      /return search\.catch\(\(e\) => \{[\s\S]{0,300}return pgvectorStore\(sb\)\.search\(args\);/,
+    expect(kb).toContain(
+      "return searchIndexOrPostgres(ids, search, () => pgvectorStore(sb).search(args));",
     );
   });
 });

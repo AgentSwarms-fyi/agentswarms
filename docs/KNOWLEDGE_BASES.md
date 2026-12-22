@@ -379,9 +379,10 @@ nobody:
   nobody is querying is caught too. A collection it could not check is a
   failure in that pass, which Observability → Monitoring shows on the
   scheduler's row.
-- **And if Qdrant does not answer** a search, the same collections are searched
-  in Postgres for that request. Keyword-only is left for when Postgres itself
-  cannot answer.
+- **And if Qdrant does not answer** a search within two seconds, the same
+  collections are searched in Postgres too, and the first answer is taken. After
+  a search that failed, questions go straight to Postgres until Qdrant is back.
+  Keyword-only is left for when Postgres itself cannot answer.
 
 Admin → Developer runtime → AI services shows where it stands: the vectors the
 index should hold (embedded chunks in the collections that search it), the

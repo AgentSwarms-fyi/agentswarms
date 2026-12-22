@@ -10,7 +10,7 @@ import { matchUnindexed, searchTerms } from "@/lib/kbUnindexed";
 import { embedTexts } from "./embedding.server";
 import { pgvectorStore } from "@/utils/vector/pgvector.server";
 import { storeFor, storeKindForChoice, vectorStoreIsExternal } from "@/utils/vector/store.server";
-import { knowledgeBasesOutOfStep } from "@/utils/vector/sync.server";
+import { knowledgeBasesOutOfStep, searchIndexOrPostgres } from "@/utils/vector/sync.server";
 import type { VectorStoreKind } from "@/utils/vector/types";
 import {
   applyGroundingBudget,
@@ -590,15 +590,9 @@ export async function retrieveCitationsReport(opts: RetrievalOpts): Promise<Retr
       const perStore = await Promise.all(
         [...byStore.entries()].map(([kind, ids]) => {
           const args = { embedding: queryEmbedding, knowledgeBaseIds: ids, limit: wide };
-          const search = storeFor(kind, sb).search(args);
-          if (!vectorStoreIsExternal(kind)) return search;
-          return search.catch((e) => {
-            console.warn(
-              "[kb.server] the external vector index did not answer; searching Postgres's copy:",
-              e instanceof Error ? e.message : e,
-            );
-            return pgvectorStore(sb).search(args);
-          });
+          const search = () => storeFor(kind, sb).search(args);
+          if (!vectorStoreIsExternal(kind)) return search();
+          return searchIndexOrPostgres(ids, search, () => pgvectorStore(sb).search(args));
         }),
       );
       const matches = perStore

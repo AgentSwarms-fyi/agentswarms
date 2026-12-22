@@ -299,8 +299,10 @@ question ──▶ embed ──▶ nearest chunks ──▶ pasted into the prom
           <C>VECTOR_INDEX_SYNC_MINUTES</C> (10), so one nobody is querying is caught too.
         </li>
         <li>
-          <strong>A search Qdrant does not answer</strong> is run in Postgres for that request.
-          Keyword-only is left for when Postgres itself cannot answer.
+          <strong>A search Qdrant does not answer</strong> within two seconds is run in Postgres
+          too, and the first answer is taken. After one that failed, questions go straight to
+          Postgres until Qdrant is back. Keyword-only is left for when Postgres itself cannot
+          answer.
         </li>
       </ul>
       <P>
