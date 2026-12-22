@@ -15,6 +15,9 @@
 //
 // Off unless set, so a response everywhere else keeps its real status. Behind
 // CloudFront the status a slow failure would have had is lost either way.
+//
+// A route that answers with JSON has the same wait and no events to send:
+// `earlyJson`, below.
 export type EarlyHeadersOptions = {
   afterMs: number;
   heartbeatMs?: number;
@@ -38,37 +41,49 @@ function errorEvent(message: string, status: number): Uint8Array {
   return enc.encode(`event: error\ndata: ${JSON.stringify({ error: message, status })}\n\n`);
 }
 
-async function messageOf(res: Response): Promise<string> {
+/** A failed response's JSON object (empty when it is not one) and its message. */
+async function failureOf(res: Response): Promise<{ body: object; message: string }> {
   const text = await res.text().catch(() => "");
+  const message = text.trim().slice(0, 500) || `The request failed (HTTP ${res.status})`;
   try {
-    const j = JSON.parse(text) as { error?: unknown };
-    if (typeof j.error === "string" && j.error) return j.error;
+    const j = JSON.parse(text) as unknown;
+    if (!j || typeof j !== "object" || Array.isArray(j)) return { body: {}, message };
+    const { error } = j as { error?: unknown };
+    return { body: j, message: typeof error === "string" && error ? error : message };
   } catch {
-    /* not JSON */
+    return { body: {}, message };
   }
-  return text.trim().slice(0, 500) || `The request failed (HTTP ${res.status})`;
 }
 
 type Settled = { res: Response } | { err: unknown };
 
-export async function withEarlyHeaders(
+/** The response when it is ready within `afterMs` (or its throw), else the wait for it. */
+async function inTime(
   work: Promise<Response>,
-  opts: EarlyHeadersOptions,
-): Promise<Response> {
+  afterMs: number,
+): Promise<{ res: Response } | { settled: Promise<Settled> }> {
   const settled: Promise<Settled> = work.then(
     (res) => ({ res }),
     (err: unknown) => ({ err }),
   );
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<"late">((resolve) => {
-    timer = setTimeout(() => resolve("late"), opts.afterMs);
+    timer = setTimeout(() => resolve("late"), afterMs);
   });
   const first = await Promise.race([settled, late]);
   clearTimeout(timer);
-  if (first !== "late") {
-    if ("err" in first) throw first.err;
-    return first.res;
-  }
+  if (first === "late") return { settled };
+  if ("err" in first) throw first.err;
+  return first;
+}
+
+export async function withEarlyHeaders(
+  work: Promise<Response>,
+  opts: EarlyHeadersOptions,
+): Promise<Response> {
+  const first = await inTime(work, opts.afterMs);
+  if ("res" in first) return first.res;
+  const { settled } = first;
 
   const heartbeatMs = opts.heartbeatMs ?? EARLY_HEARTBEAT_MS;
   let beat: ReturnType<typeof setInterval> | undefined;
@@ -89,7 +104,7 @@ export async function withEarlyHeaders(
           const e = done.err;
           send(errorEvent(e instanceof Error ? e.message : String(e), 500));
         } else if (!done.res.ok) {
-          send(errorEvent(await messageOf(done.res), done.res.status));
+          send(errorEvent((await failureOf(done.res)).message, done.res.status));
         } else if (
           done.res.body &&
           (done.res.headers.get("content-type") ?? "").includes("text/event-stream")
@@ -130,4 +145,89 @@ export async function withEarlyHeaders(
       "X-Early-Headers": "1",
     },
   });
+}
+
+// ── JSON routes ─────────────────────────────────────────────────────────────
+//
+// FOUND ON A REAL AWS DEPLOYMENT. The AI Analyst answered "BI call failed
+// (504)": /api/bi sent nothing until the model had finished, which for a
+// reasoning model is minutes, and CloudFront had answered 504 at 60 s. The
+// model's answer arrived, and was paid for, after the page had given up.
+//
+// JSON may start with whitespace, so a late answer needs no new format: its
+// headers go at once, a newline keeps the connection open, and the body
+// follows. `res.json()` reads it as it always did. A late failure cannot have
+// its status any more: it is `{ error, status }` under a 200, so a reader
+// looks at `error` as well as `res.ok`.
+//
+// Unlike the event stream this is on everywhere: its only readers are this
+// app's own pages, and a proxy that gives up after 60 s is the default of
+// more than CloudFront (nginx, most ingress controllers).
+
+/** When a JSON answer's headers go early, unless EARLY_HEADERS_AFTER_MS says otherwise. */
+export const EARLY_JSON_AFTER_MS = 45_000;
+
+/** A late answer as the body its reader gets. */
+async function lateJson(done: Settled): Promise<string> {
+  if ("err" in done) {
+    console.error("A request failed after its headers were sent:", done.err);
+    return JSON.stringify({ error: "Something went wrong. Try again in a moment.", status: 500 });
+  }
+  if (done.res.ok) return done.res.text();
+  const { body, message } = await failureOf(done.res);
+  return JSON.stringify({ ...body, error: message, status: done.res.status });
+}
+
+export async function withEarlyJson(
+  work: Promise<Response>,
+  opts: EarlyHeadersOptions,
+): Promise<Response> {
+  const first = await inTime(work, opts.afterMs);
+  if ("res" in first) return first.res;
+
+  let beat: ReturnType<typeof setInterval> | undefined;
+  let cancelled = false;
+  const body = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const send = (s: string) => {
+        if (!cancelled) controller.enqueue(enc.encode(s));
+      };
+      send("\n");
+      beat = setInterval(() => send("\n"), opts.heartbeatMs ?? EARLY_HEARTBEAT_MS);
+      const done = await first.settled;
+      const text = await lateJson(done).catch((err: unknown) => lateJson({ err }));
+      clearInterval(beat);
+      send(text);
+      if (!cancelled) controller.close();
+    },
+    cancel() {
+      cancelled = true;
+      clearInterval(beat);
+    },
+  });
+  return new Response(body, {
+    status: 200,
+    headers: {
+      ...(opts.headers ?? {}),
+      "Content-Type": "application/json",
+      // no-transform: compressed, the newlines would be held back until the
+      // end (serverCompression.mjs), and the wait would be silent again.
+      "Cache-Control": "no-store, no-transform",
+      "X-Accel-Buffering": "no",
+      "X-Early-Headers": "1",
+    },
+  });
+}
+
+/** A JSON route's POST that may wait on a model: see above. */
+export function earlyJson(
+  headers: Record<string, string>,
+  handler: (ctx: { request: Request }) => Promise<Response>,
+): (ctx: { request: Request }) => Promise<Response> {
+  return (ctx) => {
+    const afterMs = earlyHeadersAfterMs() ?? EARLY_JSON_AFTER_MS;
+    // Never quieter than the wait a proxy was already said not to stand.
+    const heartbeatMs = Math.min(EARLY_HEARTBEAT_MS, afterMs);
+    return withEarlyJson(handler(ctx), { afterMs, heartbeatMs, headers });
+  };
 }

@@ -159,7 +159,9 @@ function SelfHostingOperationsPage() {
           Set <C>EARLY_HEADERS_AFTER_MS</C> (45000 behind CloudFront) and a chat turn not ready by
           then sends its headers at once, then its answer or its error as events. It is off unless
           set, so everywhere else a response keeps its real status; the AWS target sets it when it
-          puts CloudFront in front.
+          puts CloudFront in front. The AI Analyst, AI-built dashboards, and the pipeline, SQL,
+          skill and knowledge graph drafts do the same without the setting, after 45 s or the time
+          you set: a reasoning model can think for minutes, and nginx gives up after 60 s too.
         </li>
         <li>
           <strong>Limits hold across the fleet.</strong> Rate limits and concurrency slots are

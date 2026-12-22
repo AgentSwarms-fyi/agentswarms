@@ -122,7 +122,8 @@ export function KnowledgeGraphTab({ knowledgeBaseId, isSample }: Props) {
         entities?: number;
         relations?: number;
       };
-      if (!res.ok) {
+      // A slow build's failure comes under a 200 (utils/http/earlyHeaders.server).
+      if (!res.ok || json.error) {
         if (json.error) console.warn("The graph was not built", json.error);
         toast.error(
           `The graph was not built. ${json.error ? kbErrorText(json.error) : KB_TRY_AGAIN}`,

@@ -28,6 +28,7 @@ import { accessibleSchemas, lakehouseConnection } from "@/utils/lakehouse/core.s
 import { callerFailure, callerFailureStatus } from "@/utils/callerLookup.server";
 import { withNulSafeFetch } from "@/integrations/supabase/nulSafeFetch";
 import { publicConfig } from "@/lib/publicConfig";
+import { earlyJson } from "@/utils/http/earlyHeaders.server";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -56,7 +57,7 @@ export const Route = createFileRoute("/api/lakehouse/generate")({
   server: {
     handlers: {
       OPTIONS: async () => new Response(null, { headers: corsHeaders }),
-      POST: async ({ request }) => {
+      POST: earlyJson(corsHeaders, async ({ request }) => {
         try {
           const auth = request.headers.get("authorization") || "";
           const token = auth.replace(/^Bearer\s+/i, "");
@@ -280,7 +281,7 @@ export const Route = createFileRoute("/api/lakehouse/generate")({
         } catch (e) {
           return json({ error: (e as Error).message }, 500);
         }
-      },
+      }),
     },
   },
 });

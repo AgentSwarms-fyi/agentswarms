@@ -98,7 +98,10 @@ export function SkillEditorDialog({ open, onOpenChange, onSaved, initial }: Prop
         description?: string;
         body?: string;
         tags?: string[];
+        error?: string;
       };
+      // A slow draft's failure comes under a 200 (utils/http/earlyHeaders.server).
+      if (data.error) throw new Error(data.error);
       if (data.name) setName(data.name);
       if (data.description) setDescription(data.description);
       if (data.body) setBody(data.body);

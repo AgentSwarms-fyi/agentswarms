@@ -44,6 +44,7 @@ import { clientIp, clientUserAgent } from "@/utils/requestMeta.server";
 import { recordGatewayCall, extractUsage } from "@/utils/observability/recordGatewayUsage.server";
 import { resolveOpenAICompatTransport } from "@/utils/providers/credentials.server";
 import { isBiCompatProvider, parseModelChoice } from "@/utils/providers/modelChoice";
+import { earlyJson } from "@/utils/http/earlyHeaders.server";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -115,7 +116,7 @@ export const Route = createFileRoute("/api/embed")({
   server: {
     handlers: {
       OPTIONS: async () => new Response(null, { headers: corsHeaders }),
-      POST: async ({ request }) => {
+      POST: earlyJson(corsHeaders, async ({ request }) => {
         const body = (await request.json().catch(() => ({}))) as {
           action?: string;
           key?: string;
@@ -440,7 +441,7 @@ export const Route = createFileRoute("/api/embed")({
         } catch {
           return json({ answer: cleaned.slice(0, 4000) });
         }
-      },
+      }),
     },
   },
 });

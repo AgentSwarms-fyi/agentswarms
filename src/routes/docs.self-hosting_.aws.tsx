@@ -449,8 +449,10 @@ terraform output -raw admin_password_command | sh     # the admin's password`}</
           <strong>No domain</strong> (the default): CloudFront&apos;s <C>*.cloudfront.net</C> name
           and certificate, in front of a load balancer that answers only CloudFront. Between the two
           the traffic is plain HTTP, so this is for trying it out. CloudFront gives up on an answer
-          whose first byte takes over 60 seconds, so a long chat turn sends its headers at 45
-          seconds and streams the rest (<C>EARLY_HEADERS_AFTER_MS</C>, set for you).
+          whose first byte takes over 60 seconds, so a long chat turn or AI Analyst step sends its
+          headers at 45 seconds and the rest when it is ready (<C>EARLY_HEADERS_AFTER_MS</C>, set
+          for you). In 2.2.1 and earlier only chat did, and an analyst on a slow model failed with{" "}
+          <em>BI call failed (504)</em>.
         </li>
       </UL>
       <H3 id="keys">Provider keys and other secrets</H3>

@@ -620,11 +620,12 @@ export async function generateAssetDocs(
       }\nColumns:\n${colLines}`,
     }),
   });
-  const j = (await res.json()) as {
+  const j = (await res.json().catch(() => ({}))) as {
     result?: { description?: string; columns?: Record<string, string> };
     error?: string;
   };
-  if (!res.ok) throw new Error(j.error || "AI request failed");
+  // A slow answer's failure comes under a 200 (utils/http/earlyHeaders.server).
+  if (!res.ok || j.error) throw new Error(j.error || "AI request failed");
   const parsed = j.result ?? {};
   const description = (parsed.description ?? "").trim();
   if (!description) throw new Error("The model returned no description — try again");

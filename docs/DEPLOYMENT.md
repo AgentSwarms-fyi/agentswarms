@@ -1339,9 +1339,9 @@ spec:
 YAML
 ```
 
-The read timeout matters: an AI Analyst turn takes 30–95 seconds, and NGINX's
-60-second default cuts it off with a 504 halfway through. Get the address
-and create the DNS record:
+The read timeout matters: an agent's turn in Agent Chat can take 30–95 seconds,
+and NGINX's 60-second default cuts it off with a 504 halfway through. Get the
+address and create the DNS record:
 
 ```bash
 kubectl -n app-routing-system get service nginx -o jsonpath='{.status.loadBalancer.ingress[0].ip}'
@@ -1602,7 +1602,8 @@ kubectl -n agentswarms exec deploy/agentswarms-web -- wget -qO- localhost:8080/a
 | Pods `CrashLoopBackOff` with `exec format error`               | An arm64 image on an amd64 node pool. Rebuild with `docker buildx --platform linux/amd64`.                               |
 | Every pod fails readiness with `Invalid supabaseUrl`           | The Secret was built from a `.env` with the quotes left on. Strip them (D2).                                             |
 | `couldn't find key … in Secret`                                | A variable Compose was defaulting for you. `BI_CRON_TOKEN`, `INTERNAL_RUN_SECRET` and `LAKEHOUSE_CATALOG_PASSWORD` (D2). |
-| The analyst answers in the app but 504s through the ingress    | The proxy's read timeout. A turn takes 30–95 seconds; NGINX defaults to 60.                                              |
+| A slow answer 504s through the ingress                         | The proxy's read timeout; NGINX defaults to 60 s. Raise it, or set `EARLY_HEADERS_AFTER_MS=45000`.                       |
+| "BI call failed (504)" in the AI Analyst                       | The same, in 2.2.1 and earlier. Later releases keep the analyst's connection open without a setting.                     |
 | A training job fails with "Authentication Failure" from DuckDB | The object store's host is not in the notebook egress allow-list. The app log names the host to add.                     |
 | `kubectl rollout status` hangs on an analytics Deployment      | It has a readiness probe. `APP_ROLE=analytics` answers readiness 503 for ever by design; exclude those pods by label.    |
 | The sandbox reaches the internet                               | The CNI is not enforcing `NetworkPolicy`. On GKE and AKS that is decided at cluster creation and needs a new cluster.    |

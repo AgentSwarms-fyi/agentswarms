@@ -31,6 +31,7 @@ import {
 import { chooseModel } from "@/utils/providers/defaultModel.server";
 import { isBiCompatProvider } from "@/utils/providers/modelChoice";
 import { providerFetch } from "@/utils/ssrfGuard.server";
+import { earlyJson } from "@/utils/http/earlyHeaders.server";
 import { budgetRefusal } from "@/utils/budgetGuard.server";
 import { extractUsage, recordGatewayCall } from "@/utils/observability/recordGatewayUsage.server";
 import {
@@ -196,7 +197,7 @@ ${chunk}`;
 export const Route = createFileRoute("/api/kb/build-graph")({
   server: {
     handlers: {
-      POST: async ({ request }) => {
+      POST: earlyJson({}, async ({ request }) => {
         const auth = request.headers.get("Authorization") || "";
         const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
         if (!token) return Response.json({ error: "Not signed in" }, { status: 401 });
@@ -551,7 +552,7 @@ export const Route = createFileRoute("/api/kb/build-graph")({
           chunks_failed: chunksFailed,
           model: chosen.spec,
         });
-      },
+      }),
     },
   },
 });

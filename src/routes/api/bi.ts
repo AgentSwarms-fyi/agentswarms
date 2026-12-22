@@ -25,6 +25,7 @@ import { llmJsonServer } from "@/utils/bi/llmJson.server";
 import { callerFailure, callerFailureStatus } from "@/utils/callerLookup.server";
 import { withNulSafeFetch } from "@/integrations/supabase/nulSafeFetch";
 import { publicConfig } from "@/lib/publicConfig";
+import { earlyJson } from "@/utils/http/earlyHeaders.server";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -66,7 +67,7 @@ export const Route = createFileRoute("/api/bi")({
   server: {
     handlers: {
       OPTIONS: async () => new Response(null, { headers: corsHeaders }),
-      POST: async ({ request }) => {
+      POST: earlyJson(corsHeaders, async ({ request }) => {
         const auth = request.headers.get("authorization") || "";
         const token = auth.replace(/^Bearer\s+/i, "");
         if (!token) return json({ error: "Unauthorized" }, 401);
@@ -116,7 +117,7 @@ export const Route = createFileRoute("/api/bi")({
         });
         if (res.ok) return json({ result: res.result });
         return json({ error: res.error, ...(res.raw ? { raw: res.raw } : {}) }, res.status);
-      },
+      }),
     },
   },
 });

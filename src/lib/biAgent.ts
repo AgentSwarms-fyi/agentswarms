@@ -626,6 +626,7 @@ export async function llmJson<T>(opts: LlmJsonOpts): Promise<T> {
   const clientTimeoutMs = clientDeadlineMs(opts.maxTokens, choice?.model ?? opts.model);
   const timer = setTimeout(() => ctrl.abort(), clientTimeoutMs);
   let resp: Response;
+  let data: { result?: T; error?: string; raw?: string };
   try {
     resp = await fetch("/api/bi", {
       method: "POST",
@@ -644,6 +645,13 @@ export async function llmJson<T>(opts: LlmJsonOpts): Promise<T> {
       }),
       signal: ctrl.signal,
     });
+    // Read under the deadline too: a slow answer's headers come long before
+    // its body (utils/http/earlyHeaders.server). What is not JSON is a
+    // proxy's own page, or an answer cut off on the way.
+    data = await resp.json().catch((e: unknown) => {
+      if ((e as Error).name === "AbortError") throw e;
+      return {};
+    });
   } catch (e) {
     if ((e as Error).name === "AbortError") {
       throw new Error(
@@ -655,13 +663,12 @@ export async function llmJson<T>(opts: LlmJsonOpts): Promise<T> {
     clearTimeout(timer);
   }
 
-  const data = (await resp.json().catch(() => ({}))) as {
-    result?: T;
-    error?: string;
-    raw?: string;
-  };
   if (!resp.ok || !data.result) {
-    throw new Error(data.error || `BI call failed (${resp.status})`);
+    throw new Error(
+      data.error ||
+        `The model's answer did not arrive (HTTP ${resp.status}). Try again; if it keeps ` +
+          "happening, pick a faster model or tell your administrator.",
+    );
   }
   return data.result;
 }

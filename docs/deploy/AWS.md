@@ -256,8 +256,10 @@ second. It saves on what does not change that:
   certificate, in front of the load balancer. The load balancer answers only
   CloudFront. Between the two the traffic is plain HTTP, so this is for trying
   it out; use a domain for anything real. CloudFront gives up on an answer
-  whose first byte takes over 60 s, so a long chat turn sends its headers at
-  45 s and streams the rest (`EARLY_HEADERS_AFTER_MS`, set for you).
+  whose first byte takes over 60 s, so a long chat turn or AI Analyst step
+  sends its headers at 45 s and the rest when it is ready
+  (`EARLY_HEADERS_AFTER_MS`, set for you). In 2.2.1 and earlier only chat did,
+  and an analyst on a slow model failed with "BI call failed (504)".
 
 ### Provider keys and other secrets
 

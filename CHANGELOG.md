@@ -14,7 +14,17 @@ development branch and may be ahead of the latest tag.
 
 ## Unreleased
 
-Nothing yet.
+### Fixed
+
+- **The AI Analyst failed with "BI call failed (504)" on AWS without a domain.** CloudFront
+  gives up on an answer that sends nothing for 60 seconds, and the analyst's calls sent nothing
+  until the model had finished, which takes a reasoning model minutes. The model's answer was
+  paid for and lost. A call still waiting after 45 seconds now keeps its connection open until
+  the answer is there, as a long chat turn already did. The same goes for AI-built dashboards,
+  questions on an embedded dashboard, and the pipeline, SQL, skill and knowledge graph drafts,
+  behind CloudFront, a load balancer, nginx or an ingress, with nothing to set.
+- When an answer from a model does not arrive, the message says so and what to try, instead of a
+  bare status number.
 
 ## 2.2.1 — 2026-12-21
 

@@ -38,6 +38,13 @@ const COMPRESSIBLE = /^(?:text\/|image\/svg|application\/(?:javascript|json|wasm
 const STREAMED = /^text\/event-stream/i;
 
 /**
+ * A response that asks to be passed on as it is. A JSON answer that waits on a
+ * model keeps its connection open with newlines (earlyHeaders.server.ts), and
+ * gzip would hold those back as it held an event stream's.
+ */
+const AS_IS = /\bno-transform\b/i;
+
+/**
  * The same request object, reporting `identity` for Accept-Encoding.
  *
  * A PROXY, not `new Request(request, { headers })`. srvx's static handler reads
@@ -91,6 +98,7 @@ export function compressStatic(handler) {
     if (!/\bgzip\b/.test(request.headers.get("accept-encoding") ?? "")) return res;
     const type = res.headers.get("content-type") ?? "";
     if (STREAMED.test(type) || !COMPRESSIBLE.test(type)) return res;
+    if (AS_IS.test(res.headers.get("cache-control") ?? "")) return res;
 
     const headers = new Headers(res.headers);
     headers.set("content-encoding", "gzip");
