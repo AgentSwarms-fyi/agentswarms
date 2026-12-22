@@ -1617,35 +1617,6 @@ function AiAnalystPage() {
                   This analysis cannot be read: {thread.unreadable}
                 </p>
               ) : null}
-              {cutOff && (
-                <div
-                  className="flex flex-wrap items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs"
-                  data-testid="analyst-cut-off"
-                >
-                  <span className="min-w-0 flex-1">
-                    This question stopped when the page was reloaded or closed: “{cutOff}”
-                  </span>
-                  <Button
-                    size="sm"
-                    className="h-7 text-xs"
-                    disabled={busy}
-                    onClick={() => void askQuestion(cutOff)}
-                  >
-                    Ask again
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-7 text-xs"
-                    onClick={() => {
-                      if (user?.id && selectedId) forgetQuestion(user.id, selectedId);
-                      setCutOff(null);
-                    }}
-                  >
-                    Dismiss
-                  </Button>
-                </div>
-              )}
               {threadLoading ? (
                 <p className="text-xs text-muted-foreground">Loading the last analysis…</p>
               ) : turnsToRender.length === 0 ? (
@@ -1703,6 +1674,37 @@ function AiAnalystPage() {
             </div>
 
             <div className="border-t border-border p-3">
+              {/* Beside the box, not above the analysis: a long one opens at its
+                  end, with its top out of sight. */}
+              {cutOff && (
+                <div
+                  className="mb-2 flex flex-wrap items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs"
+                  data-testid="analyst-cut-off"
+                >
+                  <span className="min-w-0 flex-1">
+                    This question stopped when the page was reloaded or closed: “{cutOff}”
+                  </span>
+                  <Button
+                    size="sm"
+                    className="h-7 text-xs"
+                    disabled={busy}
+                    onClick={() => void askQuestion(cutOff)}
+                  >
+                    Ask again
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 text-xs"
+                    onClick={() => {
+                      if (user?.id && selectedId) forgetQuestion(user.id, selectedId);
+                      setCutOff(null);
+                    }}
+                  >
+                    Dismiss
+                  </Button>
+                </div>
+              )}
               {/* Someone has already judged this exact question. Offered, not
                   applied: the data has moved since, and nothing here knows by
                   how much. */}

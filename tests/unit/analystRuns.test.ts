@@ -103,6 +103,11 @@ describe("the analyst page", () => {
     expect(ask.indexOf("await resolveScope()")).toBeGreaterThan(taken);
     expect(ask).toMatch(/if \(!scope\) \{[^}]*setQuestion\(\(typed\) => typed \|\| q\);\s*return;/);
   });
+  it("offers a cut-off question beside the box, where a long analysis cannot hide it", () => {
+    const composer = page.indexOf('<div className="border-t border-border p-3">');
+    expect(composer).toBeGreaterThan(page.indexOf("<div ref={threadRef}"));
+    expect(page.indexOf('data-testid="analyst-cut-off"')).toBeGreaterThan(composer);
+  });
   it("leaves the screen alone when the answer belongs to another analysis", () => {
     expect(page).toContain("if (showing()) setThread(updated);");
     expect(page).toContain("if (showing()) setThread(created);");

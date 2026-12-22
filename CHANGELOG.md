@@ -79,6 +79,8 @@ development branch and may be ahead of the latest tag.
   compared one by one, which also misses none (the migration above).
 - **With the Qdrant index down, a question waited up to 16 seconds** before Postgres was searched
   instead. It waits two seconds at most, and half a second once the index is known to be down.
+- Indexing a document starts at once. Where the app's clock ran slightly ahead of the database's,
+  it waited up to a minute.
 - The progress of an index build ends with a count, also when it finished while the tab was away or
   was started by somebody's first question.
 - **The AI Analyst keeps a question while you open another page.** Coming back showed nothing of

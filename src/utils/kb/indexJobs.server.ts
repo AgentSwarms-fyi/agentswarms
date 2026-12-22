@@ -42,6 +42,14 @@ const CLAIM = 20;
 /** Indexings running at once in this process. */
 const AT_ONCE = 2;
 
+/**
+ * How long ago a new job is said to have been due. The database takes a job by
+ * its own clock. FOUND ON THE PAGE (2026-12-22): this server's ran half a second
+ * ahead, so a job due "now" was not due yet, and three small documents waited a
+ * minute for the maintenance pass.
+ */
+const DUE_SINCE_MS = 60 * 60 * 1000;
+
 /** The table or function is not in this database yet. */
 const NOT_INSTALLED = /kb_index_jobs|kb_claim_index_jobs/;
 const missing = (e: { message: string } | null | undefined) =>
@@ -140,7 +148,7 @@ export async function indexDocuments(opts: {
       // A worker still on the document's old text loses its claim and stops.
       claim: null,
       heartbeat_at: null,
-      next_attempt_at: now,
+      next_attempt_at: new Date(Date.now() - DUE_SINCE_MS).toISOString(),
       queued_at: now,
       finished_at: null,
     })),
