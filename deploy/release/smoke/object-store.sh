@@ -87,7 +87,15 @@ wait_for_status "http://127.0.0.1:$PORT/healthz" 120
 [ "$(s3 --user "$KEY:$SECRET" "http://127.0.0.1:$PORT/lakehouse/smoke/a.txt")" = 403 ] \
   || fail "the old secret still works after the store took a new one"
 ok "after a new secret, the old one is refused"
-[ "$(s3 --user "$KEY:rotated-secret-456" "http://127.0.0.1:$PORT/lakehouse/smoke/a.txt")" = 200 ] \
-  && grep -qx 'smoke object' "$BODY_FILE" || fail "the new secret did not read the object written before"
+# Asked again for a minute, as an S3 client does. /healthz answers before the
+# store has elected its leader and its volume has joined, and until then a read
+# is a 500: two releases stopped here on an unchanged image (2.2.1, 2.2.2).
+for _ in $(seq 30); do
+  code=$(s3 --user "$KEY:rotated-secret-456" "http://127.0.0.1:$PORT/lakehouse/smoke/a.txt")
+  [ "$code" = 200 ] && break
+  sleep 2
+done
+[ "$code" = 200 ] && grep -qx 'smoke object' "$BODY_FILE" \
+  || fail "the new secret did not read the object written before ($code)"
 ok "the new secret reads what was written before"
 echo "PASSED"
