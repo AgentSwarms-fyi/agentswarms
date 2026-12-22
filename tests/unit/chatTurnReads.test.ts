@@ -20,17 +20,19 @@ import { readAhead, SHARED_FOR_MS, withSharedReads } from "@/utils/http/sharedRe
 const USER = "11111111-1111-4111-8111-111111111111";
 const AGENT = "22222222-2222-4222-8222-222222222222";
 const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url");
-const TOKEN = [
-  b64({ alg: "HS256", typ: "JWT" }),
-  b64({ sub: USER, exp: 4102444800, role: "authenticated", aud: "authenticated" }),
-  Buffer.from("x".repeat(32)).toString("base64url"),
-].join(".");
+const tokenOf = (user: string) =>
+  [
+    b64({ alg: "HS256", typ: "JWT" }),
+    b64({ sub: user, exp: 4102444800, role: "authenticated", aud: "authenticated" }),
+    Buffer.from("x".repeat(32)).toString("base64url"),
+  ].join(".");
 
 type Call = { method: string; url: string; body: string; step: number };
 let calls: Call[] = [];
 /** How many calls the longest chain of waits has had to sit through. */
 let waited = 0;
 let underWay = 0;
+let caller = USER;
 let agentTools: Record<string, unknown> = {};
 let memory: Record<string, unknown> | null = null;
 let slow: (url: string, body: string) => number = () => 4;
@@ -39,6 +41,7 @@ const realFetch = globalThis.fetch;
 beforeEach(() => {
   calls = [];
   waited = 0;
+  caller = USER;
   agentTools = {};
   memory = null;
   slow = () => 4;
@@ -65,7 +68,7 @@ beforeEach(() => {
             { status: 406 },
           )
         : Response.json(one ? r : [r]);
-    if (url.includes("/auth/v1/user")) return Response.json({ id: USER, aud: "authenticated" });
+    if (url.includes("/auth/v1/user")) return Response.json({ id: caller, aud: "authenticated" });
     if (url.includes("/rest/v1/agents?"))
       return row({
         name: "Friendly",
@@ -93,10 +96,13 @@ beforeEach(() => {
     return Response.json({ data: [] });
   }) as typeof fetch;
 });
-afterEach(async () => {
-  // What runs on after a reply belongs to the test that began it.
+/** What runs on after a reply belongs to the turn that began it. */
+async function settled() {
   for (let quiet = 0; quiet < 5; quiet = underWay ? 0 : quiet + 1)
     await new Promise((r) => setTimeout(r, 10));
+}
+afterEach(async () => {
+  await settled();
   globalThis.fetch = realFetch;
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
@@ -108,7 +114,7 @@ async function turn(content: unknown = "Say hello"): Promise<Response> {
   return POST({
     request: new Request("http://app.test/api/chat", {
       method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${TOKEN}` },
+      headers: { "content-type": "application/json", authorization: `Bearer ${tokenOf(caller)}` },
       body: JSON.stringify({
         agentId: AGENT,
         conversationId: "33333333-3333-4333-8333-333333333333",
@@ -125,12 +131,21 @@ const toModel = () => calls.filter((c) => c.url.includes("chat/completions"));
 
 describe("one plain chat turn", () => {
   it("asks for its settings once and at once, then asks the model", async () => {
+    // Somebody else's turn first: the first one also loads the route's modules,
+    // which on a busy machine spreads its calls out and counts as waiting.
+    caller = "44444444-4444-4444-8444-444444444444";
+    await (await turn()).text();
+    await settled();
+    caller = USER;
+    calls = [];
+    waited = 0;
+    slow = () => 25;
     const res = await turn();
     expect(await res.text()).toContain("Hello.");
     // 19 before. Sign-in, the settings, two that need another's answer first,
     // the conversation's summary; a call that ends late can add one or two.
-    expect(toModel()[0].step).toBeLessThanOrEqual(8);
-    expect(toDatabase().length).toBeLessThanOrEqual(26);
+    expect(toModel()[0].step).toBeLessThanOrEqual(7);
+    expect(toDatabase().length).toBeLessThanOrEqual(21);
     const reads = toDatabase()
       .filter((c) => c.method === "GET" && !/conversation_memory|messages/.test(c.url))
       .map((c) => c.url);
