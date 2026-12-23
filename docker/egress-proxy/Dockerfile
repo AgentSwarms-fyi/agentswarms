@@ -25,7 +25,7 @@ WORKDIR /src/aclgen
 COPY aclgen/ ./
 RUN go vet ./... && go test ./... && go build -ldflags='-s -w' -o /go/bin/aclgen .
 
-FROM alpine:3.24.3@sha256:be2656061b536c1883c4034790e21d0a09c5aaaf51968b89368a3c0371ea2c9a
+FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 RUN apk upgrade --no-cache \
  && apk add --no-cache curl ca-certificates \
  && addgroup -S -g 10002 egress \
