@@ -444,7 +444,7 @@ services:
   # credentials win, for a managed Redis). Left empty, valkey runs without one,
   # as before. Published on loopback only, for an app on the host (--dev).
   valkey:
-    image: valkey/valkey:8.1.11-alpine@sha256:2602ace2be6569bc2bbb06f873776516ab9089821525be34f4305c67eb9db02a
+    image: valkey/valkey:8.1.13-alpine@sha256:bed06242130285d540e3ab29a3a4128b72a05aeef0753d89320d5c1bd9a3998f
     logging: *ship-logs
     ports:
       - "127.0.0.1:6379:6379"
